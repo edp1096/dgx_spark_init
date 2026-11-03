@@ -1,0 +1,49 @@
+{
+  "status": "implemented_and_validated",
+  "context": "User supplied shared conversation https://chatgpt.com/share/6ae23c7a-1874-83e8-9252-f1acdec418cf while the DGX Spark OCR implementation/comparison was ongoing.",
+  "goal": "Evaluate Unlimited-OCR-2 as a long-document candidate without treating a GGUF conversion's similarity to BF16 as ground-truth OCR accuracy.",
+  "variants": [
+    {
+      "repo": "baidu/Unlimited-OCR-2",
+      "revision": "5632329a32e103d5f1add270681e0f5c1233c6e4",
+      "backend": "native Transformers 4.52.1",
+      "precision": "BF16",
+      "status": "existing_bf16_60_case_results_used"
+    },
+    {
+      "repo": "baidu/Unlimited-OCR-2",
+      "revision": "5632329a32e103d5f1add270681e0f5c1233c6e4",
+      "backend": "official customized SGLang wheel 0.5.20.dev10+g8d62f5fb9c",
+      "precision": "BF16",
+      "status": "cancelled_by_user"
+    },
+    {
+      "repo": "AtomicChat/Unlimited-OCR-2-GGUF",
+      "revision": "b2cda9bb25ad9dd5585194a528d66a8f2d068c54",
+      "backend": "llama.cpp b11913 + RX5950XT patch c2c2db75c9759a4caa32ea156d2be85111174191",
+      "precision": "Q8_0 + F16 vision projector",
+      "status": "evaluated_60_cases_plus_warm_and_multipage"
+    }
+  ],
+  "known_difference": "The community GGUF patch implements dense attention plus the routed mask, not sparse-compute acceleration; memory grows with document length. Native Transformers uses DynamicCache and also needs measured limits. Official SGLang has page-window scheduling; do not assume identical memory behavior among backends.",
+  "steps": [
+    "Pin and audit code, wheel, patch, licenses and required files; avoid downloading demo assets or every quantization.",
+    "Reuse native ARM64 CUDA runtime; isolate incompatible Transformers/SGLang dependencies and build SM121 llama.cpp support.",
+    "Check single-page and three-page correctness, page markers, output caps and original-image provenance before broad measurement.",
+    "Reuse the frozen reference corpus and existing candidate outputs; add only the missing variant measurements.",
+    "Test consecutive-page and controlled multilingual multi-page cases for dropped/duplicated pages, continuation and memory growth. Separate gold references from native-PDF proxies and visual audits.",
+    "Select and integrate a measured production profile; verify long-document resume/import and retain only required models/runtime artifacts."
+  ],
+  "storage": "13,455,219,853 bytes of unshared weights from screened-out LightOnOCR 0.8B/4B and GLM-OCR were removed before adding this candidate. Retain their compact measured outputs. Original BF16 and one Q8+projector pair are the only planned new weight downloads; no Q4/Q5/Q6 bulk downloads.",
+  "deployment_constraint": "Do not restart or stop existing Talk/model servers; use isolated qualification processes and prepare deployment files only.",
+  "user_direction": "Do not run SGLang. Apply Unlimited-OCR-2 Q8 llama.cpp to extra and finish implementation, verification and tests autonomously.",
+  "evaluation": {
+    "report": "gguf_evaluation.html",
+    "metrics": "gguf_evaluation.json",
+    "scope": "Evaluation only, no Talk deployment change. SGLang work cancelled by user.",
+    "result": "llama.cpp Q8 is viable and faster on this measured corpus; OCR correctness still requires review. --special is required for table tokens.",
+    "tests": "12 GPU contract/parser tests and 7 metric tests passed."
+  },
+  "production_image": "sparktalk-document-digitizer:0.3.0-unlimited-q8",
+  "production_acceptance": "production_acceptance.json"
+}

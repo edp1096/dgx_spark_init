@@ -21,6 +21,8 @@ func (c Config) SupportEnabled(key string) bool {
 		return c.Tools.MediaImportEnabled
 	case "collector":
 		return c.Extra.CollectorEnabled
+	case "digitizer":
+		return c.Tools.Enabled
 	case "documents":
 		return c.Extra.DocumentsEnabled
 	case "ssh":
@@ -55,6 +57,8 @@ func (c Config) SupportEndpoint(key string) string {
 		return c.ASR.FFmpegEndpoint
 	case "collector":
 		return c.Extra.CollectorEndpoint
+	case "digitizer":
+		return c.Extra.DigitizerEndpoint
 	case "documents":
 		return c.Extra.DocumentsEndpoint
 	case "ssh":

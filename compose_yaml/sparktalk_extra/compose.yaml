@@ -1,6 +1,42 @@
 name: sparktalk-extra
 
 services:
+  digitizer:
+    build:
+      context: ../../util/document_digitizer
+      dockerfile: Dockerfile.llama
+    image: sparktalk-document-digitizer:0.3.0-unlimited-q8
+    container_name: sparktalk-document-digitizer
+    platform: linux/arm64
+    gpus: all
+    network_mode: bridge
+    restart: unless-stopped
+    init: true
+    mem_limit: 24g
+    memswap_limit: 24g
+    shm_size: 2g
+    cpus: 4
+    pids_limit: 256
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${SPARKTALK_EXTRA_DIGITIZER_BIND_ADDR:-127.0.0.1}:${SPARKTALK_EXTRA_DIGITIZER_PORT:-8697}:8697"
+    volumes:
+      - "${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/extra/digitizer:/data"
+      - "${SPARKTALK_OCR_CACHE:-${HOME}/.cache/sparktalk-ocr-gpu}:/models:ro"
+    environment:
+      DIGITIZER_ENGINE: gpu
+      DIGITIZER_GPU_MODEL: AtomicChat/Unlimited-OCR-2-GGUF
+      DIGITIZER_GPU_PIPELINE: structured
+      DIGITIZER_ADMISSION_GIB: '32'
+      HF_HUB_CACHE: /models/hub
+      DIGITIZER_ROOT: /data/jobs
+      HOME: /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8697/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
   collector:
     build:
       context: .
@@ -134,14 +170,16 @@ services:
   documents:
     build:
       context: ./docms
-    image: sparktalk-extra-documents:0.5.6
+    image: sparktalk-extra-documents:0.5.7
     container_name: sparktalk-extra-documents
+    network_mode: bridge
     restart: unless-stopped
     init: true
     ports: ["${SPARKTALK_EXTRA_DOCUMENTS_BIND_ADDR:-127.0.0.1}:${SPARKTALK_EXTRA_DOCUMENTS_PORT:-8696}:8696"]
     read_only: true
     tmpfs: ["/tmp:rw,nosuid,size=512m"]
-    mem_limit: 1g
+    mem_limit: 2g
+    memswap_limit: 2g
     cpus: 2
     pids_limit: 128
     security_opt: ["no-new-privileges:true"]

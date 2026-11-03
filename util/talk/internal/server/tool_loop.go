@@ -226,7 +226,18 @@ func runCompletionLoopForSessionWithMedia(
 	recovery := &mediaRecovery{inputs: len(turnFrom(ctx).appliedInputs())}
 	execute := recovery.execute(registry.execute)
 	var routedClip *llm.ToolCall
-	if !inStage && server != nil && registry.handlers["voice_tools"] != nil {
+	routedDocumentID := ""
+	if !inStage && server != nil && registry.handlers["document_task"] != nil {
+		var err error
+		routedClip, err = server.routeDocumentIntent(ctx, sessionID, messages, client, model)
+		if err != nil {
+			return completionResult{}, err
+		}
+		if routedClip != nil {
+			routedDocumentID = routedClip.ID
+		}
+	}
+	if !inStage && server != nil && routedClip == nil && registry.handlers["voice_tools"] != nil {
 		var err error
 		routedClip, err = server.routeVoiceIntent(ctx, sessionID, messages, client, model)
 		if err != nil {
@@ -512,6 +523,10 @@ func runCompletionLoopForSessionWithMedia(
 			conversation = append(conversation, llm.Message{
 				Role: "tool", Content: toolResult, ToolCallID: call.ID,
 			})
+			if call.ID == routedDocumentID && toolErr != nil {
+				// A failed background start must not fall back to generating the book in chat.
+				return completionResult{ToolTrace: trace}, toolErr
+			}
 		}
 		if finalToolContent != "" && !turnFrom(ctx).hasPending() {
 			if err := emit("delta", map[string]string{"delta": finalToolContent}); err != nil {

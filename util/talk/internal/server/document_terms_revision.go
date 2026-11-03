@@ -130,6 +130,7 @@ func (s *Server) createDocumentTermsRevision(parent workflows.Run, repair bool, 
 			d.Warnings = append(d.Warnings, w)
 		}
 	}
+	sizeDocumentWorkBudget(run.Document, units)
 	err = s.db.CreateDocumentRun(&run, units)
 	saved = err == nil
 	return run, err

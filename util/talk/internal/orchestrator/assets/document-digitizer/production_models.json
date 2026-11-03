@@ -1,0 +1,16 @@
+[
+  {
+    "repo": "AtomicChat/Unlimited-OCR-2-GGUF",
+    "revision": "b2cda9bb25ad9dd5585194a528d66a8f2d068c54",
+    "path": "/hf/hub/models--AtomicChat--Unlimited-OCR-2-GGUF/snapshots/b2cda9bb25ad9dd5585194a528d66a8f2d068c54",
+    "hub_cache": true,
+    "files": [
+      "mmproj-Unlimited-OCR-2-F16.gguf",
+      "Unlimited-OCR-2-Q8_0.gguf"
+    ],
+    "sha256": {
+      "mmproj-Unlimited-OCR-2-F16.gguf": "6e00b887bc6171c5f16dba4b96d894e1b8f0fcf3fcaa978d89e30dd5ec3e017b",
+      "Unlimited-OCR-2-Q8_0.gguf": "a643ec02822ce653c7aed99aa4279cc5b8cf3711be46221c460c16931b2cbfde"
+    }
+  }
+]

@@ -110,6 +110,12 @@ func streamDocumentUnit(ctx context.Context, client *llm.Client, run workflows.R
 		return progress(kind, text)
 	}
 	streamCtx = llm.WithReasoningBudget(streamCtx, budget)
+	if reservation, ok := ctx.Value(documentMemoryKey{}).(*documentMemoryReservation); ok {
+		if reservation.cap > 0 {
+			limit = min(limit, reservation.cap)
+		}
+		reservation.requested = limit
+	}
 	result, err := client.Stream(llm.WithOutputLimit(streamCtx, limit), messages, run.Document.Model, run.Document.Effort, nil, emit)
 	if cause := context.Cause(streamCtx); cause != nil && ctx.Err() == nil {
 		return result, cause

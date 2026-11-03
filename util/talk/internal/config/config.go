@@ -183,6 +183,7 @@ type ImageConfig struct {
 }
 
 type ExtraConfig struct {
+	DigitizerEndpoint string `yaml:"digitizer_endpoint" json:"digitizer_endpoint"`
 	MediaEndpoint     string `yaml:"media_endpoint" json:"media_endpoint"`
 	DocumentsEnabled  bool   `yaml:"documents_enabled" json:"documents_enabled"`
 	DocumentsEndpoint string `yaml:"documents_endpoint" json:"documents_endpoint"`

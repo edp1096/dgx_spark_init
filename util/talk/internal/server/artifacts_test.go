@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -11,6 +12,73 @@ import (
 	"sparktalk/internal/db"
 	"sparktalk/internal/llm"
 )
+
+func TestCodeProjectLargeReadsAreIndexedAndFilePagingIsLossless(t *testing.T) {
+	s, _ := testImageServer(t)
+	var files []db.ArtifactFile
+	for i := 0; i < 40; i++ {
+		files = append(files, db.ArtifactFile{Name: fmt.Sprintf("chapter-%02d.md", i), Source: strings.Repeat("한글😀", 5000) + fmt.Sprint(i)})
+	}
+	a, err := s.db.CreateArtifact("session", "large", "Translation chapters", "", files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := newCompletionToolRegistry(s, "session", config.ToolsConfig{}, false, nil)
+	call := func(args map[string]any) (registeredToolResult, error) {
+		raw, _ := json.Marshal(args)
+		return reg.handlers["code_project"](context.Background(), llm.ToolCall{Function: llm.FunctionCall{Arguments: string(raw)}}, nil, nil)
+	}
+	result, err := call(map[string]any{"action": "read", "project_id": a.ID})
+	if err != nil || strings.Contains(result.Result, "한글") || len(result.Result) > 12000 || !strings.Contains(result.Result, "file_index") {
+		t.Fatalf("whole book leaked into a read result: bytes=%d err=%v", len(result.Result), err)
+	}
+	var rebuilt strings.Builder
+	for offset := 0; ; {
+		result, err = call(map[string]any{"action": "read", "project_id": a.ID, "file_name": files[17].Name, "offset": offset})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var page struct {
+			Files   []db.ArtifactFile `json:"files"`
+			Version int               `json:"version"`
+			Next    int               `json:"next_offset"`
+			More    bool              `json:"has_more"`
+			Partial bool              `json:"partial"`
+		}
+		if err = json.Unmarshal([]byte(result.Result), &page); err != nil || len(page.Files) != 1 || page.Version != a.Version || !page.Partial {
+			t.Fatalf("bad file page: %+v %v", page, err)
+		}
+		rebuilt.WriteString(page.Files[0].Source)
+		if !page.More {
+			break
+		}
+		if page.Next <= offset {
+			t.Fatal("paging made no progress")
+		}
+		offset = page.Next
+	}
+	if rebuilt.String() != files[17].Source {
+		t.Fatal("Unicode content changed across file pages")
+	}
+	for _, args := range []map[string]any{
+		{"action": "read", "project_id": a.ID, "file_name": "missing.md"},
+		{"action": "read", "project_id": a.ID, "file_name": files[0].Name, "offset": -1},
+		{"action": "read", "project_id": a.ID, "file_name": files[0].Name, "offset": 999999},
+		{"action": "read", "project_id": a.ID, "file_name": files[0].Name, "limit": 12001},
+		{"action": "read", "project_id": a.ID, "offset": 1},
+	} {
+		if _, err = call(args); err == nil {
+			t.Fatalf("invalid read accepted: %v", args)
+		}
+	}
+	// The user-facing file panel/download endpoint must still receive all data.
+	w := httptest.NewRecorder()
+	s.artifactAPI(w, httptest.NewRequest("GET", "/api/artifacts/large?session_id=session", nil))
+	var full db.Artifact
+	if err = json.Unmarshal(w.Body.Bytes(), &full); w.Code != 200 || err != nil || len(full.Files) != 40 || full.Files[17].Source != files[17].Source || full.Version != a.Version {
+		t.Fatalf("file data changed or disappeared from the UI: %d %v", w.Code, err)
+	}
+}
 
 func TestCodeProjectLegacyImportToolEditAndRestore(t *testing.T) {
 	s, _ := testImageServer(t)

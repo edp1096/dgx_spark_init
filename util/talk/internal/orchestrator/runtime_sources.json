@@ -502,5 +502,141 @@
   {
     "source": "compose_yaml/extra_shorts_service/vad/UPSTREAM.md",
     "target": "extra-shorts/vad/UPSTREAM.md"
+  },
+  {
+    "source": "util/document_digitizer/Dockerfile",
+    "target": "document-digitizer/Dockerfile"
+  },
+  {
+    "source": "util/document_digitizer/pyproject.toml",
+    "target": "document-digitizer/pyproject.toml"
+  },
+  {
+    "source": "util/document_digitizer/README.md",
+    "target": "document-digitizer/README.md"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/__init__.py",
+    "target": "document-digitizer/document_digitizer/__init__.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/__main__.py",
+    "target": "document-digitizer/document_digitizer/__main__.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/engine.py",
+    "target": "document-digitizer/document_digitizer/engine.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/export.py",
+    "target": "document-digitizer/document_digitizer/export.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/job.py",
+    "target": "document-digitizer/document_digitizer/job.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/service.py",
+    "target": "document-digitizer/document_digitizer/service.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/store.py",
+    "target": "document-digitizer/document_digitizer/store.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/formula_regions.py",
+    "target": "document-digitizer/document_digitizer/formula_regions.py"
+  },
+  {
+    "source": "util/document_digitizer/Dockerfile.gpu",
+    "target": "document-digitizer/Dockerfile.gpu"
+  },
+  {
+    "source": "util/document_digitizer/requirements-gpu.txt",
+    "target": "document-digitizer/requirements-gpu.txt"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/gpu_smoke.py",
+    "target": "document-digitizer/document_digitizer/gpu_smoke.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/gpu_models.json",
+    "target": "document-digitizer/document_digitizer/gpu_models.json"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/gpu_engine.py",
+    "target": "document-digitizer/document_digitizer/gpu_engine.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/gpu_prompts.json",
+    "target": "document-digitizer/document_digitizer/gpu_prompts.json"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/gpu_layout.py",
+    "target": "document-digitizer/document_digitizer/gpu_layout.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/gpu_inference.py",
+    "target": "document-digitizer/document_digitizer/gpu_inference.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/gpu_custom_code.json",
+    "target": "document-digitizer/document_digitizer/gpu_custom_code.json"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/download_models.py",
+    "target": "document-digitizer/document_digitizer/download_models.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/NOTICE.txt",
+    "target": "document-digitizer/document_digitizer/NOTICE.txt"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/licenses/dots-code.txt",
+    "target": "document-digitizer/document_digitizer/licenses/dots-code.txt"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/licenses/ATH-MaaS--OvisOCR3.txt",
+    "target": "document-digitizer/document_digitizer/licenses/ATH-MaaS--OvisOCR3.txt"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/licenses/chandra-code.txt",
+    "target": "document-digitizer/document_digitizer/licenses/chandra-code.txt"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/licenses/ATH-MaaS--OvisOCR2.txt",
+    "target": "document-digitizer/document_digitizer/licenses/ATH-MaaS--OvisOCR2.txt"
+  },
+  {
+    "source": "util/document_digitizer/production_models.json",
+    "target": "document-digitizer/production_models.json"
+  },
+  {
+    "source": "util/document_digitizer/Dockerfile.llama",
+    "target": "document-digitizer/Dockerfile.llama"
+  },
+  {
+    "source": "util/document_digitizer/vendor/unlimited-ocr2.patch",
+    "target": "document-digitizer/vendor/unlimited-ocr2.patch"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/llama_inference.py",
+    "target": "document-digitizer/document_digitizer/llama_inference.py"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/llama_model.json",
+    "target": "document-digitizer/document_digitizer/llama_model.json"
+  },
+  {
+    "source": "util/document_digitizer/document_digitizer/unlimited_format.py",
+    "target": "document-digitizer/document_digitizer/unlimited_format.py"
+  },
+  {
+    "source": "util/document_digitizer/vendor/NOTICE.txt",
+    "target": "document-digitizer/vendor/NOTICE.txt"
+  },
+  {
+    "source": "util/document_digitizer/vendor/llama-LICENSE.txt",
+    "target": "document-digitizer/vendor/llama-LICENSE.txt"
   }
 ]

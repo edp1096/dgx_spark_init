@@ -51,10 +51,10 @@ func TestDocumentTextConversionUsesCommittedWholeBookAndBoundedRoute(t *testing.
 	if conversions.Load() != 1 || modelCalls.Load() != 1 {
 		t.Fatal("conversion re-invoked model", conversions.Load(), modelCalls.Load())
 	}
-	if err = s.db.SaveDocumentOutput("s", run.ID, "output.txt", "text/plain", []byte(strings.Repeat("x", 1000001))); err != nil {
+	if err = s.db.SaveDocumentOutput("s", run.ID, "output.txt", "text/plain", []byte(strings.Repeat("x", 4000001))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.documentAction(context.Background(), "s", documentStart{Action: "export", RunID: run.ID, Format: "docx"}); err == nil || !strings.Contains(err.Error(), "100만 자") {
+	if _, err = s.documentAction(context.Background(), "s", documentStart{Action: "export", RunID: run.ID, Format: "docx"}); err == nil || !strings.Contains(err.Error(), "400만 자") {
 		t.Fatal("oversized conversion was not rejected before HTTP", err)
 	}
 	if conversions.Load() != 1 {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -181,6 +182,9 @@ func (s *Server) processDocumentTerms(ctx context.Context, run *workflows.Run, u
 				break
 			}
 			refs := termBatch(pending)
+			if limit := run.Document.MemoryTermBatchLimit; limit > 0 && len(refs) > limit {
+				refs = refs[:limit]
+			}
 			// Isolate a failed paragraph and send its validation error back. A
 			// retry must not repeat an unchanged batch or hold good siblings up.
 			for _, r := range pending {
@@ -195,8 +199,16 @@ func (s *Server) processDocumentTerms(ctx context.Context, run *workflows.Run, u
 			}
 			if err != nil {
 				attempt.FailureKind = "transport"
+				shrink := (documentMemoryError(err) && documentNoGeneratedOutput(result) || errors.Is(err, llm.ErrOutputLimit)) && len(refs) > 1
+				if shrink {
+					run.Document.MemoryTermBatchLimit = max(1, len(refs)/2)
+					attempt.FailureKind = "request_capacity"
+				}
 				if e := save(attempt); e != nil {
 					return e
+				}
+				if shrink {
+					continue
 				}
 				return err
 			}

@@ -25,8 +25,14 @@ func sourcePage(id string, b *sourcebook.Book, offset, limit int) (string, error
 	}
 	p["source_id"] = id
 	p["truncated"] = p["has_more"]
+	if !b.Incomplete {
+		p["whole_document_processing"] = map[string]any{
+			"tool": "document_task", "sources": []string{id},
+			"guidance": "For requested whole-document translation or summary, start document_task using this source_id now. The entire source is saved; has_more only describes this preview. Do not fetch every page into chat or reproduce the translation in code_project.",
+		}
+	}
 	images := []map[string]string{}
-	for _, a := range b.Assets {
+	for _, a := range b.Assets[:min(len(b.Assets), 64)] {
 		target := a.URL
 		if strings.HasPrefix(target, "data:") {
 			target = ""
@@ -34,6 +40,8 @@ func sourcePage(id string, b *sourcebook.Book, offset, limit int) (string, error
 		images = append(images, map[string]string{"url": target, "asset_id": a.ID, "error": a.Error})
 	}
 	p["images"] = images
+	p["images_total"] = len(b.Assets)
+	p["images_truncated"] = len(b.Assets) > len(images)
 	sections := []map[string]any{}
 	sectionTotal := 0
 	for _, v := range b.Blocks {

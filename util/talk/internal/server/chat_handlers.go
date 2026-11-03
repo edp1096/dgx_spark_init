@@ -328,6 +328,17 @@ func (s *Server) generateSessionTitle(ctx context.Context, client *llm.Client, s
 type videoInputModeKey struct{}
 
 func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config.Config) ([]llm.Message, error) {
+	requestText, _ := ctx.Value(sessionTitleRequestKey{}).(string)
+	if requestText == "" {
+		for i := len(items) - 1; i >= 0; i-- {
+			if items[i].Role == "user" {
+				requestText = userTurnContent(items[i])
+				break
+			}
+		}
+	}
+	deferDocumentText := directDocumentTranslation(requestText)
+
 	messages := make([]llm.Message, 0, len(items))
 	latestVideoItem, latestVideoAttachment := -1, -1
 	for itemIndex, item := range items {
@@ -381,6 +392,10 @@ func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config
 				continue
 			}
 			if isDocument {
+				if attachment.MIME == "application/pdf" || strings.HasSuffix(strings.ToLower(attachment.Name), ".pdf") || deferDocumentText && attachment.MIME != "application/zip" && !strings.HasSuffix(strings.ToLower(attachment.Name), ".zip") {
+					textParts = append(textParts, fmt.Sprintf("<document_reference attachment_id=%q filename=%q type=%q>Document stored. For translation use document_task with attachments: [attachment_id]; links use urls. The server loads the full source, preserves EPUB reading order and uses PDF OCR only when necessary. For passage questions use attachment_read. No document body has been loaded into this chat request.</document_reference>", attachment.ID, attachment.Name, attachment.MIME))
+					continue
+				}
 				cached, err := s.extractDocumentAttachment(ctx, attachment)
 				if err != nil {
 					return nil, err

@@ -60,6 +60,15 @@ func (b *Book) archive(data []byte, external Loader, epub bool) error {
 		}
 		return v, e
 	}
+	if files["manifest.json"] != nil {
+		raw, err := read("manifest.json")
+		if err != nil {
+			return err
+		}
+		if handled, err := b.digitizedArchive(raw, read); handled {
+			return err
+		}
+	}
 	var docs []archiveDocument
 	if epub || files["META-INF/container.xml"] != nil {
 		if files["META-INF/encryption.xml"] != nil {

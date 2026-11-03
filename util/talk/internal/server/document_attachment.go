@@ -11,7 +11,8 @@ import (
 
 const (
 	documentExtractionFingerprint = "sparktalk-document-v2-epub"
-	maxDocumentPromptRunes        = 256000
+	maxDocumentPromptRunes        = 12000
+	maxArchivePromptRunes         = 256000
 	maxDocumentCacheRunes         = 4_000_000
 )
 
@@ -64,10 +65,16 @@ func (s *Server) extractDocumentAttachment(ctx context.Context, item db.Attachme
 }
 
 func documentAttachmentBlock(item db.Attachment, cached media.DocumentCache) string {
-	text, truncated := truncateCollectedText(cached.Text, maxDocumentPromptRunes)
+	limit := maxDocumentPromptRunes
+	if item.MIME == "application/zip" || item.MIME == "application/x-zip-compressed" || strings.HasSuffix(strings.ToLower(item.Name), ".zip") {
+		// Source-code bundles retain their existing inspection budget. Books
+		// stay on disk and are processed by the document worker in chunks.
+		limit = maxArchivePromptRunes
+	}
+	text, truncated := truncateCollectedText(cached.Text, limit)
 	guidance := ""
 	if truncated {
-		guidance = fmt.Sprintf("\n<attachment_read_required>Only the first %d characters are shown. Read the remainder with attachment_read(attachment_id=%q, offset=%d) and follow next_offset until has_more=false before judging file completeness or contents. Truncation here is NOT a missing or corrupt file.</attachment_read_required>", maxDocumentPromptRunes, item.ID, maxDocumentPromptRunes)
+		guidance = fmt.Sprintf("\n<attachment_read_required>Only the first %d characters are shown; the uploaded document remains in storage. For requested whole-document translation or summary, call attachment_read(attachment_id=%q, offset=0) once to obtain source_id, then start document_task with sources: [source_id]. The worker reads and splits the complete source; do not page the entire book into chat or write its translation through code_project. For passage-specific questions, use attachment_read and its returned next_offset as needed. Preview and source offsets may differ; start at offset=0. Truncation here is NOT a missing or corrupt file.</attachment_read_required>", limit, item.ID)
 	}
 	return fmt.Sprintf("<document_attachment attachment_id=%q filename=%q type=%q pages=%q truncated=%q>\n%s\n</document_attachment>%s",
 		item.ID, item.Name, item.MIME, fmt.Sprint(cached.PageCount), fmt.Sprint(truncated), text, guidance)

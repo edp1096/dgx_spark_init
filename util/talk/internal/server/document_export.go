@@ -164,14 +164,14 @@ type documentConversionResult struct {
 }
 
 func (s *Server) requestDocumentConversion(ctx context.Context, text []byte, format string) (result documentConversionResult, resultErr error) {
-	ctx, cancel := context.WithTimeout(ctx, 310*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 910*time.Second)
 	defer cancel()
 	cfg, _ := s.snapshot()
 	if !cfg.Extra.DocumentsEnabled {
 		return result, fmt.Errorf("document conversion service is disabled")
 	}
-	if len(text) > 4<<20 || utf8.RuneCount(text) > 1_000_000 {
-		return result, fmt.Errorf("문서 변환은 본문 100만 자·4 MiB까지 지원합니다. HTML·텍스트 결과는 그대로 받을 수 있습니다")
+	if len(text) > 16<<20 || utf8.RuneCount(text) > 4_000_000 {
+		return result, fmt.Errorf("문서 변환은 본문 400만 자·16 MiB까지 지원합니다. HTML·텍스트 결과는 그대로 받을 수 있습니다")
 	}
 	// The committed text already contains the document's authored title, if any.
 	// Conversion must not prepend a synthetic heading or duplicate that title.
@@ -179,8 +179,8 @@ func (s *Server) requestDocumentConversion(ctx context.Context, text []byte, for
 	if e != nil {
 		return result, e
 	}
-	if len(payload) > 8<<20 {
-		return result, fmt.Errorf("document conversion payload exceeds 8 MiB; HTML/text results remain available")
+	if len(payload) > 32<<20 {
+		return result, fmt.Errorf("document conversion payload exceeds 32 MiB; HTML/text results remain available")
 	}
 	release, e := s.acquireWorkload(ctx, "extra-documents")
 	if e != nil {

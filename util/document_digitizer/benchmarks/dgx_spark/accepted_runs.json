@@ -1,0 +1,13 @@
+{
+  "ATH-MaaS/OvisOCR2": "ATH-MaaS--OvisOCR2",
+  "ATH-MaaS/OvisOCR3": "ATH-MaaS--OvisOCR3",
+  "AtomicChat/Unlimited-OCR-2-GGUF": "AtomicChat--Unlimited-OCR-2-GGUF-q8",
+  "PaddlePaddle/PaddleOCR-VL-1.6": "PaddlePaddle--PaddleOCR-VL-1.6",
+  "XingChen-AGI/TeleOCR": "XingChen-AGI--TeleOCR-compat2",
+  "baidu/Unlimited-OCR-2": "baidu--Unlimited-OCR-2-bf16",
+  "datalab-to/chandra-ocr-2": "datalab-to--chandra-ocr-2",
+  "lightonai/LightOnOCR-3-0.8B": "lightonai--LightOnOCR-3-0.8B",
+  "lightonai/LightOnOCR-3-4B": "lightonai--LightOnOCR-3-4B",
+  "rednote-hilab/dots.mocr": "rednote-hilab--dots.mocr",
+  "zai-org/GLM-OCR": "zai-org--GLM-OCR"
+}

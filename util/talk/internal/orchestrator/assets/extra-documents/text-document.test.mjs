@@ -18,8 +18,8 @@ test('whole-book text preserves every character beyond the rich tool limit',()=>
 
 test('long text conversion remains bounded and cannot carry rich tool objects',()=>{
  const input={format:'pdf',title:'전권',text:'본문'};
- assert.throws(()=>prepareTextDocument({...input,text:'x'.repeat(TEXT_DOCUMENT_LIMITS.characters+1)}),/1000000 characters/);
- assert.throws(()=>prepareTextDocument({...input,text:'x\n\n'.repeat(TEXT_DOCUMENT_LIMITS.paragraphs+1)}),/20000 paragraphs/);
+ assert.throws(()=>prepareTextDocument({...input,text:'x'.repeat(TEXT_DOCUMENT_LIMITS.characters+1)}),/4000000 characters/);
+ assert.throws(()=>prepareTextDocument({...input,text:'x\n\n'.repeat(TEXT_DOCUMENT_LIMITS.paragraphs+1)}),/100000 paragraphs/);
  assert.throws(()=>prepareTextDocument({...input,sections:[{paragraphs:['bypass']}]}),/Unsupported/);
  assert.throws(()=>prepareTextDocument({...input,format:'pptx'}),/format/);
  assert.throws(()=>prepareTextDocument({...input,text:'\0'}),/body/);
@@ -61,4 +61,24 @@ test('long paragraph stays one DOCX paragraph and authored newlines become real 
   assert.equal((xml.match(/<w:br\b/g)||[]).length,2,'authored line breaks lost');
   assert.ok(xml.includes('대사 첫째 줄')&&xml.includes('대사 둘째 줄'));
  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+for(const format of ['hwp','hwpx'])test(`bulk ${format} preserves paragraph boundaries and escaped inline text`,async()=>{
+ const {renderLongHancomText}=await import('./hancom-text.mjs');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'doc-bulk-'));
+ const paragraphs=[' A<&>\tB\nC ','둘째 문단 “원문”.','SPARKTALK_BODY_TEXT_SENTINEL'];
+ const title='SPARKTALK_FIRST_TEXT_SENTINEL';
+ try{
+  const result=await renderLongHancomText({format,title,sections:[{paragraphs}]},dir);
+  assert.equal(result.files.length,1);
+  if(format==='hwpx'){
+   const zip=await JSZip.loadAsync(Buffer.from(result.files[0].data,'base64'));const xml=await zip.file('Contents/section0.xml').async('string');
+   assert.equal((xml.match(/<hp:p\b/g)||[]).length,4);
+   assert.equal((xml.match(/<hp:secPr\b/g)||[]).length,1);
+   assert.equal((xml.match(/<hp:tab\b/g)||[]).length,1);
+   assert.equal((xml.match(/<hp:lineBreak\b/g)||[]).length,1);
+   assert.ok(xml.includes('A&lt;&amp;&gt;'));
+  }
+  assert.equal(result.text.replaceAll(/\s/g,''),(title+paragraphs.join('')).replaceAll(/\s/g,''));
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
 });

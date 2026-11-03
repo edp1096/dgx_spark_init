@@ -1,0 +1,1338 @@
+{
+  "version": 1,
+  "scope": "DGX Spark multilingual OCR qualification; not the complete MDPBench benchmark",
+  "cases": [
+    {
+      "id": "choson-120",
+      "image": "images/choson-120.png",
+      "image_sha256": "578ec6b220ac3e4b607211795a0038eef10cea02a3dd78534bab317e6a2d2298",
+      "size": [
+        1365,
+        2048
+      ],
+      "reference_sha256": "d37a5b608f961cd552767e39ce47665985fd71592a5fdb114afe2fbbbd126cb6",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "native_pdf_proxy",
+      "source": "Choson PDF page 120",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "embedded_text_proxy_not_manual_gold",
+      "kind": "page",
+      "scoring": "proxy"
+    },
+    {
+      "id": "choson-20",
+      "image": "images/choson-20.png",
+      "image_sha256": "f359bfda52d95bfb92ec7166f8d8d542281207fb982e93efd648f36a9d52578d",
+      "size": [
+        1365,
+        2048
+      ],
+      "reference_sha256": "484d4604d12395da8bf0e0649b291eae83e4dd8a42d988130a14ca34ba1a5a4f",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "native_pdf_proxy",
+      "source": "Choson PDF page 20",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "embedded_text_proxy_not_manual_gold",
+      "kind": "page",
+      "scoring": "proxy"
+    },
+    {
+      "id": "choson-40",
+      "image": "images/choson-40.png",
+      "image_sha256": "ad78e2f2e4b048b4793ce476d98e4ed2c0e104a75fd59e8d09d6b17c8e16fb4e",
+      "size": [
+        1365,
+        2048
+      ],
+      "reference_sha256": "7186edfbabc0fd123f0808f2fbd305acc223b39ad4b412656ae73f7b020d5b1c",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "native_pdf_proxy",
+      "source": "Choson PDF page 40",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "embedded_text_proxy_not_manual_gold",
+      "kind": "page",
+      "scoring": "proxy"
+    },
+    {
+      "id": "choson-80",
+      "image": "images/choson-80.png",
+      "image_sha256": "52078c25e05c3e142a7e5d866b5c8eacaa37d3deca371dd7a32bef90e878232e",
+      "size": [
+        1365,
+        2048
+      ],
+      "reference_sha256": "4a5e32d58bb6ad49dee3be4ad946849002e921bb100f9ac02f6465c93a987b1f",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "native_pdf_proxy",
+      "source": "Choson PDF page 80",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "embedded_text_proxy_not_manual_gold",
+      "kind": "page",
+      "scoring": "proxy"
+    },
+    {
+      "id": "mdp-en-1",
+      "image": "images/mdp-en-1.png",
+      "image_sha256": "4847ac68ffe9a08c44a313d9aa765d3fd24c0c185f38b48adca283ef53df5734",
+      "size": [
+        1558,
+        2048
+      ],
+      "reference_sha256": "7ab43b7d9930decf319bd08f4e2b317c2527a05ffcd7c3075e2622c95af9ede9",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/en_textbook_10.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "en_textbook_10"
+    },
+    {
+      "id": "mdp-en-1-region",
+      "image": "images/mdp-en-1-region.png",
+      "image_sha256": "0967a337eb891a5170c08070552f3edc006212fec93347cc3105d523b04784e2",
+      "size": [
+        1003,
+        147
+      ],
+      "reference_sha256": "53d4af2477c468efe70006d16b2ccfcfe44f3c16a591fc6a837a2341e7e8d975",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/en_textbook_10.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "en_textbook_10",
+      "crop": [
+        172,
+        163,
+        1175,
+        310
+      ]
+    },
+    {
+      "id": "mdp-en-2",
+      "image": "images/mdp-en-2.png",
+      "image_sha256": "c2be82291eaf5d40b04134055d197f36661b79c53313753aa233490c924a6046",
+      "size": [
+        1583,
+        2048
+      ],
+      "reference_sha256": "6daa883d9787659c253cd2df4e608949147c8f1b1be564e2be8358a1323506ad",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/en_textbook_16.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "en_textbook_16"
+    },
+    {
+      "id": "mdp-en-2-region",
+      "image": "images/mdp-en-2-region.png",
+      "image_sha256": "a684780de7899caa48eb4371bbf3b0378747cce6c15a27b714f968e2baa8a2f8",
+      "size": [
+        704,
+        203
+      ],
+      "reference_sha256": "66087322e5ba0976956d5fafe846400a82ea104c27c4cbe025a448de5f267034",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/en_textbook_16.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "en_textbook_16",
+      "crop": [
+        139,
+        1768,
+        843,
+        1971
+      ]
+    },
+    {
+      "id": "mdp-en-3",
+      "image": "images/mdp-en-3.png",
+      "image_sha256": "b2f864a70f37511ed45dde235647e1a0605006e28f2d24d87c55e497c0b05a8e",
+      "size": [
+        1535,
+        2048
+      ],
+      "reference_sha256": "d7a24f584667121c6cf37963e7491f3d024480f2642f08e7f28a552bade9c626",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/en_paper_11.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "en_paper_11"
+    },
+    {
+      "id": "mdp-en-3-region",
+      "image": "images/mdp-en-3-region.png",
+      "image_sha256": "849c665443de9580489025175c7b75d889cfd77e606245edbb4d3ebf90d10ae6",
+      "size": [
+        671,
+        233
+      ],
+      "reference_sha256": "d6aede554463153c9426cd5a448aee9b7a18e88056e40a1034269eaa57009cef",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/en_paper_11.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "en_paper_11",
+      "crop": [
+        839,
+        175,
+        1510,
+        408
+      ]
+    },
+    {
+      "id": "mdp-jp-1",
+      "image": "images/mdp-jp-1.png",
+      "image_sha256": "b4a587195eaa651b67b0a62266f161cb7c1693e539b4595758b35e77e9ee15c6",
+      "size": [
+        1442,
+        2048
+      ],
+      "reference_sha256": "b3a13ace03e765e1d5c55b94d44e57fb85392dbc807bc6e515befa79d7bde17d",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "jp",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/jp_book_1.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "jp_book_1"
+    },
+    {
+      "id": "mdp-jp-1-region",
+      "image": "images/mdp-jp-1-region.png",
+      "image_sha256": "8d6e59e0ef67260606b0f8f709158048dd4cfd156495ae8642f12beda202cfe5",
+      "size": [
+        2048,
+        1186
+      ],
+      "reference_sha256": "94c9c63412cda0c816ab266531b4137488bbf14ee0c83da43371a8e7400fbd79",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "jp",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/jp_book_1.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "jp_book_1",
+      "crop": [
+        375,
+        2022,
+        2436,
+        3216
+      ]
+    },
+    {
+      "id": "mdp-jp-2",
+      "image": "images/mdp-jp-2.png",
+      "image_sha256": "b25ea6b0dbc3ca0d38c8813ef6a19dab017cfe12283700ed00afce02d40cfa15",
+      "size": [
+        1448,
+        2048
+      ],
+      "reference_sha256": "909a958fcc6d0e0c796f0a3598ea5f51a4f01e578af48bb707ebe9a4d42e6514",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "jp",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/jp_textbook_16.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "jp_textbook_16"
+    },
+    {
+      "id": "mdp-jp-2-region",
+      "image": "images/mdp-jp-2-region.png",
+      "image_sha256": "a0e63438b41f94b75e0b327843d45c97ce4779a18a5660bdfc54ba8e97eed019",
+      "size": [
+        934,
+        452
+      ],
+      "reference_sha256": "42bef802dba5795da75275a4709312c9a5937466f839550c0e94d569bd6aa694",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "jp",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/jp_textbook_16.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "jp_textbook_16",
+      "crop": [
+        90,
+        960,
+        1024,
+        1412
+      ]
+    },
+    {
+      "id": "mdp-jp-3",
+      "image": "images/mdp-jp-3.png",
+      "image_sha256": "ea332a37134ce63d2d049a39440513330c107c6d2078efa0273337de4069d8c7",
+      "size": [
+        1583,
+        2048
+      ],
+      "reference_sha256": "75b91716489ed30e4d09d459d7286912e57ba4118cb7a78a3ec3b9dc7d80eef5",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "jp",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/jp_academicpaper_36.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "jp_academicpaper_36"
+    },
+    {
+      "id": "mdp-jp-3-region",
+      "image": "images/mdp-jp-3-region.png",
+      "image_sha256": "4a18697d6c45fd8fcf6ee2ff04d64b2ecfba6e56a3685506ddfc55c78bd91ba9",
+      "size": [
+        675,
+        301
+      ],
+      "reference_sha256": "090f60c4ea41e9a3604d19536583c9a0e716f6897a3c7c7f8a2a60f527f9fd8f",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "jp",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/jp_academicpaper_36.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "jp_academicpaper_36",
+      "crop": [
+        130,
+        273,
+        805,
+        574
+      ]
+    },
+    {
+      "id": "mdp-ko-1",
+      "image": "images/mdp-ko-1.png",
+      "image_sha256": "40281c15cd63e7e01d9941bfe8e5c1251195f1eb149c072ee4ea9e2b35a72855",
+      "size": [
+        1071,
+        1544
+      ],
+      "reference_sha256": "119ba46f1c52723b04aaf8fe49490922c6eba8528958f303de900b5336657234",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "ko",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/ko_book_1.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "ko_book_1"
+    },
+    {
+      "id": "mdp-ko-1-region",
+      "image": "images/mdp-ko-1-region.png",
+      "image_sha256": "30a9670d2bdffe8ab595386ae170ba023b335be86567709f039fa03546d19559",
+      "size": [
+        836,
+        555
+      ],
+      "reference_sha256": "c33d5ab3e2765db04bdb2677855b5b5740d69416266b13c4125ea09d41663b42",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "ko",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/ko_book_1.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "ko_book_1",
+      "crop": [
+        98,
+        151,
+        934,
+        706
+      ]
+    },
+    {
+      "id": "mdp-ko-2",
+      "image": "images/mdp-ko-2.png",
+      "image_sha256": "8e33bd01799d437e59764b8dc7e25451737b975b63b84768854b0dc39dfaf230",
+      "size": [
+        1448,
+        2048
+      ],
+      "reference_sha256": "152c34bfa0f8787bdce9025d3a5d3c6827c0764e3535a6bcab93a577921c344b",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "ko",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/ko_textbook_17.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "ko_textbook_17"
+    },
+    {
+      "id": "mdp-ko-2-region",
+      "image": "images/mdp-ko-2-region.png",
+      "image_sha256": "8ea2646ccdecd96a764f3cbfa69fc3d399a3a1add696e72ec06453575a01611f",
+      "size": [
+        908,
+        125
+      ],
+      "reference_sha256": "3196b8075bfd70d1c5d240ac8e7e849c013b6c643d2666df2272ebc32200b726",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "ko",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/ko_textbook_17.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "ko_textbook_17",
+      "crop": [
+        410,
+        1349,
+        1318,
+        1474
+      ]
+    },
+    {
+      "id": "mdp-ko-3",
+      "image": "images/mdp-ko-3.png",
+      "image_sha256": "f8cca95a78537e1e84742463acbd393574ea4042b33cf0da85aad69e766772ea",
+      "size": [
+        1198,
+        1773
+      ],
+      "reference_sha256": "0701aaf08e43951852520f98362bf9f9a280d777f0de49ca4244232ecbe95c83",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "ko",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/ko_academicpaper_39.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "ko_academicpaper_39"
+    },
+    {
+      "id": "mdp-ko-3-region",
+      "image": "images/mdp-ko-3-region.png",
+      "image_sha256": "493c20e29244df1eb9144f455e0921807b79d16664c2785fb71b5fd8d09e9a8a",
+      "size": [
+        858,
+        605
+      ],
+      "reference_sha256": "ac0431370f297fb734286ad5ca714f2d5587ec2af36a8410ac074561a73fc44b",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "ko",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/ko_academicpaper_39.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "ko_academicpaper_39",
+      "crop": [
+        169,
+        851,
+        1027,
+        1456
+      ]
+    },
+    {
+      "id": "mdp-zh-1",
+      "image": "images/mdp-zh-1.png",
+      "image_sha256": "6b169477392475edcfbb5cf69d9c8c519de26782db0127944b84a0b75d316a23",
+      "size": [
+        1291,
+        1906
+      ],
+      "reference_sha256": "a499ae840428fb6153e7d0a1da717bb2161007dbb6a488cc30439df6afb7b282",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh_book_41.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "zh_book_41"
+    },
+    {
+      "id": "mdp-zh-1-region",
+      "image": "images/mdp-zh-1-region.png",
+      "image_sha256": "79dec140c2aa601b574215a1b1545ace61a6bc52df88616dec95492777ce06ad",
+      "size": [
+        960,
+        364
+      ],
+      "reference_sha256": "3e629899d2705af14569c486ce11a4289ba5b67c93dd19bfefd52feb6721aee4",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh_book_41.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "zh_book_41",
+      "crop": [
+        167,
+        1373,
+        1127,
+        1737
+      ]
+    },
+    {
+      "id": "mdp-zh-2",
+      "image": "images/mdp-zh-2.png",
+      "image_sha256": "b2c632c38f5b6b57c2b248f746c3559ce9b770ffd1c41e6b7c57d0599e6fddca",
+      "size": [
+        1333,
+        2048
+      ],
+      "reference_sha256": "2d565dd855e1a0153d3f1bb707bd01ec33269736f0523b38b887da7b42648427",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh_textbook_24.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "zh_textbook_24"
+    },
+    {
+      "id": "mdp-zh-2-region",
+      "image": "images/mdp-zh-2-region.png",
+      "image_sha256": "ce2c1b634ff1e75dd0a829bcfacfb07c70554e44f586b00a034fc8b86cef3bab",
+      "size": [
+        2048,
+        1285
+      ],
+      "reference_sha256": "9d0637188171abd7380970ced89f08c014e14d0a193136398e16940d138ae9d3",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh_textbook_24.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "zh_textbook_24",
+      "crop": [
+        432,
+        2639,
+        2855,
+        4159
+      ]
+    },
+    {
+      "id": "mdp-zh-3",
+      "image": "images/mdp-zh-3.png",
+      "image_sha256": "bf5987c4073c7b03a0bf8e1394e5065717a48229fb6bbee28b128caaa8bc83f7",
+      "size": [
+        614,
+        864
+      ],
+      "reference_sha256": "38d37cedcaac528497074c9adc09faebf9faaa08796f1768786c708e78094ca8",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "zh",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh_textbook_26.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "zh_textbook_26"
+    },
+    {
+      "id": "mdp-zh-3-region",
+      "image": "images/mdp-zh-3-region.png",
+      "image_sha256": "7de11109ddb18e7365c4e99bc3ae338bd0d257458729911860d515f694b10002",
+      "size": [
+        253,
+        83
+      ],
+      "reference_sha256": "14fde5e63e792baf3c4eab12a3d8692a08df8076cadbaa1f4e03815deef02bd9",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "zh",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh_textbook_26.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "zh_textbook_26",
+      "crop": [
+        48,
+        721,
+        301,
+        804
+      ]
+    },
+    {
+      "id": "mdp-zh-CHT-1",
+      "image": "images/mdp-zh-CHT-1.png",
+      "image_sha256": "5baa2b56afe7a700e130f23fbe4343dd211ca062263cc121e4623c7dfcdfb2c4",
+      "size": [
+        1517,
+        2048
+      ],
+      "reference_sha256": "ea4e28c1d568e1c270bdd99bad51420a6caa49ba560556d9137b916ea528f8d1",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh-CHT",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh-CHT_book_35.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "zh-CHT_book_35"
+    },
+    {
+      "id": "mdp-zh-CHT-1-region",
+      "image": "images/mdp-zh-CHT-1-region.png",
+      "image_sha256": "74c830b5b77e91e6999948631ad5fb36b605de1ee57cef53d688c4654e38361d",
+      "size": [
+        1580,
+        672
+      ],
+      "reference_sha256": "1f7b600d138f4f3bfacad5c11e169d14d50987a5c7338f191392a22c836cfcb5",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh-CHT",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh-CHT_book_35.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "zh-CHT_book_35",
+      "crop": [
+        111,
+        2383,
+        1691,
+        3055
+      ]
+    },
+    {
+      "id": "mdp-zh-CHT-2",
+      "image": "images/mdp-zh-CHT-2.png",
+      "image_sha256": "58e9c935e7f82dfaeb25abe18799f96208c71ab3cdf14ceb81fdbf498fdfb146",
+      "size": [
+        1448,
+        2048
+      ],
+      "reference_sha256": "2a90182daed792a42e0dd2422a763589a105c85244cf67f845e3e9a2d34869b4",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh-CHT",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh-CHT_textbook_17.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "zh-CHT_textbook_17"
+    },
+    {
+      "id": "mdp-zh-CHT-2-region",
+      "image": "images/mdp-zh-CHT-2-region.png",
+      "image_sha256": "c83d34c4b559b920107bf9007367eaba24a2107fb6154c121d32650e071d2d5b",
+      "size": [
+        1116,
+        287
+      ],
+      "reference_sha256": "b7bb32a87d00064c60ece581006dfa24fdb9dc949ad36d3af6111ddd96b806d3",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh-CHT",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh-CHT_textbook_17.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "zh-CHT_textbook_17",
+      "crop": [
+        995,
+        1661,
+        2111,
+        1948
+      ]
+    },
+    {
+      "id": "mdp-zh-CHT-3",
+      "image": "images/mdp-zh-CHT-3.png",
+      "image_sha256": "ad93f800411e475a95b9c659c0c1f304f0acf038af655609cdfd884f44556489",
+      "size": [
+        1486,
+        2048
+      ],
+      "reference_sha256": "970988b2a0c271696406efb76a0dfbdbc63d8198a04d598f00527da6266f5466",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "zh-CHT",
+      "group": "real_document",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh-CHT_academicpaper_10.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "reference_order_policy": "publisher_order_then_header_footer_geometry",
+      "kind": "page",
+      "source_group": "zh-CHT_academicpaper_10"
+    },
+    {
+      "id": "mdp-zh-CHT-3-region",
+      "image": "images/mdp-zh-CHT-3-region.png",
+      "image_sha256": "3c9af0437e58cd97bf7e31646648efe44da947121e5767c93cb4419d16c2cc14",
+      "size": [
+        1508,
+        426
+      ],
+      "reference_sha256": "ed53dba53ef6fa53611047452bfd1ce38a69695215a7d667ac3ad503502f77b6",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "zh-CHT",
+      "group": "real_region",
+      "source": "https://huggingface.co/datasets/Delores-Lin/MDPBench/resolve/252df132fe1b418dbd5830515ef4b5a06fa7164f/MDPBench_img_public/zh-CHT_academicpaper_10.jpg",
+      "source_license": "Apache-2.0 (dataset declaration)",
+      "reference_kind": "publisher_annotation",
+      "kind": "text",
+      "source_group": "zh-CHT_academicpaper_10",
+      "crop": [
+        369,
+        2177,
+        1877,
+        2603
+      ]
+    },
+    {
+      "id": "spice-audit-100",
+      "image": "images/spice-audit-100.png",
+      "image_sha256": "0ffa2725099ed69cf1971124319bbe9d0f126792d8f39a8ed7447944da040795",
+      "size": [
+        964,
+        1531
+      ],
+      "reference_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "user_scan_audit",
+      "source": "Inside SPICE PDF page 100",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visual_audit_only",
+      "kind": "page",
+      "scoring": "audit"
+    },
+    {
+      "id": "spice-audit-150",
+      "image": "images/spice-audit-150.png",
+      "image_sha256": "5ae48a75eda067ba2231ca9001fb46d8f8f2141c6ec23e8a9ec47c21b17b680b",
+      "size": [
+        964,
+        1531
+      ],
+      "reference_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "user_scan_audit",
+      "source": "Inside SPICE PDF page 150",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visual_audit_only",
+      "kind": "page",
+      "scoring": "audit"
+    },
+    {
+      "id": "spice-audit-5",
+      "image": "images/spice-audit-5.png",
+      "image_sha256": "13d4873d8eb484aa8dd7081e8425351795ef1efcdf61cae882c6c82208a6ced2",
+      "size": [
+        964,
+        1531
+      ],
+      "reference_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "user_scan_audit",
+      "source": "Inside SPICE PDF page 5",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visual_audit_only",
+      "kind": "page",
+      "scoring": "audit"
+    },
+    {
+      "id": "spice-caption20",
+      "image": "images/spice-caption20.png",
+      "image_sha256": "523080cbb06ec950e1a5766847e6be156ce6ea7e045ecbaab2f15fd4bd25ca89",
+      "size": [
+        710,
+        67
+      ],
+      "reference_sha256": "34426e9e7b8ac1ad91a96690f92ef33fb586d2f17d475631c7d919b991f8a296",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "user_region",
+      "source": "Inside SPICE figure 1.1 caption",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visually_checked_transcription",
+      "kind": "text"
+    },
+    {
+      "id": "spice-cover",
+      "image": "images/spice-cover.png",
+      "image_sha256": "be7c5a91df1502cc5ad12d75685bf01fa55050441c83b1f20aaf614795fc8217",
+      "size": [
+        964,
+        1531
+      ],
+      "reference_sha256": "2fba558e4a7477b6db514a3de1f67f943047942f7dcf56cdeae091cecc537092",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "user_scan",
+      "source": "Inside SPICE cover",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visually_checked_transcription",
+      "kind": "page"
+    },
+    {
+      "id": "spice-formula48",
+      "image": "images/spice-formula48.png",
+      "image_sha256": "8ecdf7bae31daae0bf59e8e5be223cd4960c3e464baf472e6ef49015991a95aa",
+      "size": [
+        964,
+        104
+      ],
+      "reference_sha256": "942eab708a71707c514e0adde797a3b88dd8a31e8fed33817cffbda120cc986a",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "math",
+      "group": "user_region",
+      "source": "Inside SPICE equation 4.8",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visually_checked_transcription",
+      "kind": "formula",
+      "equation_label": "4.8"
+    },
+    {
+      "id": "spice-page20",
+      "image": "images/spice-page20.png",
+      "image_sha256": "eb785226870108847e02bb262e59363e13afc80d84c1251089de16072599b7ad",
+      "size": [
+        964,
+        1531
+      ],
+      "reference_sha256": "5f05338c5deef0c844a1da949c38743f1ee4a4882653e18301f7d9e376dcd979",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "user_scan",
+      "source": "Inside SPICE PDF page 20",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visually_checked_transcription",
+      "kind": "page",
+      "figure_count": 1
+    },
+    {
+      "id": "spice-paragraph20-1",
+      "image": "images/spice-paragraph20-1.png",
+      "image_sha256": "696bfd6e10109112792a409a879b2907981d295d28f0402369b853ea50d9e53e",
+      "size": [
+        851,
+        89
+      ],
+      "reference_sha256": "1d8bcbf7fd9d8a53a3af2513f64e5b79ba756cb0ae301f3923fda9f691121f3a",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "user_region",
+      "source": "Inside SPICE page 20 paragraph",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visually_checked_transcription",
+      "kind": "text"
+    },
+    {
+      "id": "spice-paragraph20-2",
+      "image": "images/spice-paragraph20-2.png",
+      "image_sha256": "7aa56796d9ce7e537be4dcc8a7263910db4e506f4d92dae941d1eec3d2c192f8",
+      "size": [
+        851,
+        120
+      ],
+      "reference_sha256": "dbffae5457cb373e8fc09b131415421244d2e31db61859bf635e24bb94475bea",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "user_region",
+      "source": "Inside SPICE page 20 paragraph",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visually_checked_transcription",
+      "kind": "text"
+    },
+    {
+      "id": "spice-title",
+      "image": "images/spice-title.png",
+      "image_sha256": "ba3dac7a8396a3d9d790f9fe866225711bc1e85e76298ac9f38e1436a901f539",
+      "size": [
+        964,
+        1531
+      ],
+      "reference_sha256": "82f28cfb394c671b0b7ca7a6c39b5d49994ad430b10657988c4d704299ea6adc",
+      "max_new_tokens": 4096,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "user_scan",
+      "source": "Inside SPICE title page",
+      "source_license": "user-provided; not redistributed",
+      "reference_kind": "visually_checked_transcription",
+      "kind": "page"
+    },
+    {
+      "id": "synthetic-en-clipped",
+      "image": "images/synthetic-en-clipped.png",
+      "image_sha256": "a609e7483f4155b305258ff71d96a58856f1d9987349ec32f9924d37c5319984",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "762a089aec713ec7d1dca6052dc70c3e58ed2ee152cac349d1065ae9b1055ba2",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "en",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-en-small",
+      "image": "images/synthetic-en-small.png",
+      "image_sha256": "aff0e0875a62b8402791046df391ec023d15905d06cbbfc0957cfaa3edeaf078",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "233546bac8257237210f792c28e3a89933b5923382f990ab1c0b5149a4f6e684",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "en",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-formula-fraction",
+      "image": "images/synthetic-formula-fraction.png",
+      "image_sha256": "466fdfa2a27ba95110ea3acec6c489955947c010f0492ba879d9b6df251cd365",
+      "size": [
+        1100,
+        300
+      ],
+      "reference_sha256": "56dc94d4a1cd478679768fa304dad417599047eea1f662d7afeda64aacb898c9",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "math",
+      "group": "synthetic_structure",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "formula",
+      "equation_label": "2"
+    },
+    {
+      "id": "synthetic-formula-polynomial",
+      "image": "images/synthetic-formula-polynomial.png",
+      "image_sha256": "3d5aaef8c308409c43f35c3e32a9dcbd844c247dd036e97ad6b4a9e07885c90f",
+      "size": [
+        1400,
+        240
+      ],
+      "reference_sha256": "3688e8d2935b41fa7cb2a539f3191c9af22efecadb68626ceac12cfe0675d5f3",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "math",
+      "group": "synthetic_structure",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "formula"
+    },
+    {
+      "id": "synthetic-fr-de-accents",
+      "image": "images/synthetic-fr-de-accents.png",
+      "image_sha256": "4a4c3288575218976016945318cedfd1f862317631068aad4620d2033657243c",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "5b6cb95350c892595c73637ffccb977be65cfc55d439dc182c3484273ea4082d",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "mixed",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-ja-clean",
+      "image": "images/synthetic-ja-clean.png",
+      "image_sha256": "a857b9c443857e287249cff6f69df68d329136132eecbb0f75afd03f0c263c4b",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "2312de3196591642d48e790b5d53b0422c923eb23300505d5278b36fb8529623",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "jp",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-ja-vertical",
+      "image": "images/synthetic-ja-vertical.png",
+      "image_sha256": "dd9921915eb60cf550666a747b3230a8ff551f63835755734ce33ec9819fa7f1",
+      "size": [
+        600,
+        900
+      ],
+      "reference_sha256": "8789806359e9212323b5ba56909aaaca0e36fe81e223ddeabbdb639cf0da71a1",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "jp",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-ko-blur",
+      "image": "images/synthetic-ko-blur.png",
+      "image_sha256": "8b2ea1ec9491dc348d88169de12466f92748743937b620076897718a8eb66a55",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "ff59b691fa6996969e9aad65451f404052fd119d665cc19bba6913bb61d09a16",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "ko",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-ko-clean",
+      "image": "images/synthetic-ko-clean.png",
+      "image_sha256": "6e7a762d7538a6b0cefdc5c6592a77f87a5d1adab6c99561afc708c2ef0044d9",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "156531bd5851a68da24e78fe6dcb08758a0d87d708715ec95fb2127e45f669c0",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "ko",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-mixed-clean",
+      "image": "images/synthetic-mixed-clean.png",
+      "image_sha256": "0392a948656cf1a9fcb1d6805c2f457581efcfa6b59aa314271d337540217872",
+      "size": [
+        1200,
+        438
+      ],
+      "reference_sha256": "87548acff30ff79ec552448128b340be1e4500d1f8b6d63c259c1177b014a207",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "mixed",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-mixed-skew",
+      "image": "images/synthetic-mixed-skew.png",
+      "image_sha256": "631b7185d73686145db5d08b9bf99c6e0197f7d95741e9b25159b8583fbcd049",
+      "size": [
+        1214,
+        462
+      ],
+      "reference_sha256": "235202547529cd0dab5947b079aa26485af2b4046fabd5814231cd75f53c7369",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "mixed",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-numeric-confusions",
+      "image": "images/synthetic-numeric-confusions.png",
+      "image_sha256": "0d5578d27fc1a0ddaebb5ecbb664f4d75ac7891625badc587856c1a53f48545e",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "d65ffcc1fda76dcaee5fd9678c733d1ae7fe2421de24d83608b8d8e18152c02d",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "mixed",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-table-merged",
+      "image": "images/synthetic-table-merged.png",
+      "image_sha256": "9367ecb8eca8c67dcc54e4b0f1111cdda4ef168cc2839b62895b31051845960f",
+      "size": [
+        1120,
+        550
+      ],
+      "reference_sha256": "819f4ddc3f1cdfb49ab4edb7577aa90541d4ff47cb741d9c693bda44eac04dd3",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "holdout",
+      "language": "mixed",
+      "group": "synthetic_structure",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "table",
+      "table_cells": [
+        [
+          "項目 / 항목",
+          "Value",
+          "Unit"
+        ],
+        [
+          "電圧 / 전압",
+          "3.30",
+          "V"
+        ],
+        [
+          "抵抗 / 저항",
+          "1.25",
+          "kΩ"
+        ],
+        [
+          "容量 / 용량",
+          "4.70",
+          "μF"
+        ]
+      ],
+      "merged": true
+    },
+    {
+      "id": "synthetic-table-simple",
+      "image": "images/synthetic-table-simple.png",
+      "image_sha256": "edc1b88dd02176189985fd71d5b60d3e8eecbf185ce1dba96004871a0cc76e9f",
+      "size": [
+        1120,
+        550
+      ],
+      "reference_sha256": "ccf934a1cb216146f12c151622c2c85b1c3d77adad048b2abddbe97da638f820",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "mixed",
+      "group": "synthetic_structure",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "table",
+      "table_cells": [
+        [
+          "項目 / 항목",
+          "Value",
+          "Unit"
+        ],
+        [
+          "電圧 / 전압",
+          "3.30",
+          "V"
+        ],
+        [
+          "抵抗 / 저항",
+          "1.25",
+          "kΩ"
+        ],
+        [
+          "容量 / 용량",
+          "4.70",
+          "μF"
+        ]
+      ],
+      "merged": false
+    },
+    {
+      "id": "synthetic-zh-clean",
+      "image": "images/synthetic-zh-clean.png",
+      "image_sha256": "9326276806b7a4387ef652ff6bb877633c4603b7cafd5004b51220cd80b6a871",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "2cdf42cffc95aab05113246e8491c2ac96e9b9cb75cffe3d5028e9fa2c35069c",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    },
+    {
+      "id": "synthetic-zh-hant",
+      "image": "images/synthetic-zh-hant.png",
+      "image_sha256": "2508d15246d6fb8a21d1e1e83b6c22f7404976be76d044f7188310d498c51a60",
+      "size": [
+        1200,
+        420
+      ],
+      "reference_sha256": "8fb9340d06cc699736a18a35f62467131fcd348416b37f9638ddb4b4549540f8",
+      "max_new_tokens": 2048,
+      "timeout_seconds": 180,
+      "split": "calibration",
+      "language": "zh-CHT",
+      "group": "synthetic",
+      "source": "generated fixture",
+      "source_license": "project-authored",
+      "reference_kind": "render_source",
+      "kind": "text"
+    }
+  ],
+  "fingerprint": "bd528c8cbc10cf337ef3f9ddcfe1a338e23a4e5f9ccb52c7146420a6844f2e2b"
+}

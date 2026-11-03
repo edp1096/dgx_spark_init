@@ -28,6 +28,10 @@ import (
 )
 
 type Server struct {
+	documentFetch      func(context.Context, string, int) ([]byte, string, string, error)
+	extractionMu       sync.Mutex
+	extractionWorkers  map[string]bool
+	extractionCancels  map[string]context.CancelFunc
 	shortsPublishMu    sync.Mutex
 	docAssetMu         sync.Mutex
 	docExportMu        sync.Mutex
@@ -162,6 +166,7 @@ func New(cfg config.Config, configPath string, store *db.DB, client *llm.Client,
 	}
 	s.startEmbeddingIndexer()
 	s.startSourceMaintenance()
+	s.recoverExtractions()
 	initialized = true
 	runtimeInitialized = true
 	runtimeController.AdoptIdleWorkloads(cfg.Runtime.ActiveBundle)

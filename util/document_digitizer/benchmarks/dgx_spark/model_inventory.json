@@ -1,0 +1,158 @@
+[
+  {
+    "repo": "ATH-MaaS/OvisOCR3",
+    "url": "https://huggingface.co/ATH-MaaS/OvisOCR3",
+    "revision": "4833d5d2afa6e769ee933f024504d67ace80a24c",
+    "gated": false,
+    "license": "apache-2.0",
+    "weights_bytes": 1706030528,
+    "model_type": "qwen3_5",
+    "architectures": [
+      "Qwen3_5ForConditionalGeneration"
+    ],
+    "auto_map": null,
+    "license_file": "licenses/ATH-MaaS--OvisOCR3.txt",
+    "license_sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+    "license_evidence": "pinned model card metadata and snapshot license file",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "ATH-MaaS/OvisOCR2",
+    "url": "https://huggingface.co/ATH-MaaS/OvisOCR2",
+    "revision": "cbdede82e048659b83310476ff807da825f8fe78",
+    "gated": false,
+    "license": "apache-2.0",
+    "weights_bytes": 1706030496,
+    "model_type": "qwen3_5",
+    "architectures": [
+      "Qwen3_5ForConditionalGeneration"
+    ],
+    "auto_map": null,
+    "license_file": "licenses/ATH-MaaS--OvisOCR2.txt",
+    "license_sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+    "license_evidence": "pinned model card metadata and snapshot license file",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "XingChen-AGI/TeleOCR",
+    "url": "https://huggingface.co/XingChen-AGI/TeleOCR",
+    "revision": "b3f6a0c084db72f971e19a779d2fd8a6bc9e3b8d",
+    "gated": false,
+    "license": "apache-2.0",
+    "weights_bytes": 2830223488,
+    "model_type": "qwen2_5_vl",
+    "architectures": [
+      "Qwen2_5_VLForConditionalGeneration"
+    ],
+    "auto_map": {
+      "AutoModel": "modeling_naviocr.Qwen2_5_VLForConditionalGeneration",
+      "AutoModelForCausalLM": "modeling_naviocr.Qwen2_5_VLForConditionalGeneration",
+      "AutoModelForImageTextToText": "modeling_naviocr.Qwen2_5_VLForConditionalGeneration",
+      "AutoModelForVision2Seq": "modeling_naviocr.Qwen2_5_VLForConditionalGeneration"
+    },
+    "license_evidence": "pinned model card metadata; no standalone license file supplied in snapshot",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "PaddlePaddle/PaddleOCR-VL-1.6",
+    "url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6",
+    "revision": "c5630abae1d940eafe0697512a0325494b02ab42",
+    "gated": false,
+    "license": "apache-2.0",
+    "weights_bytes": 1917255968,
+    "model_type": "paddleocr_vl",
+    "architectures": [
+      "PaddleOCRVLForConditionalGeneration"
+    ],
+    "auto_map": {
+      "AutoConfig": "configuration_paddleocr_vl.PaddleOCRVLConfig",
+      "AutoModel": "modeling_paddleocr_vl.PaddleOCRVLForConditionalGeneration",
+      "AutoModelForCausalLM": "modeling_paddleocr_vl.PaddleOCRVLForConditionalGeneration"
+    },
+    "license_file": "licenses/PaddlePaddle--PaddleOCR-VL-1.6.txt",
+    "license_sha256": "b8c4d7deccd236af023af1c88c4d4e8f0fc2f41914e0fb23a3ec9678fb5a8456",
+    "license_evidence": "pinned model card metadata and snapshot license file",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "zai-org/GLM-OCR",
+    "url": "https://huggingface.co/zai-org/GLM-OCR",
+    "revision": "2e85a62840ccac27daa451df36c736c4636b8628",
+    "gated": false,
+    "license": "mit",
+    "weights_bytes": 2650579464,
+    "model_type": "glm_ocr",
+    "architectures": [
+      "GlmOcrForConditionalGeneration"
+    ],
+    "auto_map": null,
+    "license_evidence": "pinned model card metadata; no standalone license file supplied in snapshot",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "lightonai/LightOnOCR-3-0.8B",
+    "url": "https://huggingface.co/lightonai/LightOnOCR-3-0.8B",
+    "revision": "36d8636925327c671bd8e479c517a004f7566bd9",
+    "gated": false,
+    "license": "apache-2.0",
+    "weights_bytes": 1706030528,
+    "model_type": "qwen3_5",
+    "architectures": [
+      "Qwen3_5ForConditionalGeneration"
+    ],
+    "auto_map": null,
+    "license_evidence": "pinned model card metadata; no standalone license file supplied in snapshot",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "lightonai/LightOnOCR-3-4B",
+    "url": "https://huggingface.co/lightonai/LightOnOCR-3-4B",
+    "revision": "b71010f095dc3735de7ee6b9969bff8f8f50b39a",
+    "gated": false,
+    "license": "apache-2.0",
+    "weights_bytes": 9078620536,
+    "model_type": "qwen3_5",
+    "architectures": [
+      "Qwen3_5ForConditionalGeneration"
+    ],
+    "auto_map": null,
+    "license_evidence": "pinned model card metadata; no standalone license file supplied in snapshot",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "rednote-hilab/dots.mocr",
+    "url": "https://huggingface.co/rednote-hilab/dots.mocr",
+    "revision": "e539fbb52280393adc081b289ec597430a0f9031",
+    "gated": false,
+    "license": "mit",
+    "weights_bytes": 6078431736,
+    "model_type": "dots_ocr",
+    "architectures": [
+      "DotsOCRForCausalLM"
+    ],
+    "auto_map": {
+      "AutoConfig": "configuration_dots.DotsOCRConfig",
+      "AutoModelForCausalLM": "modeling_dots_ocr.DotsOCRForCausalLM"
+    },
+    "license_evidence": "pinned model card metadata; no standalone license file supplied in snapshot",
+    "distribution_default_eligible": true
+  },
+  {
+    "repo": "datalab-to/chandra-ocr-2",
+    "url": "https://huggingface.co/datalab-to/chandra-ocr-2",
+    "revision": "af93b47dba1b47b6640c86ccf487ed2260ab9a09",
+    "gated": false,
+    "license": "openrail",
+    "weights_bytes": 10591220088,
+    "model_type": "qwen3_5",
+    "architectures": [
+      "Qwen3_5ForConditionalGeneration"
+    ],
+    "auto_map": null,
+    "license_file": "licenses/datalab-to--chandra-ocr-2.txt",
+    "license_sha256": "126948ded70d791f4223175a8867cb64bd09bf8aeb7084b812393c876fdc6e1c",
+    "license_evidence": "pinned model card metadata and snapshot license file",
+    "distribution_default_eligible": false,
+    "license_note": "Modified AI PUBS OpenRAIL-M; additional commercial revenue/funding/competition restrictions. Benchmark only; do not choose as distribution default."
+  }
+]

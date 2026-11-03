@@ -1,0 +1,48 @@
+{
+  "status": "selected_and_validated",
+  "summary_ko": "Unlimited-OCR-2 Q8 llama.cpp를 extra 기본 구성에 적용했다. 최종 이미지로 실제 195쪽 전체 추출, 중단·취소·재시작 복구, 모든 자산 해시, Talk 가져오기 및 실제 API source_id 등록을 검증했다. OCR 결과는 검수 필요 상태를 유지한다.",
+  "default": {
+    "repo": "AtomicChat/Unlimited-OCR-2-GGUF",
+    "revision": "b2cda9bb25ad9dd5585194a528d66a8f2d068c54",
+    "backend": "llama.cpp",
+    "precision": "Q8_0 + F16 projector",
+    "image": "sparktalk-document-digitizer:0.3.0-unlimited-q8",
+    "pipeline": "single-page structured",
+    "context": 16384,
+    "max_output_tokens": 8192,
+    "timeout_seconds": 300
+  },
+  "fallback": {
+    "kind": "explicit CPU profile",
+    "compose": "compose.cpu.yaml",
+    "automatic": false,
+    "reason": "No silent runtime switch or reuse of incompatible checkpoints."
+  },
+  "selection_basis": "User-selected default after fixed-corpus comparison. Aggregate prose CER and latency are useful evidence, not proof of universal ranking or error-free OCR. Holdout is recorded separately, not claimed as a new unseen confirmation after user selection.",
+  "admission": {
+    "minimum_available_host_gib": 32,
+    "container_limit_gib": 24,
+    "workers": 1
+  },
+  "quality": "needs_review",
+  "deployment_constraint": "Do not restart existing Talk/model servers.",
+  "acceptance": "production_acceptance.json",
+  "tests": {
+    "packaged_python_tests": 32,
+    "go_packages": [
+      "sourcebook",
+      "config",
+      "orchestrator",
+      "server",
+      "db"
+    ],
+    "embedded_assets_check": "passed",
+    "talk_binary_build": "passed"
+  },
+  "resource_observations": {
+    "sampled_gpu_peak_mib": 7679.0,
+    "sampled_cgroup_peak_bytes": 12180414464,
+    "memory_note": "Unified memory measurements overlap; do not add GPU and cgroup figures. Samples are not guaranteed universal peak bounds."
+  },
+  "deployment": "Deployed after explicit user authorization. Talk restarted with verified binary; Unlimited Q8 extra service healthy. Existing language-model containers remain stopped. See deployment.json."
+}

@@ -1,0 +1,23 @@
+{
+  "repo": "AtomicChat/Unlimited-OCR-2-GGUF",
+  "revision": "b2cda9bb25ad9dd5585194a528d66a8f2d068c54",
+  "family": "unlimited_llama",
+  "files": [
+    {
+      "name": "mmproj-Unlimited-OCR-2-F16.gguf",
+      "bytes": 825245856,
+      "sha256": "6e00b887bc6171c5f16dba4b96d894e1b8f0fcf3fcaa978d89e30dd5ec3e017b"
+    },
+    {
+      "name": "Unlimited-OCR-2-Q8_0.gguf",
+      "bytes": 3134027904,
+      "sha256": "a643ec02822ce653c7aed99aa4279cc5b8cf3711be46221c460c16931b2cbfde"
+    }
+  ],
+  "llama_commit": "7aca0d2ea8d92b56911233b822db01f9fbb1ae50",
+  "patch_revision": "c2c2db75c9759a4caa32ea156d2be85111174191",
+  "patch_sha256": "dcdac02ede44398744c8eea7ab64dafab393dfd0364e12f96789946abf568dc8",
+  "context": 16384,
+  "model_file": "Unlimited-OCR-2-Q8_0.gguf",
+  "projector_file": "mmproj-Unlimited-OCR-2-F16.gguf"
+}

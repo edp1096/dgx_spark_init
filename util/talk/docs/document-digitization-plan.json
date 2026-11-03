@@ -1,0 +1,123 @@
+{
+  "status": "implemented_and_gpu_validated",
+  "objective": "Reusable source-document digitization with preserved figures and formulas, standalone exports, durable Talk extraction/translation jobs, and server-enforced routing away from whole-book chat generation.",
+  "contract": {
+    "version": 1,
+    "source": [
+      "sha256",
+      "original_name",
+      "mime",
+      "page_count"
+    ],
+    "page": [
+      "number",
+      "size",
+      "ordered_blocks",
+      "assets",
+      "quality",
+      "warnings"
+    ],
+    "block": [
+      "stable_id",
+      "kind",
+      "text",
+      "latex",
+      "equation_label",
+      "table_cells",
+      "bounding_box",
+      "page_provenance",
+      "original_crop"
+    ],
+    "principles": [
+      "Keep original pages and region crops available for review; do not invent text clipped in the source.",
+      "Keep editable recognized formulas alongside original formula images.",
+      "Use relative asset paths, content hashes and schema/version identifiers.",
+      "Persist page checkpoints atomically and resume only when source and extraction settings match.",
+      "Do not claim full source coverage if pages or required assets are missing."
+    ]
+  },
+  "outputs": [
+    "Markdown with LaTeX and referenced images",
+    "HTML with original formula/figure images",
+    "versioned structured JSON",
+    "portable ZIP",
+    "Talk source_id after successful extraction"
+  ],
+  "execution": [
+    "Independent digitizer package with CLI and bounded streaming interface.",
+    "Package the extraction dependency separately from the Talk executable using the support-service build pipeline.",
+    "Run extraction and translation as resumable server jobs; expose only progress and artifact references to chat.",
+    "Route explicit whole-document extraction/translation requests before general chat generation; do not rely solely on prompt guidance.",
+    "Protect cancellation, per-session ownership, immutable completed sources, retry/idempotency and progress recovery."
+  ],
+  "validation": [
+    "Actual Inside SPICE pages with figures, formulas and tables, including formula 4.8 and figure 1.1.",
+    "Actual digital-text Choson PDF and a fully scanned PDF.",
+    "OCR completeness and quality against the original rendered page, not just successful tool execution.",
+    "Stable reading order, figure/formula references, equation labels and relative asset portability.",
+    "Pause/resume, interrupted transport, source/settings mismatch and failed-page handling.",
+    "Extraction-to-translation with preserved non-translatable formulas/images.",
+    "Whole-document routing and attempts to bypass it with code_project or direct long-form chat output.",
+    "Bounded memory and chat-context growth independent of book length."
+  ],
+  "qualification": {
+    "engine": "Docling 2.143.1 + Tesseract CPU OCR + Granite-Docling formula enrichment; matching CPU torch 2.14.1 and torchvision 0.29.1",
+    "sample_results": {
+      "inside_spice_page_20": "Tesseract recovered the body lines corrupted/omitted by RapidOCR. Compared with original rendered page; figure 1.1 preserved.",
+      "inside_spice_page_100": "Original full-width padded equation band preserves numerator, denominator and right-margin label 4.8; label is recognized separately. Original crop visually checked.",
+      "choson_page_20": "Digital-text PDF extracted successfully with final Tesseract adapter."
+    },
+    "quality_policy": "All automatically recognized results remain needs_review. Full page coverage is distinct from proofreading/OCR correctness; no claim of error-free OCR or full-book translation quality.",
+    "remaining_required_implementation": [],
+    "scope": "CPU baseline retained below as historical evidence; selected Unlimited Q8 GPU production acceptance is complete and recorded separately."
+  },
+  "implementation": {
+    "standalone_package": "CLI and private HTTP service; atomic page checkpoints, settings/dependency fingerprints, original PDF/page/region images, full equation bands and independent number recognition, tables, Markdown/HTML/JSON/ZIP exports.",
+    "talk_service": "Persistent session-owned extraction jobs, random private remote owner tokens, streaming upload, status/pause/resume/cancel, recovery across Talk/service restart, cancellation of in-flight transport, immutable source snapshots and idempotent continuation into translation/summary.",
+    "routing": "Explicit whole-PDF extraction/translation/summary routes to document_extract before chat generation. PDF prompt preparation does not synchronously OCR. Successful extraction registers source_id and starts requested continuation without copying book text into chat.",
+    "packaging": "Default extra runtime is pinned Unlimited-OCR-2 Q8 llama.cpp, GPU on-demand/unload, pinned two-file model manifest, original images/formulas and structured heading/table export. Explicit CPU fallback retained.",
+    "ui": "Human-readable progress page with page count, pause/resume/cancel and ZIP/continuation downloads; service endpoint available in support settings.",
+    "import": "Disk-backed ZIP reader verifies original/page/asset hashes. Formula images/LaTeX remain outside translation slots; tables retain editable cells/spans. Large source previews expose a bounded image index.",
+    "limits": "PDF upload128MiB; disk-backed ZIP import2GiB; retained source illustrations48MiB/4096. One GPU worker,24GiB container limit,32GiB host-memory admission. One uploaded PDF per routed request."
+  },
+  "validation_results": {
+    "python": "14 tests passed: resume, source/settings mismatch, partial coverage, corrupt/missing assets, writer exclusion, clipped formula regions and missing-label handling, ownership/idempotency, interrupted upload, pause/resume/cancel, clean/crash restart persistence.",
+    "go": "Server, DB, sourcebook, config and orchestrator suites passed. Race tests passed for extraction/routing/prompt deferral. Tests cover delayed-import cancellation, interrupted upload retry, immutable source reuse, automatic service restart recovery without overriding user pauses, continuation and cross-session denial.",
+    "packaging": "Docker image built; actual CPU container OCR passed. Final container was restarted during extraction, recovered the saved job, resumed, preserved equation label 4.8 and original band, exported ZIP and reused an idempotent retry.",
+    "frontend": "Vite production build passed with existing unrelated warnings. Browser check passed for progress, pause/resume, download link and 390px mobile layout.",
+    "full_book": {
+      "source": "Inside SPICE scanned PDF",
+      "pages": 195,
+      "complete_source": true,
+      "quality": "needs_review",
+      "text_characters": 318056,
+      "translation_blocks": 2155,
+      "preserved_illustrations": 222,
+      "detected_pictures": 126,
+      "detected_tables": 31,
+      "detected_formulas": 65,
+      "result": "Entire extraction completed. Formula-region repair created a separate immutable revision. Talk streaming import and translation-slot rendering preserved all imported illustrations and equation 4.8."
+    },
+    "observed_memory": "At page 143, VmRSS was 2,193,796 KiB and observed VmHWM 3,233,804 KiB; this is a sampled observation, not a universal bound.",
+    "artifacts": {
+      "full_book_zip": "/tmp/sparktalk-digitizer-inside-spice-full-repaired/document.zip",
+      "original_extraction": "/tmp/sparktalk-digitizer-inside-spice-full",
+      "container_validation": "/tmp/sparktalk-digitizer-final-container-phjz_iyi",
+      "progress_screenshot": "/tmp/sparktalk-document-extraction-progress.png"
+    },
+    "translation_scope": "Live validation checked extraction, source import and preservation during rendering. No claim that a complete LLM translation of the 195-page book was generated or manually proofread.",
+    "gpu_production": {
+      "report": "util/document_digitizer/benchmarks/dgx_spark/production_acceptance.json",
+      "pages": 195,
+      "elapsed_seconds": 1166.5326695670083,
+      "source_characters": 325237,
+      "preserved_illustrations": 243,
+      "heading_blocks": 180,
+      "table_blocks": 39,
+      "formula_blocks": 62,
+      "quality": "needs_review",
+      "actual_llm_full_book_translation": false
+    }
+  },
+  "dgx_spark_plan": "util/document_digitizer/benchmarks/dgx_spark/plan.json"
+}

@@ -347,7 +347,25 @@ func (d *DB) ReferencedAttachmentIDs() (map[string]struct{}, error) {
 			}
 		}
 	}
-	return ids, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	linked, err := d.conn.Query(`SELECT json_extract(data,'$.linked_attachment.id') FROM extraction_jobs WHERE json_extract(data,'$.linked_attachment.id') IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer linked.Close()
+	for linked.Next() {
+		var id string
+		if err := linked.Scan(&id); err != nil {
+			return nil, err
+		}
+		if id != "" {
+			ids[id] = struct{}{}
+		}
+	}
+	return ids, linked.Err()
 }
 
 // RetryContext returns the assistant message being retried and the conversation

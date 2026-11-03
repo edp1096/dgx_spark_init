@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-const MaxBytes = 32 << 20
+const MaxBytes = 128 << 20
 const MaxText = 4_000_000
 const MaxAssetBytes = 8 << 20
 const MaxAssetsBytes = 48 << 20

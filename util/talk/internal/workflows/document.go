@@ -57,6 +57,8 @@ type DocumentTask struct {
 	ImagesReady           int                            `json:"images_ready"`
 	Formats               []string                       `json:"formats,omitempty"`
 	OutputLimit           int                            `json:"output_limit"`
+	MemoryOutputLimit     int                            `json:"memory_output_limit,omitempty"`
+	MemoryTermBatchLimit  int                            `json:"memory_term_batch_limit,omitempty"`
 	Parent                string                         `json:"parent,omitempty"`
 	Start                 int                            `json:"start,omitempty"`
 	End                   int                            `json:"end,omitempty"`

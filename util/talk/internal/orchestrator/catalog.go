@@ -261,6 +261,8 @@ func (c Component) ServiceRole() string {
 	switch c.ComposeAsset {
 	case "compose.extra-embedding.yaml":
 		return "embedding"
+	case "compose.extra-digitizer.yaml":
+		return "digitizer"
 	case "compose.extra-documents.yaml":
 		return "documents"
 	case "compose.extra-media.yaml":

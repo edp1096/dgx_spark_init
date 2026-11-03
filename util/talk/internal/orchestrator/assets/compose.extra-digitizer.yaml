@@ -1,0 +1,41 @@
+services:
+    runtime:
+        build:
+            context: ${SPARKTALK_BUILD_DIR:?Embedded build assets required}
+            dockerfile: Dockerfile.llama
+        container_name: sparktalk-document-digitizer
+        cpus: 4
+        environment:
+            DIGITIZER_ADMISSION_GIB: "32"
+            DIGITIZER_ENGINE: gpu
+            DIGITIZER_GPU_MODEL: AtomicChat/Unlimited-OCR-2-GGUF
+            DIGITIZER_GPU_PIPELINE: structured
+            DIGITIZER_ROOT: /data/jobs
+            HF_HUB_CACHE: /models/hub
+            HOME: /tmp
+        gpus: all
+        healthcheck:
+            interval: 15s
+            retries: 3
+            test:
+                - CMD
+                - python
+                - -c
+                - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8697/health', timeout=3)
+            timeout: 5s
+        image: sparktalk-document-digitizer:0.3.0-unlimited-q8
+        init: true
+        mem_limit: 24g
+        memswap_limit: 24g
+        network_mode: bridge
+        pids_limit: 256
+        platform: linux/arm64
+        ports:
+            - ${SPARKTALK_BIND_ADDR:-127.0.0.1}:${SPARKTALK_PORT:-8697}:8697
+        pull_policy: never
+        restart: unless-stopped
+        shm_size: 2g
+        user: ${PUID:-1000}:${PGID:-1000}
+        volumes:
+            - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/extra/digitizer:/data
+            - ${SPARKTALK_OCR_CACHE:-${HOME}/.cache/sparktalk-ocr-gpu}:/models:ro

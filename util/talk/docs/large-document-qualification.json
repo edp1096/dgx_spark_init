@@ -1,0 +1,172 @@
+{
+  "status": "text_only_NoRoom_recovery_running",
+  "updated_at": "2026-11-03T10:46:29.045086+09:00",
+  "capacity": {
+    "completed_units": 550,
+    "elapsed_seconds": 167.011540294,
+    "go_heap_sys_bytes": 715522048,
+    "input_epub_bytes": 37820300,
+    "maximum_model_request_bytes": 9890,
+    "model_backend": "deterministic capacity fixture, not real translation",
+    "model_requests": 550,
+    "output_docx_bytes": 27268,
+    "output_text_sha256": "6331c093bd20a6bf44f0e6abc14d1b1c9a315da65b0f2ee66b277accbc52d8e8",
+    "paragraph_markers_verified": 2200,
+    "source_assets": 12,
+    "source_chars": 1421541,
+    "status": "passed",
+    "units": 550
+  },
+  "text_export_boundary": [
+    {
+      "format": "docx",
+      "status": "passed",
+      "source_characters": 4000000,
+      "source_utf8_bytes": 8928002,
+      "markers_verified": 8000,
+      "normalized_text_sha256": "9d4a204e2fc2f8de14105ea9f011cb261356cc1855cfd7ebfe64d4c2ae22c197",
+      "output_bytes": 71601,
+      "elapsed_seconds": 13.277349387004506,
+      "sampled_container_peak_bytes": 52514816,
+      "returned_files": [
+        "document.docx"
+      ]
+    },
+    {
+      "format": "pdf",
+      "status": "passed",
+      "source_characters": 4000000,
+      "source_utf8_bytes": 8928002,
+      "markers_verified": 8000,
+      "normalized_text_sha256": "9d4a204e2fc2f8de14105ea9f011cb261356cc1855cfd7ebfe64d4c2ae22c197",
+      "output_bytes": 19497776,
+      "elapsed_seconds": 100.57452107500285,
+      "sampled_container_peak_bytes": 1538146304,
+      "returned_files": [
+        "document.pdf"
+      ]
+    },
+    {
+      "format": "hwpx",
+      "status": "passed",
+      "source_characters": 4000000,
+      "source_utf8_bytes": 8928002,
+      "markers_verified": 8000,
+      "normalized_text_sha256": "9d4a204e2fc2f8de14105ea9f011cb261356cc1855cfd7ebfe64d4c2ae22c197",
+      "output_bytes": 86632,
+      "elapsed_seconds": 19.768147576018237,
+      "sampled_container_peak_bytes": 77250560,
+      "returned_files": [
+        "document.hwpx"
+      ]
+    },
+    {
+      "format": "hwp",
+      "status": "passed",
+      "source_characters": 4000000,
+      "source_utf8_bytes": 8928002,
+      "markers_verified": 8000,
+      "normalized_text_sha256": "9d4a204e2fc2f8de14105ea9f011cb261356cc1855cfd7ebfe64d4c2ae22c197",
+      "output_bytes": 472064,
+      "elapsed_seconds": 21.837667614017846,
+      "sampled_container_peak_bytes": 379944960,
+      "returned_files": [
+        "document.hwp"
+      ]
+    }
+  ],
+  "hwp_verification": {
+    "regression": "The verifier decoded inline/extended control payload as authored UTF-16 text. It now consumes the complete eight-code-unit control record.",
+    "independent_parser": "pyhwp 0.1b15 BodyText/Section0 models",
+    "independent_text_sha256": "9d4a204e2fc2f8de14105ea9f011cb261356cc1855cfd7ebfe64d4c2ae22c197",
+    "independent_markers_verified": 8000,
+    "scope": "Authored body text preservation; this does not establish visual layout or native Hancom application compatibility.",
+    "full_xml_parser_limitation": "pyhwp full-document XML command rejects missing HwpSummaryInformation; section model parsing succeeds."
+  },
+  "real_model_translation": {
+    "directory": ".cache/large-document-qualification",
+    "log": "/tmp/sparktalk-large-real-model.log",
+    "progress": {
+      "phase": "terms_repair",
+      "completed": 139,
+      "total": 139,
+      "calls": 437,
+      "elapsed_seconds": 32046,
+      "max_seconds": 43200,
+      "output_tokens": 817845,
+      "status": "running"
+    },
+    "complete": false,
+    "stop_error": "모델 서버가 생성을 중단했습니다: {\"message\": \"NoRoom\", \"type\": \"server_error\"}"
+  },
+  "deployment": "Not changed during this follow-up; validation used isolated document containers on ports 18956 and 18957.",
+  "packaging": {
+    "version": "0.5.7",
+    "embedded_assets": "regenerated from canonical sources",
+    "package_support_check": "passed: 244 files",
+    "embedded_build_context_tests": "passed",
+    "document_memory_limit": "2g; swap limit 2g"
+  },
+  "commit_readiness_checks": {
+    "go_packages": [
+      "internal/config",
+      "internal/db",
+      "internal/sourcebook",
+      "internal/server",
+      "internal/orchestrator"
+    ],
+    "go_result": "passed; orchestrator rerun passed after updating document peak-memory expectation from 1 GiB to the configured 2 GiB",
+    "package_support_check": "passed: 244 files",
+    "git_diff_check": "passed",
+    "full_real_model_acceptance": "pending: source translation finished; term review and final output audit remain"
+  },
+  "recovery": {
+    "state": "text_only_NoRoom_recovery_running",
+    "checkpoint_backup": ".cache/large-document-qualification/noroom-recovery/checkpoint-backup.db",
+    "mitigation": "Separate validation invocation with --prompt-cache-gib 0; effectiveness has not yet been tested on the real model.",
+    "requires": "Temporarily stop current EXL3 model to make room for original FP4 model.",
+    "completed_term_cases": 120,
+    "total_term_cases": 262,
+    "authorized_model_switch": true,
+    "prompt_cache_gib": 0,
+    "log": ".cache/large-document-qualification/noroom-recovery/resume.log",
+    "restore_exl3_on_exit": true,
+    "stop_error": "모델 서버가 생성을 중단했습니다: {\"message\": \"NoRoom\", \"type\": \"server_error\"}",
+    "exl3_restored": true,
+    "first_retry_result": {
+      "processed_term_cases_before": 79,
+      "processed_term_cases_after": 104,
+      "elapsed_seconds": 4102,
+      "error": "NoRoom",
+      "inference_memory_budget_gib": 3.77
+    },
+    "next_mitigation": {
+      "vision_enabled": false,
+      "context_tokens": 65536,
+      "prompt_cache_gib": 0,
+      "scope": "Private text review validation runtime only; original figure assets retained."
+    },
+    "automatic_backend_restarts": 0,
+    "last_error": "",
+    "retry_policy": "At most eight restarts for NoRoom only, only if model requests made successful progress; never resume a user pause, cancellation, other error or exhausted budget."
+  },
+  "application_memory_recovery": {
+    "state": "deployed",
+    "behavior": [
+      "Retry pre-output NoRoom with reduced output reservations, bounded to three requests",
+      "Persist learned reservation and count each request against the existing budget",
+      "Reduce term/language extraction batches while leaving pending references intact",
+      "Preserve selected model, vision capability, reasoning setting and committed outputs",
+      "Retain checkpoints and explain an unrecoverable memory-capacity pause"
+    ],
+    "verification": {
+      "server_db_workflows_tests": "passed",
+      "memory_regression_tests": "passed",
+      "memory_race_tests": "passed",
+      "running_binary_sha256_verified": true
+    },
+    "whole_book_acceptance": "still running separately; this is not a claim of completed translation quality acceptance"
+  },
+  "record_policy": "Committed snapshot; live progress continues in the ignored recovery directory.",
+  "live_status_file": ".cache/large-document-qualification/noroom-recovery/qualification-live.json"
+}

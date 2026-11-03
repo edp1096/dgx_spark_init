@@ -309,6 +309,19 @@
       "compose_asset": "compose.extra-music-ace.yaml",
       "progress_kind": "service",
       "model": "ACE-Step 1.5"
+    },
+    {
+      "id": "extra-digitizer",
+      "role": "tool",
+      "container": "sparktalk-document-digitizer",
+      "endpoint": "http://127.0.0.1:8697",
+      "health_url": "http://127.0.0.1:8697/health",
+      "memory_gib": 0.1,
+      "startup_timeout_seconds": 600,
+      "compose_asset": "compose.extra-digitizer.yaml",
+      "progress_kind": "service",
+      "auto_address": true,
+      "model": "Unlimited-OCR-2 Q8"
     }
   ],
   "bundles": [

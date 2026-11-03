@@ -357,6 +357,7 @@ func (c *Config) Normalize() {
 	c.removeRetiredRuntimes()
 	c.refreshQwenEXL3TuningDescription()
 	c.ensureShortsSupport()
+	c.ensureDigitizerSupport()
 	c.restrictConstrainedAudioSupport()
 	c.normalizeRuntimeDisplayNames()
 	if catalog, err := orchestrator.ValidateCatalog(*c.Runtime.Catalog); err == nil {
@@ -429,6 +430,10 @@ func (c *Config) Normalize() {
 	c.Extra.MediaEndpoint = strings.TrimRight(strings.TrimSpace(c.Extra.MediaEndpoint), "/")
 	c.ASR.FFmpegEndpoint = c.Extra.MediaEndpoint
 	c.Extra.SSHEndpoint = strings.TrimRight(strings.TrimSpace(c.Extra.SSHEndpoint), "/")
+	c.Extra.DigitizerEndpoint = strings.TrimRight(strings.TrimSpace(c.Extra.DigitizerEndpoint), "/")
+	if c.Extra.DigitizerEndpoint == "" {
+		c.Extra.DigitizerEndpoint = "http://127.0.0.1:8697"
+	}
 	c.Extra.DocumentsEndpoint = strings.TrimRight(strings.TrimSpace(c.Extra.DocumentsEndpoint), "/")
 	if c.Extra.DocumentsEndpoint == "" {
 		c.Extra.DocumentsEndpoint = "http://127.0.0.1:8696"

@@ -2,11 +2,13 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
 	"time"
 
+	"sparktalk/internal/llm"
 	"sparktalk/internal/workflows"
 )
 
@@ -41,6 +43,9 @@ func (s *Server) processDocumentLanguage(ctx context.Context, run *workflows.Run
 			// Keep the structured decision batch small: long reasoning across eight
 			// paragraphs can end without the required JSON response.
 			refs = termBatch(refs[:min(4, len(refs))])
+			if limit := run.Document.MemoryTermBatchLimit; limit > 0 && len(refs) > limit {
+				refs = refs[:limit]
+			}
 			for _, r := range pending {
 				if r.Attempts > 0 {
 					pending = []workflows.DocumentLanguageRecord{r}
@@ -55,8 +60,16 @@ func (s *Server) processDocumentLanguage(ctx context.Context, run *workflows.Run
 			}
 			if err != nil {
 				attempt.FailureKind = "transport"
+				shrink := (documentMemoryError(err) && documentNoGeneratedOutput(result) || errors.Is(err, llm.ErrOutputLimit)) && len(refs) > 1
+				if shrink {
+					run.Document.MemoryTermBatchLimit = max(1, len(refs)/2)
+					attempt.FailureKind = "request_capacity"
+				}
 				if e := save(attempt); e != nil {
 					return e
+				}
+				if shrink {
+					continue
 				}
 				return err
 			}

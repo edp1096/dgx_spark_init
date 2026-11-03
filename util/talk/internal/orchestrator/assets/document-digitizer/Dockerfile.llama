@@ -1,0 +1,22 @@
+# GB10-qualified CUDA base; reuse the existing shared NGC layers.
+FROM nvcr.io/nvidia/pytorch:26.07-py3@sha256:2140e699b3beaf7f96a0081fd9c9406bc3832b435cdb60dfa2d261f7d2f34a1c AS build
+WORKDIR /src
+RUN git init && git remote add origin https://github.com/ggml-org/llama.cpp.git \
+    && git fetch --depth 1 origin 7aca0d2ea8d92b56911233b822db01f9fbb1ae50 && git checkout --detach FETCH_HEAD
+COPY vendor/unlimited-ocr2.patch /tmp/unlimited-ocr2.patch
+RUN git apply --check /tmp/unlimited-ocr2.patch && git apply /tmp/unlimited-ocr2.patch \
+    && cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=121 -DLLAMA_CURL=OFF \
+    && cmake --build build -j 4 --target llama-server
+FROM nvcr.io/nvidia/pytorch:26.07-py3@sha256:2140e699b3beaf7f96a0081fd9c9406bc3832b435cdb60dfa2d261f7d2f34a1c
+COPY --from=build /src/build/bin/ /opt/llama/bin/
+ENV LD_LIBRARY_PATH=/opt/llama/bin:${LD_LIBRARY_PATH} OMP_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false
+RUN pip install --no-cache-dir pillow==12.3.0 pypdfium2==5.14.0 beautifulsoup4==4.15.0 huggingface-hub==1.5.0
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY document_digitizer/ ./document_digitizer/
+COPY vendor/ ./vendor/
+RUN pip install --no-cache-dir --no-deps .
+ENV DIGITIZER_ENGINE=gpu DIGITIZER_GPU_MODEL=AtomicChat/Unlimited-OCR-2-GGUF DIGITIZER_GPU_PIPELINE=structured \
+    HF_HUB_CACHE=/models/hub DIGITIZER_ROOT=/data/jobs DIGITIZER_ADMISSION_GIB=32
+EXPOSE 8697
+CMD ["python", "-m", "document_digitizer.service", "--bind", "0.0.0.0"]

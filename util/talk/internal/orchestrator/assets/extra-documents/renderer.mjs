@@ -34,7 +34,7 @@ export function validate(input,{contentLimit=160000,paragraphLimit=4000,allowEmp
 export async function render(input,dir,limits){
  validate(input,limits);
  if(input.format==='xlsx')return renderSpreadsheet(input,dir);
- if(['hwp','hwpx'].includes(input.format)){const {renderHancom}=await import('./hancom.mjs');const output=await renderHancom(input,dir);const files=[output.file];try{files.push(await renderPDF(input,dir));return {files,text:output.text,page_count:output.page_count};}catch{return {files,text:output.text,page_count:output.page_count,warning:'PDF could not be generated; the original Hancom file is available.'};}}
+ if(['hwp','hwpx'].includes(input.format)){const {renderHancom}=await import('./hancom.mjs');const output=await renderHancom(input,dir);const files=[output.file];if(limits?.skipCompanionPDF)return {files,text:output.text,page_count:output.page_count};try{files.push(await renderPDF(input,dir));return {files,text:output.text,page_count:output.page_count};}catch{return {files,text:output.text,page_count:output.page_count,warning:'PDF could not be generated; the original Hancom file is available.'};}}
  if(isExtended(input)&&['docx','pptx'].includes(input.format)){const file=input.format==='pptx'?await renderPresentation(input,dir):await renderRichDocx(input,dir);if(Buffer.byteLength(file.data,'base64')>24*1024*1024)throw Error('Document output exceeds limit');const {presentation,...attachment}=file;const files=[attachment];try{files.push(await renderPDF(input,dir));return {files,...(presentation?{presentation}: {})};}catch(e){return {files,...(presentation?{presentation}: {}),warning:'PDF could not be generated: '+e.message};}}
  const base='document';let original=input.format==='pptx'?'pptx':'docx';
  const source=path.join(dir,`${base}.${original}`);
@@ -63,5 +63,6 @@ export async function render(input,dir,limits){
  const data=await fs.readFile(source);if(!data.length||data.length>24*1024*1024)throw Error('Invalid output size');
  const files=[{name:`document.${original}`,mime:mimes[original],data:data.toString('base64')}];
  const presentation=original==='pptx'?await inspectPresentation(data,input.slides.map((s,i)=>({items:[],sourceSlide:i+1})),input.slides.length):undefined;
+ if(limits?.skipCompanionPDF)return {files,...(presentation?{presentation}:{})};
  try{files.push(await renderPDF(input,dir));return {files,...(presentation?{presentation}:{})};}catch{return {files,...(presentation?{presentation}:{}),warning:'PDF could not be generated; the original file is available.'};}
 }

@@ -32,6 +32,8 @@ func (c *Controller) runtimeHostPaths(component Component) (string, string, erro
 func runtimePathEnvironment(component Component, data, cache string) []string {
 	env := []string{"env", "SPARKTALK_DATA_DIR=" + data, "SPARKTALK_HF_CACHE=" + cache}
 	switch component.ComposeAsset {
+	case "compose.extra-digitizer.yaml":
+		env = append(env, "SPARKTALK_OCR_CACHE="+digitizerModelCache(cache))
 	case "compose.nemotron-asr.yaml":
 		env = append(env, "SPARKTALK_NEMO_MODEL_DIR="+filepath.Join(filepath.Dir(cache), "nemo-speech"))
 	case "compose.qwen3-tts.yaml":
@@ -57,4 +59,8 @@ func executionUser(ctx context.Context, host Host) (string, error) {
 		}
 	}
 	return id, nil
+}
+
+func digitizerModelCache(cache string) string {
+	return filepath.Join(filepath.Dir(cache), "sparktalk-ocr-gpu")
 }

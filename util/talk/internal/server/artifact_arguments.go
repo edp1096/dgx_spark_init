@@ -10,14 +10,17 @@ import (
 )
 
 type codeProjectArguments struct {
-	Action  string
-	ID      string
-	Title   string
-	Base    int
-	Version int
-	Summary string
-	Files   []db.ArtifactFile
-	Edits   []db.ArtifactEdit
+	Action   string
+	ID       string
+	Title    string
+	Base     int
+	Version  int
+	Summary  string
+	FileName string
+	Offset   int
+	Limit    int
+	Files    []db.ArtifactFile
+	Edits    []db.ArtifactEdit
 }
 
 // Presence is significant: an omitted payload must never become an empty file.
@@ -25,13 +28,16 @@ type codeProjectArguments struct {
 func decodeCodeProjectArguments(raw string) (codeProjectArguments, error) {
 	var out codeProjectArguments
 	var wire struct {
-		Action  string `json:"action"`
-		ID      string `json:"project_id"`
-		Title   string `json:"title"`
-		Base    int    `json:"base_version"`
-		Version int    `json:"version"`
-		Summary string `json:"summary"`
-		Files   []struct {
+		Action   string `json:"action"`
+		ID       string `json:"project_id"`
+		Title    string `json:"title"`
+		Base     int    `json:"base_version"`
+		Version  int    `json:"version"`
+		Summary  string `json:"summary"`
+		FileName string `json:"file_name"`
+		Offset   *int   `json:"offset"`
+		Limit    *int   `json:"limit"`
+		Files    []struct {
 			Name   string  `json:"name"`
 			Source *string `json:"source"`
 		} `json:"files"`
@@ -52,6 +58,25 @@ func decodeCodeProjectArguments(raw string) (codeProjectArguments, error) {
 		return out, fmt.Errorf("code_project expects exactly one JSON object; nothing saved")
 	}
 	out = codeProjectArguments{Action: wire.Action, ID: wire.ID, Title: wire.Title, Base: wire.Base, Version: wire.Version, Summary: wire.Summary}
+	if wire.Action != "read" && (wire.FileName != "" || wire.Offset != nil || wire.Limit != nil) {
+		return out, fmt.Errorf("file_name, offset and limit are only supported by read; nothing saved")
+	}
+	if wire.FileName == "" && (wire.Offset != nil || wire.Limit != nil) {
+		return out, fmt.Errorf("offset and limit require file_name")
+	}
+	out.FileName, out.Limit = wire.FileName, maxArtifactReadRunes
+	if wire.Offset != nil {
+		out.Offset = *wire.Offset
+		if out.Offset < 0 {
+			return out, fmt.Errorf("offset must be nonnegative")
+		}
+	}
+	if wire.Limit != nil {
+		out.Limit = *wire.Limit
+		if out.Limit < 1 || out.Limit > maxArtifactReadRunes {
+			return out, fmt.Errorf("limit must be between 1 and %d characters", maxArtifactReadRunes)
+		}
+	}
 	switch wire.Action {
 	case "create":
 		if len(wire.Edits) > 0 {

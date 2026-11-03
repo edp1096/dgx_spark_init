@@ -1,0 +1,143 @@
+{
+  "status": "completed",
+  "scope": "DGX Spark GB10 only; RTX 4070 Super excluded; qualify GPU-native multilingual book OCR and integrate the selected configuration with Talk.",
+  "hardware": {
+    "architecture": "aarch64",
+    "gpu": "NVIDIA GB10",
+    "compute_capability": "12.1",
+    "driver": "580.178.04",
+    "latest_available_ram_gib": 117,
+    "qwen": "stopped by user; latest compute-process query empty",
+    "runtime_probe": "Existing nvcr.io/nvidia/pytorch:26.07-py3 successfully executed CUDA BF16 matrix multiplication on device cuda:0"
+  },
+  "model_inventory": "model_inventory.json",
+  "stages": [
+    {
+      "id": "official_sources",
+      "status": "completed",
+      "deliverables": [
+        "Pin model revisions, weight byte counts and exact license texts",
+        "Audit custom model/processor code before enabling trust_remote_code",
+        "Record framework requirements and required prompts/output grammars; do not treat model-card scores as our measurements"
+      ],
+      "evidence": "Nine model revisions, declared licenses and available exact license texts captured. Missing standalone weight-license files explicitly recorded. Custom code hashes and upstream task prompts retained."
+    },
+    {
+      "id": "gpu_runtime",
+      "status": "completed",
+      "deliverables": [
+        "Reuse existing ARM64 NVIDIA PyTorch base; isolate new dependencies",
+        "Run native BF16 on cuda:0 without CPU offload",
+        "Separate incompatible legacy Transformers adapters if required; record compatibility patches",
+        "Run one model at a time, enforce RAM/disk limits and unload between models"
+      ],
+      "evidence": "Native GB10 BF16 works for OvisOCR3/2, PaddleOCR-VL, GLM-OCR and LightOnOCR. Isolated Transformers 4.57.1 runtime prepared for legacy custom models; compatibility verification ongoing."
+    },
+    {
+      "id": "evaluation_corpus",
+      "status": "completed",
+      "deliverables": [
+        "Freeze a common 60-case corpus before comparing models",
+        "Mix real scanned Inside SPICE pages/regions, digital Choson pages rendered as images, public licensed real document samples, and controlled multilingual fixtures",
+        "Include Korean/English/Japanese/simplified and traditional Chinese/mixed scripts, vertical text, small text, scan degradation, tables, formulas and reading order",
+        "Use manually verified or independently supplied reference text; never use a candidate output as ground truth",
+        "Separate synthetic fixtures, real pages and unscored visual audit cases in every report"
+      ],
+      "evidence": "corpus_manifest.json: 60 cases frozen; original MDP images selected because photographed variants have incompatible coordinate frames. Same-page regions kept in the same split."
+    },
+    {
+      "id": "model_adapters",
+      "status": "completed",
+      "deliverables": [
+        "Implement all nine listed candidate adapters with official task prompts",
+        "Use model-specific layout pipelines for recognition-only models rather than falsely comparing a bare recognizer with an end-to-end parser",
+        "Preserve raw model outputs, decoded content, error/timeout/truncation states and coordinate provenance"
+      ]
+    },
+    {
+      "id": "comparison",
+      "status": "completed",
+      "deliverables": [
+        "Smoke-test all models, then run the frozen shared corpus with deterministic decoding",
+        "Measure normalized/strict CER, missing/extra text, reading-order checks, table-cell correctness, formula/label preservation and original-image coverage",
+        "Measure load time, warm page latency p50/p95, throughput, peak allocated/reserved GPU memory and process/system memory",
+        "Record failed or incompatible candidates explicitly; never silently switch to CPU or omit failed cases",
+        "Visually audit representative errors and the finalists; use a disjoint holdout set to confirm selection"
+      ]
+    },
+    {
+      "id": "production_configuration",
+      "status": "completed",
+      "deliverables": [
+        "Choose default and fallback by measured quality/latency and deployable license, not leaderboard claims",
+        "Connect the selected GPU adapter to the existing page-checkpoint/export and durable Talk job interfaces",
+        "Preserve original figure/formula crops and source hashes, and expose uncertainty without rewriting clipped source content",
+        "Add GPU on-demand start/unload and memory admission so Qwen can coexist only within measured headroom",
+        "Provide pinned Docker/Compose build inputs, model manifest, configuration switches and reproducible benchmark commands"
+      ],
+      "evidence": "GPU CLI/page export adapter, one-worker service admission, durable model/pipeline settings, original formula bands, structured table import and inline-math translation protection implemented. Deployment default awaits full comparison."
+    },
+    {
+      "id": "acceptance",
+      "status": "completed",
+      "deliverables": [
+        "Run extraction-to-Talk-import and translation-structure preservation tests",
+        "Test service restart, user pause/resume/cancel, interrupted upload, owner isolation, idempotency and immutable results",
+        "Run long-document checkpoint/memory checks and a final real container smoke test",
+        "Produce machine-readable results plus an auditable comparison/selection report and keep all source limitations explicit"
+      ]
+    }
+  ],
+  "selection_rules": {
+    "priority": [
+      "No dropped/duplicated paragraphs or silent truncation",
+      "Multilingual and technical-content accuracy",
+      "Preserved figures/formulas and stable reading order",
+      "GB10 reliability and restartability",
+      "Warm latency and memory",
+      "Distribution conditions"
+    ],
+    "precision": "BF16 baseline; any secondary precision test is separately labelled",
+    "reference_policy": "Engine outputs are never reference truth",
+    "failure_policy": "Every failed case remains in the denominator; explicit timeouts and clipped generations fail quality gates",
+    "license_policy": "Record actual weight/code licenses separately; conditionally licensed candidates are not silently installed as the distribution default"
+  },
+  "resource_policy": {
+    "parallel_gpu_models": 1,
+    "minimum_host_headroom_gib": 16,
+    "estimated_new_weight_storage_gib": 35,
+    "initial_storage_budget_gib": 80,
+    "reuse_existing_images_and_cache": true,
+    "do_not_modify_running_qwen": true,
+    "retention": "After comparison, retain only selected default/fallback model weights and the final runtime image; remove task-owned unused model blobs, temporary candidate images and redundant intermediate outputs. Keep compact reproducible metrics and necessary source/audit evidence. Never prune unrelated images, volumes, caches or user data.",
+    "measured_current_usage": {
+      "candidate_weights_gib": 36,
+      "evaluation_workspace_mib": 185,
+      "raw_results_mib": 1.8,
+      "docker_note": "GPU images share 36.5–37.4 GB of base layers; displayed image sizes must not be summed. Final GPU image currently has about 989 MB unique layers."
+    }
+  },
+  "outputs": [
+    "model_inventory.json",
+    "plan.json",
+    "corpus_manifest.json",
+    "results.jsonl",
+    "comparison.json",
+    "selection.json",
+    "runtime manifest and GPU adapter tests"
+  ],
+  "operational_constraint": "Do not restart or stop existing Talk/model servers. Qualify in isolated benchmark containers; prepare deployment files without applying them.",
+  "remaining_required_implementation": [],
+  "current_evidence": {
+    "runtime": "production GPU image first build succeeded; final source refresh still required",
+    "corpus": "60 frozen cases; publisher HTML table supplement retained separately from original serialized text references",
+    "tests": "24 Python unit tests and 6 metric tests pass; sourcebook tests pass with inline-LaTeX preservation",
+    "results_directory": ".cache/dgx-ocr-comparison/results",
+    "full_suite_log": ".cache/dgx-ocr-comparison/suite-full.log",
+    "unlimited_llama_cpp": "gguf_evaluation.html and gguf_evaluation.json: 60-case Q8 comparison, repeated timing, controlled1/3/8/16 and actual3/8-page inputs complete. SGLang cancelled by user. Deployment selection remains separate.",
+    "production_release": "selection.json",
+    "production_acceptance": "production_acceptance.json",
+    "report": "comparison.html",
+    "cleanup": "23.30 GiB of task-owned unshared candidate weights removed; seven intermediate image tags removed; no global prune."
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "status": "in_progress",
+  "audit_scope": "Representative original images and raw predictions; this is not complete manual proofreading of every page.",
+  "observations": [
+    {
+      "case": "mdp-zh-1",
+      "image_reviewed": true,
+      "finding": "Original table has no synthetic 0/1/2/3 index row. Publisher HTML preserves the visible merged cells; its auxiliary LaTeX contains dataframe index artifacts and repeats merged-cell values. Keep frozen serialized CER for traceability and use independent publisher HTML for table-cell/span scores.",
+      "model": "ATH-MaaS/OvisOCR3",
+      "prediction_review": "Visible table values and three-column spans for density/diameter match the original in the sampled Markdown output. Dense graph remains an original image reference rather than invented text."
+    },
+    {
+      "case": "mdp-jp-2",
+      "image_reviewed": true,
+      "finding": "Page has a distinct right-hand sidebar plus main text, figure captions and small furigana. OvisOCR3 places the sidebar after the main text, unlike publisher annotation order. This inflates whole-page CER without establishing that the sidebar was omitted. Several small furigana and margin line numbers are omitted; retain this as a real limitation.",
+      "model": "ATH-MaaS/OvisOCR3",
+      "prediction_review": "Main paragraphs and sidebar content appear in output. Original images and smaller annotations still require verification in the production export."
+    }
+  ]
+}

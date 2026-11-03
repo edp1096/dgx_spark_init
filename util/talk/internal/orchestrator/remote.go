@@ -271,7 +271,7 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 			return err
 		}
 	}
-	if component.ServiceRole() == "ssh" || component.ServiceRole() == "embedding" {
+	if component.ServiceRole() == "ssh" || component.ServiceRole() == "embedding" || component.ServiceRole() == "digitizer" {
 		ids, idErr := executeHost(ctx, host, nil, "sh", "-c", "printf '%s:%s' \"$(id -u)\" \"$(id -g)\"")
 		if idErr != nil {
 			return idErr
@@ -304,6 +304,11 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 	}
 	if directory == "" {
 		return fmt.Errorf("host %s requires data_dir", component.Host)
+	}
+	if component.ServiceRole() == "digitizer" {
+		if _, err := executeHost(ctx, host, nil, "mkdir", "-p", filepath.Join(directory, "extra", "digitizer")); err != nil {
+			return err
+		}
 	}
 	if component.ServiceRole() == "ssh" {
 		for _, subdir := range []string{"keys", "state"} {

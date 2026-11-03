@@ -1,0 +1,14 @@
+llama.cpp is pinned to 7aca0d2ea8d92b56911233b822db01f9fbb1ae50 (b11913).
+Source: https://github.com/ggml-org/llama.cpp
+MIT license: see llama-LICENSE.txt.
+
+Unlimited-OCR-2 patch: RX5950XT/Unlimited-OCR-2-GGUF revision
+c2c2db75c9759a4caa32ea156d2be85111174191, llama.cpp-patch/unlimited-ocr2.patch.
+The repository model card declares MIT. No separate LICENSE file was present
+in the audited repository snapshot. The patch is retained verbatim.
+
+Weights are downloaded separately, not embedded in this image or Talk binary.
+AtomicChat/Unlimited-OCR-2-GGUF revision b2cda9bb25ad9dd5585194a528d66a8f2d068c54.
+Original: baidu/Unlimited-OCR-2 revision 5632329a32e103d5f1add270681e0f5c1233c6e4.
+Both model cards declare MIT; no standalone LICENSE file was supplied in the
+pinned snapshots. Preserve the source attribution and exact revisions.

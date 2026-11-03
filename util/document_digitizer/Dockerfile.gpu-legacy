@@ -1,0 +1,3 @@
+# Isolate legacy custom-model APIs; never replace the main runtime's packages.
+FROM sparktalk-document-digitizer:gpu-fast
+RUN pip install --no-cache-dir transformers==4.57.1

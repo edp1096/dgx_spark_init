@@ -69,6 +69,9 @@ func TestEPUBAttachmentReadThroughWholeDocumentTranslation(t *testing.T) {
 	if err != nil || !strings.Contains(preview.Text, "FINAL FOOTNOTE") || strings.Contains(preview.Text, "OLD PREVIEW") {
 		t.Fatalf("stale preview: %v %v", preview, err)
 	}
+	if block := documentAttachmentBlock(a, preview); strings.Contains(block, "FINAL FOOTNOTE") || !strings.Contains(block, "document_task") {
+		t.Fatal("long attachment should expose a short preview and the whole-document processing route")
+	}
 	reg := completionToolRegistry{handlers: make(map[string]registeredToolHandler)}
 	s.registerAttachmentReader(&reg, "s")
 	args, _ := json.Marshal(map[string]string{"attachment_id": a.ID})
@@ -83,6 +86,9 @@ func TestEPUBAttachmentReadThroughWholeDocumentTranslation(t *testing.T) {
 	}
 	if err = json.Unmarshal([]byte(result.Result), &page); err != nil || page.SourceID == "" || page.SourceID == oldID || !page.HasMore || page.Format != "epub" {
 		t.Fatalf("invalid EPUB source: %+v %v", page, err)
+	}
+	if !strings.Contains(result.Result, "whole_document_processing") {
+		t.Fatal("partial read did not advertise the full saved source for document_task")
 	}
 	run, err := s.documentAction(context.Background(), "s", documentStart{Action: "start", Kind: "translate", Sources: []string{page.SourceID}})
 	if err != nil {

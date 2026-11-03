@@ -1,0 +1,23 @@
+# Explicit CPU fallback. Use a separate endpoint/data directory from GPU jobs.
+services:
+  digitizer-cpu:
+    image: sparktalk-document-digitizer:0.2.0-cpu
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    restart: 'no'
+    cpus: 4
+    mem_limit: 12g
+    memswap_limit: 12g
+    pids_limit: 256
+    user: ${PUID:-1000}:${PGID:-1000}
+    ports:
+      - '${DIGITIZER_BIND:-127.0.0.1}:${DIGITIZER_CPU_PORT:-8698}:8697'
+    environment:
+      DIGITIZER_ENGINE: tesseract
+      DIGITIZER_ROOT: /data/jobs
+      HF_HOME: /data/models
+      HOME: /tmp
+    volumes:
+      - ${DIGITIZER_CPU_DATA:-${HOME}/.local/share/sparktalk/extra/digitizer-cpu}:/data

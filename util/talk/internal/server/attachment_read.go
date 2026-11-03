@@ -85,6 +85,6 @@ func (s *Server) registerAttachmentReader(registry *completionToolRegistry, sess
 		"attachment_read lists all stored conversation attachments, including media. Media files use opaque IDs, not original filenames or .mp4 extensions on disk; do not search SSH hosts for them. The configured Extra Media service runs its own yt-dlp/ffmpeg; a host shell missing these commands does not mean that service is unavailable.",
 		"Uploaded document/ZIP attachments are accessible through document_attachment blocks and attachment_read.",
 		"Those blocks contain actual extracted uploaded data, not hypothetical file descriptions. Prior URL/SSH download failures do not invalidate a new upload.",
-		"If a block is truncated, use attachment_read with its attachment_id and next_offset. Never invent an SSH path or claim attachments are inaccessible without checking this tool.",
+		"Document blocks are previews. Whole-document translation/summary: attachment_read once at offset=0, then document_task with source_id; never page the whole book into chat. For specific passages, use source_id/next_offset. Check attachment_read before claiming inaccessibility; do not invent SSH paths.",
 	}, " "))
 }

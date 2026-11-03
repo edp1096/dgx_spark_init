@@ -1,0 +1,34 @@
+{
+  "scope": "Representative visual inspection, not full proofreading",
+  "observations": [
+    {
+      "case": "mdp-ko-1",
+      "original_image_reviewed": true,
+      "finding": "Original heading 믿음과 이슬람 is read as 민음과 이슬람 by both BF16 and Q8. More seriously, original 찾을 수 없습니다 is read as 찾을 수 있습니다 by both. Similarity to BF16 therefore does not establish OCR correctness; a small character error can reverse meaning.",
+      "source": ".cache/dgx-ocr-comparison/corpus/images/mdp-ko-1.png"
+    },
+    {
+      "case": "spice-page20",
+      "original_image_reviewed": true,
+      "finding": "Q8 marks the diagram as an image region, recognizes Figure 1.1 and the visible body paragraphs. Diagram-internal words are not emitted as editable text. The original diagram crop must be preserved by any downstream digitization pipeline.",
+      "source": ".cache/dgx-ocr-comparison/corpus/images/spice-page20.png"
+    },
+    {
+      "case": "mdp-zh-1",
+      "finding": "Default llama-server output suppresses special table row/cell tokens, producing malformed HTML even though tokens are generated. --special restores tr/td tokens; corrected smoke preserves 8 rows and merged cells. Preserve the failed attempt separately; do not score that configuration as the final Q8 result.",
+      "source": "results/AtomicChat--Unlimited-OCR-2-GGUF-special-smoke.jsonl"
+    },
+    {
+      "case": "spice-audit-100",
+      "original_image_reviewed": true,
+      "finding": "Q8 preserves the numerator dY(x+1), denominator dx and equation label 4.8 in recognized LaTeX; detected formula box includes the right-margin label. Figure 4.1 is represented as an original image region rather than editable chart data.",
+      "source": ".cache/dgx-ocr-comparison/corpus/images/spice-audit-100.png"
+    },
+    {
+      "case": "synthetic-mixed-clean",
+      "original_image_reviewed": true,
+      "finding": "Single-page Q8 and controlled8/16 outputs preserve the visible mixed-script sentences and numeric values. Large raw CER differences here arise from LaTeX serialization of units, not demonstrated semantic loss. Do not interpret this metric alone as a 37–57% OCR content error.",
+      "source": ".cache/dgx-ocr-comparison/corpus/images/synthetic-mixed-clean.png"
+    }
+  ]
+}

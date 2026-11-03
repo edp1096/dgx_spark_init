@@ -1,0 +1,18 @@
+{
+  "measured_at_utc": "2026-10-28T17:26:19.940619+00:00",
+  "architecture": "aarch64",
+  "kernel": "7.0.0-1019-nvidia",
+  "cpu_count": 20,
+  "memory": {
+    "MemTotal": 130593968128,
+    "MemAvailable": 120145321984,
+    "SwapTotal": 17179865088,
+    "SwapFree": 17085366272
+  },
+  "gpu": "NVIDIA GB10, 580.178.04, 12.1, [N/A]",
+  "base_image": "nvcr.io/nvidia/pytorch:26.07-py3@sha256:2140e699b3beaf7f96a0081fd9c9406bc3832b435cdb60dfa2d261f7d2f34a1c",
+  "recognizer_precision": "BF16",
+  "layout_precision": "FP32 on CUDA",
+  "gpu_workers": 1,
+  "existing_services_restarted": false
+}

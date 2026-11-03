@@ -193,7 +193,7 @@ func run(check bool) error {
 			return err
 		}
 	}
-	for _, owned := range []string{"support-services", "extra-documents"} {
+	for _, owned := range []string{"support-services", "extra-documents", "document-digitizer"} {
 		err = filepath.WalkDir(filepath.Join(dest, owned), func(p string, d fs.DirEntry, e error) error {
 			if e != nil {
 				return e

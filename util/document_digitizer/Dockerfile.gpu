@@ -1,0 +1,17 @@
+# Existing ARM64 NGC runtime, verified on GB10 (compute capability 12.1).
+# Keep the image's matching CUDA PyTorch/torchvision rather than replacing them
+# with CPU wheels or packages built for a different CUDA generation.
+FROM nvcr.io/nvidia/pytorch:26.07-py3@sha256:2140e699b3beaf7f96a0081fd9c9406bc3832b435cdb60dfa2d261f7d2f34a1c
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=4 CUDA_MODULE_LOADING=LAZY
+COPY requirements-gpu.txt /tmp/requirements-gpu.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-gpu.txt \
+    && python -c "import torch, torchvision; from transformers import AutoProcessor, AutoModelForImageTextToText; assert torch.version.cuda is not None"
+RUN pip install --no-cache-dir --no-deps fla-core==0.6.0 flash-linear-attention==0.6.0
+RUN MAX_JOBS=4 CAUSAL_CONV1D_FORCE_BUILD=TRUE TORCH_CUDA_ARCH_LIST="12.1" pip install --no-cache-dir --no-build-isolation --no-deps causal-conv1d==1.7.0
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY document_digitizer/ ./document_digitizer/
+RUN pip install --no-cache-dir --no-deps .
+ENV HF_HOME=/data/runtime/hf HF_HUB_CACHE=/models/hub DIGITIZER_ROOT=/data/jobs DIGITIZER_ENGINE=gpu
+EXPOSE 8697
+CMD ["python", "-m", "document_digitizer.service", "--bind", "0.0.0.0"]

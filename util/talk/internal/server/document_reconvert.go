@@ -46,8 +46,8 @@ func (s *Server) startDocumentReconversion(run workflows.Run, format string) (wo
 	if err != nil {
 		return run, err
 	}
-	if len(body) > 4<<20 || utf8.RuneCount(body) > 1_000_000 {
-		return run, fmt.Errorf("문서 변환은 본문 100만 자·4 MiB까지 지원합니다")
+	if len(body) > 16<<20 || utf8.RuneCount(body) > 4_000_000 {
+		return run, fmt.Errorf("문서 변환은 본문 400만 자·16 MiB까지 지원합니다")
 	}
 	ctx, finish, err := s.tasks.Track(context.Background())
 	if err != nil {

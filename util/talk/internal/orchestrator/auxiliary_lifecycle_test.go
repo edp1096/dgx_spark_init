@@ -130,7 +130,7 @@ func TestDocumentWorkDoesNotUseIdleRSSAsPeak(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "sparktalk-extra-documents")); !os.IsNotExist(err) {
 		t.Fatal("document worker started before admission")
 	}
-	for id, want := range map[string]float64{"extra-documents": 1, "extra-media": 2, "extra-collector": 2} {
+	for id, want := range map[string]float64{"extra-documents": 2, "extra-media": 2, "extra-collector": 2} {
 		x, _ := c.Catalog().Component(id)
 		got, err := supportRequestMemoryGiB(x)
 		if err != nil || got != want {

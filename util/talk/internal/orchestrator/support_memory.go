@@ -13,7 +13,7 @@ import (
 // worker reserves its limit; idle peers are already included in MemAvailable.
 func supportRequestMemoryGiB(c Component) (float64, error) {
 	switch c.ComposeAsset {
-	case "compose.extra-documents.yaml", "compose.extra-media.yaml", "compose.extra-collector.yaml":
+	case "compose.extra-digitizer.yaml", "compose.extra-documents.yaml", "compose.extra-media.yaml", "compose.extra-collector.yaml":
 	default:
 		return 0, nil
 	}

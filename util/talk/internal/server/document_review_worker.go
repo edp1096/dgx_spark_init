@@ -171,6 +171,37 @@ func (s *Server) runReviewedDocument(ctx context.Context, run workflows.Run) {
 		if unit.Quality.TransportRetries == nil {
 			unit.Quality.TransportRetries = map[string]int{}
 		}
+		if documentMemoryError(requestErr) {
+			attempt.FailureKind = "memory_capacity"
+			if stage == "translate" && len(unit.Output) == 0 && documentNoGeneratedOutput(result) {
+				unit.Attempts = append(unit.Attempts, attempt.Measurement)
+				unit.Error = requestErr.Error()
+				changed := []workflows.DocumentUnit{*unit}
+				shrink := len(indices) > 1
+				if !shrink {
+					if other, ok := splitDocumentUnit(&units[index]); ok {
+						other.Ordinal = len(units)
+						units[index].RetryBase = len(units[index].Attempts)
+						other.RetryBase = len(other.Attempts)
+						units = append(units, other)
+						changed = []workflows.DocumentUnit{units[index], other}
+						shrink = true
+					}
+				}
+				if e := s.db.SaveDocumentReviewProgress(&run, attempt, nil, nil, changed...); e != nil {
+					fail("failed", e)
+					return
+				}
+				if shrink {
+					continue
+				}
+			} else if e := s.db.SaveDocumentReviewProgress(&run, attempt, nil, nil); e != nil {
+				fail("failed", e)
+				return
+			}
+			fail("paused", requestErr)
+			return
+		}
 		if requestErr != nil && !errors.Is(requestErr, llm.ErrOutputLimit) && !isContextOverflow(requestErr) {
 			attempt.FailureKind = "transport"
 			unit.Quality.TransportRetries[stage]++
@@ -467,7 +498,7 @@ func (s *Server) runReviewedDocument(ctx context.Context, run workflows.Run) {
 
 var errDocumentModelChanged = errors.New("task model differs from active model")
 
-func (s *Server) requestReviewedStage(ctx context.Context, run *workflows.Run, requestRun workflows.Run, u workflows.DocumentUnit, p workflows.DocumentProfile, stage string, started time.Time, baseElapsed int, custom ...documentStageRequest) (llm.StreamResult, *workflows.DocumentRequestAttempt, error) {
+func (s *Server) requestReviewedStageOnce(ctx context.Context, run *workflows.Run, requestRun workflows.Run, u workflows.DocumentUnit, p workflows.DocumentProfile, stage string, started time.Time, baseElapsed int, custom ...documentStageRequest) (llm.StreamResult, *workflows.DocumentRequestAttempt, error) {
 	if err := s.documentSlot(ctx); err != nil {
 		return llm.StreamResult{}, nil, err
 	}

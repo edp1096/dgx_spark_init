@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sparktalk-document-digitizer"
+version = "0.2.0"
+requires-python = ">=3.11"
+description = "Resumable page-level document extraction with original image provenance"
+dependencies = ["pillow>=10", "pypdfium2>=4", "beautifulsoup4>=4"]
+
+[project.optional-dependencies]
+cpu = ["docling[rapidocr]==2.143.1"]
+
+[project.scripts]
+document-digitizer = "document_digitizer.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["document_digitizer*"]
+
+[tool.setuptools.package-data]
+document_digitizer = ["*.json", "NOTICE.txt", "licenses/*.txt"]

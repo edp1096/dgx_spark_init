@@ -1,0 +1,18 @@
+{
+  "XingChen-AGI/TeleOCR": {
+    "revision": "b3f6a0c084db72f971e19a779d2fd8a6bc9e3b8d",
+    "files": {
+      "modeling_naviocr.py": "7adac1cc17009f9f1b8e0c58284d7c0b9989a590f017b9e5964cc42270207922"
+    },
+    "review": "Model/config implementation imports reviewed; no active network/process calls found. Runtime runs offline with read-only snapshots; custom model compatibility is separately qualified."
+  },
+  "rednote-hilab/dots.mocr": {
+    "revision": "e539fbb52280393adc081b289ec597430a0f9031",
+    "files": {
+      "modeling_dots_ocr.py": "274b5bfa35f624f15001da70414e733b89f5cb44b5453d80023bff26a68d0135",
+      "modeling_dots_vision.py": "f22d6251a05a03c7510d329ba1be9e959438cd54b32204eb51ccb1b56392a96f",
+      "configuration_dots.py": "aa85add6cdaedfd947d25b850410de4506fc299dc55140d0cc5352c9737151fe"
+    },
+    "review": "Model/config implementation imports reviewed; no active network/process calls found. Runtime runs offline with read-only snapshots; custom model compatibility is separately qualified."
+  }
+}

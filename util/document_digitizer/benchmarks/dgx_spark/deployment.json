@@ -1,0 +1,40 @@
+{
+  "status": "deployed_and_verified",
+  "deployed_at": "2026-10-29T12:10:01.316341+09:00",
+  "talk": {
+    "service": "sparktalk.service",
+    "status": "active",
+    "binary": "/home/edp1096/workspace/dgx_spark_init/util/talk/dist/sparktalk-linux-arm64",
+    "binary_sha256": "6efb74be7ecb0deab9af72106f02e84c621d2935172bbe6b44baac2cfe2bc3e4",
+    "running_binary_inode_verified": true,
+    "port": 8585
+  },
+  "digitizer": {
+    "container": "sparktalk-document-digitizer",
+    "image": "sparktalk-document-digitizer:0.3.0-unlimited-q8",
+    "endpoint": "http://127.0.0.1:8697",
+    "docker_health": "healthy",
+    "network_mode": "bridge",
+    "health": {
+      "status": "ok",
+      "engine": "gpu",
+      "capacity": 1,
+      "model": "AtomicChat/Unlimited-OCR-2-GGUF",
+      "active": 0,
+      "busy": false
+    }
+  },
+  "live_test": {
+    "status": "passed",
+    "pages": 6,
+    "source_registered": true,
+    "translation_blocks": 73,
+    "preserved_assets": 7,
+    "log": "/tmp/sparktalk-production-deployment-test.log"
+  },
+  "backup": {
+    "path": "/home/edp1096/.local/share/sparktalk/deployment-backups/unlimited-ocr-20261029-120610"
+  },
+  "existing_language_model_containers_started_or_restarted": false,
+  "network_fix": "Use Docker built-in bridge; no network prune or unrelated network removal."
+}

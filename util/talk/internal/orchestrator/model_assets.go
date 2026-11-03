@@ -23,6 +23,13 @@ type modelAsset struct {
 
 func componentModelAssets(c Component) []modelAsset {
 	switch c.ComposeAsset {
+	case "compose.extra-digitizer.yaml":
+		var items []modelAsset
+		raw, err := assets.ReadFile("assets/document-digitizer/production_models.json")
+		if err != nil || json.Unmarshal(raw, &items) != nil {
+			panic("invalid embedded digitizer model manifest")
+		}
+		return items
 	case "compose.extra-music-ace.yaml":
 		var items []modelAsset
 		raw, err := assets.ReadFile("assets/music-studio/models.json")
@@ -97,7 +104,13 @@ func (c *Controller) ensureModelAssets(ctx context.Context, component Component,
 		return err
 	}
 	host := c.host(component.Host)
+	if component.ComposeAsset == "compose.extra-digitizer.yaml" {
+		cache = digitizerModelCache(cache)
+	}
 	modelDir := filepath.Join(filepath.Dir(cache), "nemo-speech")
+	if component.ComposeAsset == "compose.extra-digitizer.yaml" {
+		modelDir = filepath.Join(data, "extra", "digitizer-gpu", "prepare")
+	}
 	if component.ComposeAsset == "compose.qwen3-tts.yaml" {
 		modelDir = filepath.Join(filepath.Dir(cache), "qwen3-tts")
 	}

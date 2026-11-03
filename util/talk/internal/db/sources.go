@@ -11,6 +11,7 @@ func (d *DB) initSources() error {
 	_, e := d.conn.Exec(`CREATE TABLE IF NOT EXISTS source_snapshots(id TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,data TEXT NOT NULL,raw BLOB,created INTEGER NOT NULL);
  CREATE UNIQUE INDEX IF NOT EXISTS workflow_document_request ON workflow_runs(session_id,json_extract(data,'$.document.request_id')) WHERE json_extract(data,'$.document.request_id') IS NOT NULL AND json_extract(data,'$.document.request_id')!='';
  CREATE INDEX IF NOT EXISTS source_session ON source_snapshots(session_id);
+ CREATE TABLE IF NOT EXISTS extraction_jobs(id TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,status TEXT NOT NULL,data TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS source_assets(source_id TEXT NOT NULL REFERENCES source_snapshots(id) ON DELETE CASCADE,id TEXT NOT NULL,data BLOB NOT NULL,PRIMARY KEY(source_id,id));
  CREATE TABLE IF NOT EXISTS workflow_units(run_id TEXT NOT NULL REFERENCES workflow_runs(id) ON DELETE CASCADE,ordinal INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(run_id,ordinal));
  CREATE TABLE IF NOT EXISTS workflow_outputs(run_id TEXT NOT NULL REFERENCES workflow_runs(id) ON DELETE CASCADE,name TEXT NOT NULL,mime TEXT NOT NULL,data BLOB NOT NULL,PRIMARY KEY(run_id,name));`)
@@ -119,7 +120,7 @@ func (d *DB) DeleteSource(session, id string) error {
 }
 
 func (d *DB) CleanupSources() error {
-	_, e := d.conn.Exec(`DELETE FROM source_snapshots WHERE created<? AND NOT EXISTS(SELECT 1 FROM workflow_runs w,json_each(json_extract(w.data,'$.document.sources')) refs WHERE w.session_id=source_snapshots.session_id AND refs.value=source_snapshots.id)`, time.Now().Add(-24*time.Hour).Unix())
+	_, e := d.conn.Exec(`DELETE FROM source_snapshots WHERE created<? AND NOT EXISTS(SELECT 1 FROM extraction_jobs e WHERE e.session_id=source_snapshots.session_id AND json_extract(e.data,'$.source_id')=source_snapshots.id) AND NOT EXISTS(SELECT 1 FROM workflow_runs w,json_each(json_extract(w.data,'$.document.sources')) refs WHERE w.session_id=source_snapshots.session_id AND refs.value=source_snapshots.id)`, time.Now().Add(-24*time.Hour).Unix())
 	return e
 }
 func (d *DB) SourceExists(session, id string) bool {

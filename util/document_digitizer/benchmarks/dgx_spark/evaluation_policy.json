@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "cases": 60,
+  "candidate_selection_split": "calibration",
+  "confirmation_split": "holdout",
+  "runtime": "One CUDA recognizer at a time, BF16 weights, SDPA; official task prompts and EOS. Paddle/GLM use PP-DocLayoutV3 on CUDA; TeleOCR uses its native layout task. Legacy custom models use an isolated Transformers runtime.",
+  "text_metrics": {
+    "strict_cer": "NFC plus collapsed whitespace after markup removal. Includes reading order and remaining serialization differences.",
+    "normalized_cer": "NFKC and whitespace removal after equivalent markup removal from reference and prediction. Tables and LaTeX syntax can still differ; this is not a semantic correctness metric.",
+    "prose_block_cer": "Publisher prose blocks matched independently against page output after removing delimited math/table serialization. Reports missing/damaged blocks separately; does not establish reading order or detect duplicates by itself.",
+    "reading_order": "Coverage and order of exact 24-character reference anchors. Low anchor coverage means order accuracy is inconclusive."
+  },
+  "structure_metrics": {
+    "tables": "Exact normalized cell strings at their row/column positions on controlled fixtures; dimensions and merged spans additionally tested through the production importer.",
+    "formulas": "Normalized LaTeX exact match and equation-label presence on controlled/manually transcribed regions; not symbolic equivalence or CDM.",
+    "originals": "Production export/import verifies source, page and crop hashes; originals remain available even when OCR is uncertain."
+  },
+  "reference_provenance": "Publisher-annotated real pages/regions, authored fixtures and user-provided scans are separate groups. Choson embedded PDF text is a proxy, not manual truth. Three Inside SPICE pages are visual-audit-only.",
+  "selection": "Reject silently truncated, timed-out or unparseable production output. Compare full-page prose, region recognition, multilingual errors and structure first, then GB10 latency/memory. Conditional weight licenses are not selected as the distribution default. Qualify the actual structured production pipeline separately before final selection.",
+  "measurements": "Page latency uses only kind=page. Report model load separately. CUDA allocator peaks and observed process RSS are not additive or a universal memory bound. No performance claim for simultaneous Qwen inference.",
+  "failure_accounting": "All 60 cases remain in each accepted runtime's denominator. Earlier broken-runtime attempts are preserved separately with their corrections; they are not mixed into final model-quality estimates.",
+  "deployment": "Prepare and verify configurations; do not restart or stop existing application servers."
+}

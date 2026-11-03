@@ -30,8 +30,8 @@
     "description": "HWP·오피스·PDF 생성",
     "port": 8696,
     "internal_port": 8696,
-    "image": "sparktalk-extra-documents:0.5.6",
-    "version": "0.5.6",
+    "image": "sparktalk-extra-documents:0.5.7",
+    "version": "0.5.7",
     "build_asset": "extra-documents",
     "dockerfile": "Dockerfile"
   },
@@ -94,5 +94,17 @@
     "version": "0.1.1",
     "build_asset": "music-studio",
     "dockerfile": "Dockerfile.ace"
+  },
+  {
+    "key": "digitizer",
+    "id": "extra-digitizer",
+    "name": "문서 추출",
+    "description": "Unlimited-OCR-2 Q8 · 원본 그림·수식을 보존하는 PDF 구조화",
+    "port": 8697,
+    "internal_port": 8697,
+    "image": "sparktalk-document-digitizer:0.3.0-unlimited-q8",
+    "version": "0.3.0-unlimited-q8",
+    "build_asset": "document-digitizer",
+    "dockerfile": "Dockerfile.llama"
   }
 ]

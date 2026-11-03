@@ -152,6 +152,7 @@ func (s *Server) createDocumentQualityRevision(parent workflows.Run) (workflows.
 	} else {
 		documentQualityCounters(&run, units)
 	}
+	sizeDocumentWorkBudget(run.Document, units)
 	return run, s.db.CreateDocumentRun(&run, units)
 }
 

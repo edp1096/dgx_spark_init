@@ -67,6 +67,8 @@ func (c *Config) ApplyManagedBundle(bundle string) {
 			c.Extra.SSHEndpoint = endpoint
 		case "embedding":
 			c.Embedding.Endpoint = endpoint
+		case "digitizer":
+			c.Extra.DigitizerEndpoint = endpoint
 		case "documents":
 			c.Extra.DocumentsEndpoint = endpoint
 		case "collector":
@@ -96,6 +98,8 @@ func (c *Config) ApplyManagedBundle(bundle string) {
 			c.Extra.CollectorEndpoint = endpoint
 		case "embedding":
 			c.Embedding.Endpoint = endpoint
+		case "digitizer":
+			c.Extra.DigitizerEndpoint = endpoint
 		case "documents":
 			c.Extra.DocumentsEndpoint = endpoint
 		}

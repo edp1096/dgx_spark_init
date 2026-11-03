@@ -1,0 +1,119 @@
+{
+  "status": "passed",
+  "pages": 195,
+  "complete_source": true,
+  "quality": "needs_review",
+  "recognized_text_characters": 324997,
+  "block_counts": {
+    "heading": 180,
+    "text": 1456,
+    "picture": 142,
+    "caption": 165,
+    "table": 39,
+    "formula": 62
+  },
+  "unique_assets": 2239,
+  "unique_asset_bytes": 187316055,
+  "all_asset_hashes_verified": true,
+  "formula_4_8_full_width_original_and_latex": true,
+  "figure_1_1_caption": true,
+  "sampled_gpu_peak_mib": 7679.0,
+  "sampled_cgroup_peak_bytes": 12180414464,
+  "minimum_host_available_bytes": 105046437888,
+  "memory_note": "Unified memory measurements overlap; do not add GPU and cgroup figures. Samples are not guaranteed universal peak bounds.",
+  "acceptance": {
+    "status": "passed",
+    "job_id": "accept-0530d810cefe",
+    "source_pages": 195,
+    "complete_source": true,
+    "checks": [
+      "interrupted_upload",
+      "owner_isolation",
+      "idempotent_upload",
+      "pause_releases_worker",
+      "cancel_is_immutable",
+      "resume_keeps_committed_page_hashes",
+      "full_document",
+      "download_hash",
+      "idle_after_completion",
+      "container_crash_restart_keeps_checkpoints"
+    ],
+    "paused_after_pages": 1,
+    "elapsed_seconds": 1166.5326695670083,
+    "observed_worker_peak_rss_bytes": 79654912,
+    "observed_host_available_min_bytes": 105237348352,
+    "zip_path": ".cache/dgx-ocr-comparison/accept-full-jobs/accept-0530d810cefe/output/document.zip",
+    "zip_bytes": 191176599,
+    "zip_sha256": "ce28d4bd37cd994c424fc6be17113512d3f87f8738accdcb468dac5f2fd98fc0",
+    "settings": {
+      "engine": "cuda_ocr",
+      "adapter_version": 2,
+      "repo": "AtomicChat/Unlimited-OCR-2-GGUF",
+      "revision": "b2cda9bb25ad9dd5585194a528d66a8f2d068c54",
+      "adapter_sha256": "18a59614fcb55276f5a6690960874ca37b10317a341754b14a19a860dd09d4a0",
+      "engine_sha256": "5b6b6adcf04b3b08c2bae642f51246821c7638a865662f50e42d21c7fafdab97",
+      "language": "en",
+      "precision": "Q8_0 + F16 projector",
+      "attention": "DASH dense masked",
+      "pipeline": "structured",
+      "render_dpi": 144,
+      "render_max_edge": 4096,
+      "max_page_edge": 2048,
+      "max_new_tokens": 8192,
+      "timeout_seconds": 300,
+      "layout": null,
+      "dependencies": {
+        "pillow": "12.3.0",
+        "pypdfium2": "5.14.0",
+        "beautifulsoup4": "4.15.0"
+      },
+      "prompt_sha256": "b2763fcdce54f458e427ec08f14ac41bb7fbcf4090483d83828e6abbe8ce1601"
+    }
+  },
+  "scope": "Extraction completeness and structure/asset preservation, not manual proofreading or actual full-book LLM translation quality.",
+  "talk_import": {
+    "status": "passed",
+    "text_characters": 325237,
+    "translation_blocks": 2766,
+    "preserved_illustrations": 243,
+    "log": ".cache/dgx-ocr-comparison/unlimited-full-talk-import.log"
+  },
+  "talk_live_api": {
+    "status": "passed",
+    "pages": 6,
+    "registered_source": true,
+    "translation_structure_preserved": true,
+    "owner_isolation": true,
+    "log": ".cache/dgx-ocr-comparison/unlimited-talk-live-api.log"
+  },
+  "tests": {
+    "packaged_python_tests": 32,
+    "go_packages": [
+      "sourcebook",
+      "config",
+      "orchestrator",
+      "server",
+      "db"
+    ],
+    "embedded_assets_check": "passed",
+    "talk_binary_build": "passed"
+  },
+  "release": {
+    "image": "sparktalk-document-digitizer:0.3.0-unlimited-q8",
+    "image_id": "sha256:cb3481c16bad75eb5162dbe3a2e9d25c2d6ffd5bf0028ab2af11da646c76bfd0",
+    "extra_configuration_updated": true,
+    "existing_servers_restarted": true,
+    "production_service_started": true,
+    "isolated_acceptance_containers_removed": true,
+    "gpu_processes_after_completion": 0,
+    "talk_service_restarted": true,
+    "existing_model_servers_restarted": false,
+    "deployment_report": "deployment.json"
+  },
+  "cleanup": {
+    "task_owned_unused_weight_bytes": 25019485416,
+    "candidate_image_tags_removed": 7,
+    "retained_weights": "Unlimited Q8 + F16 projector; CPU fallback outside comparison cache preserved",
+    "unrelated_images_volumes_and_data_touched": false
+  }
+}

@@ -80,6 +80,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 		server.registerAttachmentReader(&registry, sessionID)
 		if cfg.Enabled {
 			server.registerDocumentTasks(&registry, sessionID)
+			server.registerDocumentExtraction(&registry, sessionID)
 		}
 	}
 	if server != nil {

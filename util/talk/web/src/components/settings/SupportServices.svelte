@@ -13,7 +13,7 @@
   let disposed = false;
   let requestController;
   const enabledFields = { collector: 'collector_enabled', documents: 'documents_enabled', ssh: 'ssh_enabled' };
-  const endpointFields = { media: 'media_endpoint', collector: 'collector_endpoint', documents: 'documents_endpoint', ssh: 'ssh_endpoint' };
+  const endpointFields = { digitizer: 'digitizer_endpoint', media: 'media_endpoint', collector: 'collector_endpoint', documents: 'documents_endpoint', ssh: 'ssh_endpoint' };
   $: busy = acting || snapshot?.operation?.state === 'running';
 
   async function refresh() {
@@ -95,7 +95,11 @@
     <fieldset aria-label={`지원 서비스 ${row.key}`}>
       <legend>{row.name}</legend>
       <p>{row.description}</p>
-      <label class="check"><input type="checkbox" checked={enabled(row.key)} onchange={event => setEnabled(row.key, event.currentTarget.checked)} /> 기능 사용 허용</label>
+      {#if row.key === 'digitizer'}
+        <p>문서 추출은 도구 기능을 켜면 사용할 수 있습니다.</p>
+      {:else}
+        <label class="check"><input type="checkbox" checked={enabled(row.key)} onchange={event => setEnabled(row.key, event.currentTarget.checked)} /> 기능 사용 허용</label>
+      {/if}
       <div class="service-state">
         <span>설치: {row.installed === 'ready' ? '이미지 준비됨' : row.installed === 'missing' ? '이미지 준비 필요' : row.installed === 'external' ? '외부 서비스' : '확인 불가'}</span>
         <strong>상태: {status(row)}</strong>

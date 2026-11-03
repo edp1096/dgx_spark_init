@@ -1,0 +1,48 @@
+{
+  "status": "implemented_tested_deployed",
+  "time": "2026-10-29T12:50:18.951530+09:00",
+  "problem": "Document links bypassed priority routing; clear attachment translation relied on a generative classifier. PDF-only prompt deferral did not provide a uniform entry point.",
+  "entrypoint": "document_task accepts attachments, urls, or saved source IDs; clear whole-document translation routes before generative tool selection.",
+  "source_processing": {
+    "epub": "Native complete EPUB spine, images and merged tables; no OCR",
+    "html_text": "Native structured/text source",
+    "pdf": "Durable OCR and translation continuation, including downloaded PDFs",
+    "unsupported": "Explicit error rather than falling back to whole-document generation in chat"
+  },
+  "scope_guards": [
+    "quoted examples",
+    "negations",
+    "partial page/chapter requests",
+    "ambiguous multi-source selection",
+    "current-request URLs only",
+    "session-bound attachments"
+  ],
+  "persistence": [
+    "Downloaded PDF stored in extraction job for crash/retry recovery",
+    "Linked originals protected from media cleanup",
+    "Retry reuses the existing linked PDF job without downloading again"
+  ],
+  "tests": {
+    "server_db_sourcebook_config_orchestrator": "passed",
+    "focused_regression": "passed",
+    "race": "passed",
+    "live_docu_extra": "passed: EPUB intake, deterministic translation backend, actual DOCX conversion; first/last text retained; HTML image and merged table retained",
+    "real_llm_translation_quality": "not measured by this test",
+    "logs": [
+      "/tmp/sparktalk-unified-doc-final-tests.log",
+      "/tmp/sparktalk-routing-final-focus.log",
+      "/tmp/sparktalk-routing-race.log",
+      "/tmp/sparktalk-epub-docu-live.log"
+    ]
+  },
+  "deployment": {
+    "running_binary_verified": true,
+    "binary_sha256": "720c9d5be39487bd521c9372b801a78d3d3f1eb38ae4c76b60360ba49057c659",
+    "services": {
+      "documents": "online",
+      "digitizer": "online"
+    },
+    "documents_network": "built-in bridge; no network prune",
+    "language_models_started": false
+  }
+}

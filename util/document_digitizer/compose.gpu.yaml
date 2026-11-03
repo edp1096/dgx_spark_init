@@ -1,0 +1,40 @@
+# Standalone DGX Spark service. Preparing this file does not start any service.
+services:
+  digitizer:
+    image: sparktalk-document-digitizer:0.3.0-unlimited-q8
+    build:
+      context: .
+      dockerfile: Dockerfile.llama
+    platform: linux/arm64
+    gpus: all
+    network_mode: bridge
+    init: true
+    restart: 'no'
+    cpus: 4
+    mem_limit: 24g
+    memswap_limit: 24g
+    shm_size: 2g
+    pids_limit: 256
+    user: ${PUID:-1000}:${PGID:-1000}
+    ports:
+      - '${DIGITIZER_BIND:-127.0.0.1}:${DIGITIZER_PORT:-8697}:8697'
+    environment:
+      DIGITIZER_ENGINE: gpu
+      DIGITIZER_GPU_MODEL: AtomicChat/Unlimited-OCR-2-GGUF
+      DIGITIZER_GPU_PIPELINE: ${DIGITIZER_GPU_PIPELINE:-structured}
+      DIGITIZER_ADMISSION_GIB: '32'
+      DIGITIZER_ROOT: /data/jobs
+      HF_HOME: /data/runtime/hf
+      HF_HUB_CACHE: /models/hub
+      HF_MODULES_CACHE: /data/runtime/modules
+      HF_HUB_OFFLINE: '1'
+      TRITON_CACHE_DIR: /data/runtime/triton
+      HOME: /tmp
+    volumes:
+      - ${DIGITIZER_DATA:-${HOME}/.local/share/sparktalk/extra/digitizer-gpu}:/data
+      - ${DIGITIZER_MODELS:-${HOME}/.cache/sparktalk-ocr-gpu}:/models:ro
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8697/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3

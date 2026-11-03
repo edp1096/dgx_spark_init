@@ -17,6 +17,7 @@ import (
 var ErrArtifactConflict = errors.New("code project changed; read the latest version before editing")
 
 const MaxArtifactBytes = 2 << 20
+const MaxArtifactFiles = 128
 
 type ArtifactFile struct {
 	Name   string `json:"name"`
@@ -50,8 +51,8 @@ func migrateArtifacts(conn *sql.DB) error {
 	return err
 }
 func validateArtifactFiles(files []ArtifactFile) error {
-	if len(files) == 0 || len(files) > 32 {
-		return fmt.Errorf("a code project needs 1 to 32 files")
+	if len(files) == 0 || len(files) > MaxArtifactFiles {
+		return fmt.Errorf("a code project needs 1 to %d files", MaxArtifactFiles)
 	}
 	total := 0
 	names := map[string]bool{}

@@ -24,6 +24,7 @@ var runtimeNames = map[string]runtimeName{
 	"nemotron-asr":         {"Nemotron 3.5 ASR", []string{"Nemotron ASR", "Nemotron ASR Q5_K"}},
 	"qwen3-tts":            {"Qwen3-TTS 0.6B", []string{"Qwen3-TTS 0.6B Q8"}},
 	"extra-media":          {"Extra Media", nil}, "extra-ssh": {"Extra SSH", nil},
+	"extra-digitizer": {"Unlimited OCR", []string{"Document Digitizer"}},
 	"extra-collector": {"Extra Collector", nil}, "extra-documents": {"Extra Documents", nil},
 }
 
@@ -111,6 +112,8 @@ func modelPresentation(c Component) *ModelPresentation {
 			label, format = "Uncensored", "NVFP4 · W4A8 · BF16 VAE"
 		case "compose.nemotron-asr.yaml":
 			format = "Q5_K · 화자 구분 Q8_0"
+		case "compose.extra-digitizer.yaml":
+			selected, label, format = "q8_0", "경량화", "Q8_0 본체 · F16 비전 · llama.cpp"
 		case "compose.qwen3-tts.yaml":
 			format = "Q8_0 본체 · Q8_0 오디오 codec"
 		case "compose.extra-fish.yaml":

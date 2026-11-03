@@ -1,0 +1,761 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DGX Spark 문서 OCR 비교</title><style>body{font:16px/1.65 system-ui,sans-serif;max-width:1200px;margin:32px auto;padding:0 20px;color:#17212b}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #d4dce3;padding:8px;text-align:left}th{background:#eef3f7}.scroll{overflow:auto}.selected{background:#e8f5eb}.note{background:#f5f7f9;padding:16px;border-left:4px solid #607d8b}code{overflow-wrap:anywhere}details{margin:16px 0}h1,h2{line-height:1.3}a{color:#135c9e}</style><h1>DGX Spark 문서 OCR 비교</h1>
+<p>NVIDIA GB10 · ARM64 · BF16 및 Q8_0/F16 · GPU 모델 1개씩 실행 · 공통 자료 60건</p>
+<div class="note"><strong>선택 상태: selected_and_validated</strong><p>Unlimited-OCR-2 Q8 llama.cpp를 extra 기본 구성에 적용했다. 최종 이미지로 실제 195쪽 전체 추출, 중단·취소·재시작 복구, 모든 자산 해시, Talk 가져오기 및 실제 API source_id 등록을 검증했다. OCR 결과는 검수 필요 상태를 유지한다.</p><p>기존 Talk 서버와 모델 서버를 재시작하거나 배포 구성을 적용하지 않았다. 아래 구성은 검증 후 사용할 배포 입력이다.</p></div>
+<h2>선정용 자료</h2><div class="scroll"><table><tr><th>모델</th><th>실행 완료</th><th>실문서 문단 CER</th><th>실영역 CER</th><th>페이지 첫 실행 p50 / p95 (초)</th><th>관측 CUDA 할당 피크 (GiB)</th><th>가중치 라이선스</th></tr>
+<tr><td><a href="https://huggingface.co/ATH-MaaS/OvisOCR2/tree/cbdede82e048659b83310476ff807da825f8fe78">ATH-MaaS/OvisOCR2</a></td><td>60/60</td><td>2.30%</td><td>3.24%</td><td>7.68 / 18.92</td><td>2.00</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/ATH-MaaS/OvisOCR3/tree/4833d5d2afa6e769ee933f024504d67ace80a24c">ATH-MaaS/OvisOCR3</a></td><td>60/60</td><td>2.03%</td><td>4.39%</td><td>7.61 / 17.99</td><td>2.00</td><td>apache-2.0</td></tr>
+<tr class="selected"><td><a href="https://huggingface.co/AtomicChat/Unlimited-OCR-2-GGUF/tree/b2cda9bb25ad9dd5585194a528d66a8f2d068c54">AtomicChat/Unlimited-OCR-2-GGUF</a></td><td>60/60</td><td>2.49%</td><td>1.69%</td><td>6.22 / 13.72</td><td>—</td><td>MIT (model card)</td></tr>
+<tr><td><a href="https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6/tree/c5630abae1d940eafe0697512a0325494b02ab42">PaddlePaddle/PaddleOCR-VL-1.6</a></td><td>60/60</td><td>5.61%</td><td>2.56%</td><td>5.01 / 14.30</td><td>2.05</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/XingChen-AGI/TeleOCR/tree/b3f6a0c084db72f971e19a779d2fd8a6bc9e3b8d">XingChen-AGI/TeleOCR</a></td><td>58/60</td><td>3.14%</td><td>102.43%</td><td>12.97 / 29.60</td><td>2.97</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/baidu/Unlimited-OCR-2/tree/5632329a32e103d5f1add270681e0f5c1233c6e4">baidu/Unlimited-OCR-2</a></td><td>60/60</td><td>2.07%</td><td>2.40%</td><td>19.85 / 42.83</td><td>7.64</td><td>MIT (model card)</td></tr>
+<tr><td><a href="https://huggingface.co/datalab-to/chandra-ocr-2/tree/af93b47dba1b47b6640c86ccf487ed2260ab9a09">datalab-to/chandra-ocr-2</a></td><td>59/60</td><td>2.39%</td><td>3.05%</td><td>53.43 / 131.91</td><td>9.21</td><td>openrail</td></tr>
+<tr><td><a href="https://huggingface.co/lightonai/LightOnOCR-3-0.8B/tree/36d8636925327c671bd8e479c517a004f7566bd9">lightonai/LightOnOCR-3-0.8B</a></td><td>60/60</td><td>3.81%</td><td>2.87%</td><td>8.49 / 25.51</td><td>2.00</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/lightonai/LightOnOCR-3-4B/tree/b71010f095dc3735de7ee6b9969bff8f8f50b39a">lightonai/LightOnOCR-3-4B</a></td><td>59/60</td><td>4.03%</td><td>2.34%</td><td>32.77 / 104.75</td><td>9.11</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/rednote-hilab/dots.mocr/tree/e539fbb52280393adc081b289ec597430a0f9031">rednote-hilab/dots.mocr</a></td><td>60/60</td><td>2.43%</td><td>12.77%</td><td>20.53 / 52.89</td><td>6.41</td><td>mit</td></tr>
+<tr><td><a href="https://huggingface.co/zai-org/GLM-OCR/tree/2e85a62840ccac27daa451df36c736c4636b8628">zai-org/GLM-OCR</a></td><td>60/60</td><td>8.46%</td><td>4.08%</td><td>6.49 / 15.88</td><td>2.74</td><td>mit</td></tr>
+</table></div>
+<h2>분리된 확인용 자료</h2><div class="scroll"><table><tr><th>모델</th><th>실행 완료</th><th>실문서 문단 CER</th><th>실영역 CER</th><th>페이지 첫 실행 p50 / p95 (초)</th><th>관측 CUDA 할당 피크 (GiB)</th><th>가중치 라이선스</th></tr>
+<tr><td><a href="https://huggingface.co/ATH-MaaS/OvisOCR2/tree/cbdede82e048659b83310476ff807da825f8fe78">ATH-MaaS/OvisOCR2</a></td><td>60/60</td><td>5.03%</td><td>9.38%</td><td>7.68 / 18.92</td><td>2.00</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/ATH-MaaS/OvisOCR3/tree/4833d5d2afa6e769ee933f024504d67ace80a24c">ATH-MaaS/OvisOCR3</a></td><td>60/60</td><td>5.58%</td><td>7.09%</td><td>7.61 / 17.99</td><td>2.00</td><td>apache-2.0</td></tr>
+<tr class="selected"><td><a href="https://huggingface.co/AtomicChat/Unlimited-OCR-2-GGUF/tree/b2cda9bb25ad9dd5585194a528d66a8f2d068c54">AtomicChat/Unlimited-OCR-2-GGUF</a></td><td>60/60</td><td>4.00%</td><td>6.37%</td><td>6.22 / 13.72</td><td>—</td><td>MIT (model card)</td></tr>
+<tr><td><a href="https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6/tree/c5630abae1d940eafe0697512a0325494b02ab42">PaddlePaddle/PaddleOCR-VL-1.6</a></td><td>60/60</td><td>7.14%</td><td>7.33%</td><td>5.01 / 14.30</td><td>2.05</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/XingChen-AGI/TeleOCR/tree/b3f6a0c084db72f971e19a779d2fd8a6bc9e3b8d">XingChen-AGI/TeleOCR</a></td><td>58/60</td><td>6.06%</td><td>2.20%</td><td>12.97 / 29.60</td><td>2.97</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/baidu/Unlimited-OCR-2/tree/5632329a32e103d5f1add270681e0f5c1233c6e4">baidu/Unlimited-OCR-2</a></td><td>60/60</td><td>4.46%</td><td>6.37%</td><td>19.85 / 42.83</td><td>7.64</td><td>MIT (model card)</td></tr>
+<tr><td><a href="https://huggingface.co/datalab-to/chandra-ocr-2/tree/af93b47dba1b47b6640c86ccf487ed2260ab9a09">datalab-to/chandra-ocr-2</a></td><td>59/60</td><td>6.67%</td><td>127.08%</td><td>53.43 / 131.91</td><td>9.21</td><td>openrail</td></tr>
+<tr><td><a href="https://huggingface.co/lightonai/LightOnOCR-3-0.8B/tree/36d8636925327c671bd8e479c517a004f7566bd9">lightonai/LightOnOCR-3-0.8B</a></td><td>60/60</td><td>9.98%</td><td>7.39%</td><td>8.49 / 25.51</td><td>2.00</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/lightonai/LightOnOCR-3-4B/tree/b71010f095dc3735de7ee6b9969bff8f8f50b39a">lightonai/LightOnOCR-3-4B</a></td><td>59/60</td><td>6.34%</td><td>7.27%</td><td>32.77 / 104.75</td><td>9.11</td><td>apache-2.0</td></tr>
+<tr><td><a href="https://huggingface.co/rednote-hilab/dots.mocr/tree/e539fbb52280393adc081b289ec597430a0f9031">rednote-hilab/dots.mocr</a></td><td>60/60</td><td>6.14%</td><td>13.62%</td><td>20.53 / 52.89</td><td>6.41</td><td>mit</td></tr>
+<tr><td><a href="https://huggingface.co/zai-org/GLM-OCR/tree/2e85a62840ccac27daa451df36c736c4636b8628">zai-org/GLM-OCR</a></td><td>60/60</td><td>10.29%</td><td>6.19%</td><td>6.49 / 15.88</td><td>2.74</td><td>mit</td></tr>
+</table></div>
+<h2>해석 범위</h2><ul><li>CER은 낮을수록 좋다. 문단 CER은 독립 주석의 본문을 비교하며, 표·LaTeX의 표현 차이와 읽기 순서는 별도 항목으로 확인한다.</li><li>첫 실행 시간에는 전처리·페이지 영역 분할·초기 커널 준비가 포함될 수 있다. 모델 적재 시간과 반복 실행 측정은 별도 JSON에 보존한다. 문서 난도가 다른 소수 사례의 측정값이며 전체 문서의 무오류를 의미하지 않는다.</li><li>GPU 피크와 프로세스 RSS는 합산할 수 없다. Qwen과의 동시 추론 성능을 측정한 결과가 아니다.</li><li>출력 잘림·시간 초과·실패한 사례는 분모에서 제외하지 않는다. 실행 환경 수정 전의 실패 기록도 별도로 남긴다.</li><li>공개 주석, 합성 자료, 사용자 스캔, PDF 내장 텍스트 대조 자료는 혼합해서 하나의 정확도로 주장하지 않는다.</li></ul>
+<h2>선택 구성 및 검증</h2><pre><code>{
+  &quot;status&quot;: &quot;selected_and_validated&quot;,
+  &quot;summary_ko&quot;: &quot;Unlimited-OCR-2 Q8 llama.cpp를 extra 기본 구성에 적용했다. 최종 이미지로 실제 195쪽 전체 추출, 중단·취소·재시작 복구, 모든 자산 해시, Talk 가져오기 및 실제 API source_id 등록을 검증했다. OCR 결과는 검수 필요 상태를 유지한다.&quot;,
+  &quot;default&quot;: {
+    &quot;repo&quot;: &quot;AtomicChat/Unlimited-OCR-2-GGUF&quot;,
+    &quot;revision&quot;: &quot;b2cda9bb25ad9dd5585194a528d66a8f2d068c54&quot;,
+    &quot;backend&quot;: &quot;llama.cpp&quot;,
+    &quot;precision&quot;: &quot;Q8_0 + F16 projector&quot;,
+    &quot;image&quot;: &quot;sparktalk-document-digitizer:0.3.0-unlimited-q8&quot;,
+    &quot;pipeline&quot;: &quot;single-page structured&quot;,
+    &quot;context&quot;: 16384,
+    &quot;max_output_tokens&quot;: 8192,
+    &quot;timeout_seconds&quot;: 300
+  },
+  &quot;fallback&quot;: {
+    &quot;kind&quot;: &quot;explicit CPU profile&quot;,
+    &quot;compose&quot;: &quot;compose.cpu.yaml&quot;,
+    &quot;automatic&quot;: false,
+    &quot;reason&quot;: &quot;No silent runtime switch or reuse of incompatible checkpoints.&quot;
+  },
+  &quot;selection_basis&quot;: &quot;User-selected default after fixed-corpus comparison. Aggregate prose CER and latency are useful evidence, not proof of universal ranking or error-free OCR. Holdout is recorded separately, not claimed as a new unseen confirmation after user selection.&quot;,
+  &quot;admission&quot;: {
+    &quot;minimum_available_host_gib&quot;: 32,
+    &quot;container_limit_gib&quot;: 24,
+    &quot;workers&quot;: 1
+  },
+  &quot;quality&quot;: &quot;needs_review&quot;,
+  &quot;deployment_constraint&quot;: &quot;Do not restart existing Talk/model servers.&quot;,
+  &quot;acceptance&quot;: &quot;production_acceptance.json&quot;,
+  &quot;tests&quot;: {
+    &quot;packaged_python_tests&quot;: 32,
+    &quot;go_packages&quot;: [
+      &quot;sourcebook&quot;,
+      &quot;config&quot;,
+      &quot;orchestrator&quot;,
+      &quot;server&quot;,
+      &quot;db&quot;
+    ],
+    &quot;embedded_assets_check&quot;: &quot;passed&quot;,
+    &quot;talk_binary_build&quot;: &quot;passed&quot;
+  },
+  &quot;resource_observations&quot;: {
+    &quot;sampled_gpu_peak_mib&quot;: 7679.0,
+    &quot;sampled_cgroup_peak_bytes&quot;: 12180414464,
+    &quot;memory_note&quot;: &quot;Unified memory measurements overlap; do not add GPU and cgroup figures. Samples are not guaranteed universal peak bounds.&quot;
+  },
+  &quot;deployment&quot;: &quot;Configuration, embedded build assets and image prepared. Existing Talk/model servers were not restarted; disposable acceptance services were removed.&quot;
+}</code></pre>
+<details><summary>ATH-MaaS/OvisOCR2 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>49.97%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.93%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>3.88%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>6.13%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>11.42%</td><td>1.01%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>0.35%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>6.31%</td><td>3.68%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>16.38%</td><td>1.06%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.4, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>4.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>4.05%</td><td>2.53%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>2.78%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>57.18%</td><td>2.12%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>8.33%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>9.87%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>3.49%</td><td>3.80%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>3.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>8.31%</td><td>6.67%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>13.64%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>11.08%</td><td>3.65%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.5, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>11.29%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>10.30%</td><td>2.70%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>19.72%</td><td>14.37%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>0.67%</td><td>0.40%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.39%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>13.11%</td><td>1.17%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>2.48%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>1.46%</td><td>0.70%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.75%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>19.40%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>1.71%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>14.12%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>19.57%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.6666666666666666}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>ATH-MaaS/OvisOCR3 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>49.76%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>2.71%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>11.09%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>19.89%</td><td>2.34%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>7.64%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>6.06%</td><td>3.68%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>11.61%</td><td>1.06%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.4, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>3.96%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>0.37%</td><td>0.90%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>0.40%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>57.27%</td><td>1.66%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>5.88%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>10.11%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>0.47%</td><td>0.27%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>0.54%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>0.92%</td><td>0.65%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>3.03%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>9.11%</td><td>2.78%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.8333333333333334, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>0.54%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>22.34%</td><td>2.88%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>17.90%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>14.22%</td><td>3.20%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>26.29%</td><td>16.39%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>1.07%</td><td>0.75%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>6.70%</td><td>0.77%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>6.61%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>1.85%</td><td>0.74%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.38%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>23.08%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>0.75%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>1.71%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>5.88%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>16.36%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>AtomicChat/Unlimited-OCR-2-GGUF 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>50.03%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.93%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>3.64%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>7.15%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>10.18%</td><td>1.16%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>0.35%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>4.88%</td><td>3.72%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>22.91%</td><td>1.06%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.4, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>0.61%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>0.74%</td><td>1.12%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>0.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>60.99%</td><td>7.90%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>5.88%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>10.11%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>0.58%</td><td>0.35%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>0.54%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>2.46%</td><td>2.19%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>4.55%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>10.96%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.3333333333333333, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>0.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>10.60%</td><td>2.59%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>18.82%</td><td>10.89%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>0.80%</td><td>0.49%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>6.23%</td><td>1.42%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>2.48%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>2.24%</td><td>2.56%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.38%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>18.46%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>17.95%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>14.29%</td><td>—%</td><td>{&quot;formula_exact&quot;: false}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>2.22%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>4.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>37.31%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>0.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>9.41%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>PaddlePaddle/PaddleOCR-VL-1.6 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>47.64%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>2.02%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>4.19%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>6.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>25.98%</td><td>1.32%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>3.12%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>2.86%</td><td>8.52%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>22.23%</td><td>1.03%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.5666666666666667, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>5.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>2.95%</td><td>1.44%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>3.17%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>58.69%</td><td>18.97%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>11.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>12.97%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>0.81%</td><td>0.09%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>0.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>1.85%</td><td>0.92%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>3.03%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>197.17%</td><td>0.07%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.3333333333333333, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>0.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.82%</td><td>1.19%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>26.86%</td><td>9.33%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>34.10%</td><td>22.51%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>0.80%</td><td>1.07%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.39%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>6.13%</td><td>0.80%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>3.31%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>1.85%</td><td>0.43%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>36.92%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>58.97%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>12.22%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>76.92%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>4.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>0.75%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>4.71%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>16.36%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>19.57%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>1.02%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>XingChen-AGI/TeleOCR 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>49.21%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.98%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>4.19%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>5.99%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>7.79%</td><td>0.77%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>4.48%</td><td>3.68%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>8.13%</td><td>0.56%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.9666666666666667, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>2.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>5.71%</td><td>2.59%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>truncated</td><td>986.90%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>55.05%</td><td>7.79%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>11.76%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>11.58%</td><td>1.26%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>1.42%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>3.49%</td><td>3.88%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>3.54%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>10.46%</td><td>7.36%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>12.12%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>10.22%</td><td>1.72%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.5, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>1.08%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>9.07%</td><td>3.03%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>16.11%</td><td>17.23%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>3.82%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>1.86%</td><td>1.27%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>4.17%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>7.17%</td><td>1.56%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>5.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>2.82%</td><td>2.41%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>2.26%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>18.46%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>10.26%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>7.88%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>5.78%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>3.81%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>91.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>3.33%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>1.75%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>2.24%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>5.13%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>truncated</td><td>6217.65%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>34.55%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>34.78%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>32.65%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>baidu/Unlimited-OCR-2 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>50.03%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.93%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>3.64%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>5.40%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>10.46%</td><td>0.90%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>0.35%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>4.88%</td><td>3.72%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>23.15%</td><td>1.06%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.4, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>0.61%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>0.37%</td><td>0.90%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>0.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>60.20%</td><td>5.09%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>13.73%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>10.11%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>0.70%</td><td>0.44%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>0.54%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>2.46%</td><td>2.08%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>3.03%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>9.61%</td><td>2.78%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.3333333333333333, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: false}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>0.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>10.60%</td><td>2.59%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>18.16%</td><td>11.90%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>0.27%</td><td>0.22%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>6.04%</td><td>1.29%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>3.31%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>1.94%</td><td>2.18%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.38%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>18.46%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>17.95%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>14.29%</td><td>—%</td><td>{&quot;formula_exact&quot;: false}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>2.22%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>18.66%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>0.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>9.41%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>datalab-to/chandra-ocr-2 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>49.81%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.61%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>2.71%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>20.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>22.78%</td><td>2.34%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>3.12%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>4.48%</td><td>2.67%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>16.94%</td><td>1.35%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.13333333333333333, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: false}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>truncated</td><td>603.66%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>0.55%</td><td>0.90%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>0.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>13.83%</td><td>5.44%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>12.25%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>9.79%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>1.51%</td><td>0.99%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>1.36%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>2.46%</td><td>2.03%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>4.55%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>10.96%</td><td>0.27%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.8333333333333334, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>0.81%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>14.83%</td><td>3.15%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>26.05%</td><td>19.53%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>0.80%</td><td>0.49%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>7.08%</td><td>1.36%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>6.61%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>3.11%</td><td>2.40%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.38%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>12.82%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>5.39%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>38.46%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>3.47%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>23.68%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>38.06%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>0.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>37.65%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>16.36%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.8333333333333334}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>19.57%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.8333333333333334}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>6.12%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>6.12%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>lightonai/LightOnOCR-3-0.8B 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>49.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.69%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>3.60%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>4.67%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>22.35%</td><td>2.59%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>1.74%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>6.16%</td><td>3.72%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>16.06%</td><td>1.07%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.36666666666666664, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>4.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>3.68%</td><td>2.04%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>4.76%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>35.46%</td><td>5.78%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>7.84%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>10.44%</td><td>0.38%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 0.95, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>0.81%</td><td>0.58%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>1.91%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>3.38%</td><td>3.04%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>6.06%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>10.84%</td><td>0.20%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.8333333333333334, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>1.08%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.99%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>14.17%</td><td>8.53%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>33.61%</td><td>30.30%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>1.46%</td><td>1.06%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>7.08%</td><td>1.10%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>4.13%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>3.98%</td><td>3.10%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.75%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.32%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.83%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>1.36%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>68.89%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>1.71%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>10.59%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>30.91%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>89.13%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>lightonai/LightOnOCR-3-4B 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>49.54%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.69%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>3.60%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>4.67%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>24.36%</td><td>2.59%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>1.74%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>6.06%</td><td>3.50%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>16.42%</td><td>1.07%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.36666666666666664, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>4.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>1.10%</td><td>0.90%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>0.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>28.01%</td><td>12.06%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>12.25%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>10.11%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>0.93%</td><td>0.45%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>1.09%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>1.54%</td><td>1.25%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>1.52%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>11.58%</td><td>3.05%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.6666666666666666, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>0.81%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>13.51%</td><td>7.49%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>54.31%</td><td>17.83%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>30.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>0.93%</td><td>0.55%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>6.89%</td><td>0.92%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>4.13%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>3.40%</td><td>2.64%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.38%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>32.31%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.21%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.83%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>1.36%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>4.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>37.31%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>0.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>truncated</td><td>82.35%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>45.45%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.6666666666666666}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>89.13%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>rednote-hilab/dots.mocr 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>50.14%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.77%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>4.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>5.40%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>23.99%</td><td>1.91%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>1.39%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>4.78%</td><td>3.68%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>22.69%</td><td>1.06%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.23333333333333334, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>4.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>1.66%</td><td>1.56%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>0.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>54.52%</td><td>5.25%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>13.73%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>10.11%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>0.81%</td><td>0.70%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>100.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>3.08%</td><td>2.92%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>3.03%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>11.58%</td><td>2.78%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.8333333333333334, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>0.27%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>13.61%</td><td>2.67%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>24.32%</td><td>17.24%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>62.42%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>12.38%</td><td>0.40%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>1.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>7.08%</td><td>1.61%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>6.61%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>2.72%</td><td>2.69%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>1.13%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>12.31%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>15.38%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.44%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>15.38%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: true}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>400.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: false}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>1.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>35.82%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>1.71%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>1.18%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<details><summary>zai-org/GLM-OCR 사례별 결과</summary><table><tr><th>사례</th><th>상태</th><th>정규화 CER</th><th>본문 문단 CER</th><th>표/수식</th></tr>
+<tr><td>choson-120</td><td>ok</td><td>47.32%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-20</td><td>ok</td><td>1.57%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-40</td><td>ok</td><td>3.76%</td><td>—%</td><td>{}</td></tr>
+<tr><td>choson-80</td><td>ok</td><td>4.53%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-1</td><td>ok</td><td>19.96%</td><td>0.89%</td><td>{}</td></tr>
+<tr><td>mdp-en-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-2</td><td>ok</td><td>2.96%</td><td>8.77%</td><td>{}</td></tr>
+<tr><td>mdp-en-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-en-3</td><td>ok</td><td>20.93%</td><td>0.33%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 30, &quot;cell_accuracy&quot;: 0.13333333333333333, &quot;spans_exact&quot;: false, &quot;dimensions_exact&quot;: false}]}}</td></tr>
+<tr><td>mdp-en-3-region</td><td>ok</td><td>3.05%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1</td><td>ok</td><td>5.16%</td><td>2.73%</td><td>{}</td></tr>
+<tr><td>mdp-jp-1-region</td><td>ok</td><td>0.79%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2</td><td>ok</td><td>56.38%</td><td>23.41%</td><td>{}</td></tr>
+<tr><td>mdp-jp-2-region</td><td>ok</td><td>6.37%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-jp-3</td><td>ok</td><td>13.70%</td><td>0.69%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 40, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-jp-3-region</td><td>ok</td><td>2.37%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1</td><td>ok</td><td>13.39%</td><td>10.55%</td><td>{}</td></tr>
+<tr><td>mdp-ko-1-region</td><td>ok</td><td>9.26%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2</td><td>ok</td><td>31.38%</td><td>34.42%</td><td>{}</td></tr>
+<tr><td>mdp-ko-2-region</td><td>ok</td><td>22.73%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-ko-3</td><td>ok</td><td>16.50%</td><td>15.45%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 6, &quot;cell_accuracy&quot;: 0.5, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-ko-3-region</td><td>ok</td><td>8.87%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-1</td><td>ok</td><td>21.64%</td><td>0.00%</td><td>{&quot;publisher_tables&quot;: {&quot;expected_tables&quot;: 1, &quot;detected_tables&quot;: 1, &quot;tables&quot;: [{&quot;reference_cells&quot;: 32, &quot;cell_accuracy&quot;: 1.0, &quot;spans_exact&quot;: true, &quot;dimensions_exact&quot;: true}]}}</td></tr>
+<tr><td>mdp-zh-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2</td><td>ok</td><td>25.74%</td><td>7.26%</td><td>{}</td></tr>
+<tr><td>mdp-zh-2-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3</td><td>ok</td><td>20.05%</td><td>28.74%</td><td>{}</td></tr>
+<tr><td>mdp-zh-3-region</td><td>ok</td><td>15.92%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1</td><td>ok</td><td>0.93%</td><td>0.31%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-1-region</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2</td><td>ok</td><td>5.94%</td><td>1.28%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-2-region</td><td>ok</td><td>1.65%</td><td>—%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3</td><td>ok</td><td>2.24%</td><td>1.42%</td><td>{}</td></tr>
+<tr><td>mdp-zh-CHT-3-region</td><td>ok</td><td>0.75%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-100</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-150</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-audit-5</td><td>ok</td><td>—%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-caption20</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-cover</td><td>ok</td><td>36.92%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-formula48</td><td>ok</td><td>46.15%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>spice-page20</td><td>ok</td><td>0.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-1</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-paragraph20-2</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>spice-title</td><td>ok</td><td>12.22%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-clipped</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-en-small</td><td>ok</td><td>7.47%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-formula-fraction</td><td>ok</td><td>261.54%</td><td>—%</td><td>{&quot;formula_exact&quot;: false, &quot;equation_label_present&quot;: false}</td></tr>
+<tr><td>synthetic-formula-polynomial</td><td>ok</td><td>0.00%</td><td>—%</td><td>{&quot;formula_exact&quot;: true}</td></tr>
+<tr><td>synthetic-fr-de-accents</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ja-vertical</td><td>ok</td><td>71.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-blur</td><td>ok</td><td>1.11%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-ko-clean</td><td>ok</td><td>5.26%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-clean</td><td>ok</td><td>1.49%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-mixed-skew</td><td>ok</td><td>0.85%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-numeric-confusions</td><td>ok</td><td>5.88%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-table-merged</td><td>ok</td><td>1.82%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 1.0}</td></tr>
+<tr><td>synthetic-table-simple</td><td>ok</td><td>4.35%</td><td>—%</td><td>{&quot;table_cell_accuracy&quot;: 0.8333333333333334}</td></tr>
+<tr><td>synthetic-zh-clean</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+<tr><td>synthetic-zh-hant</td><td>ok</td><td>0.00%</td><td>—%</td><td>{}</td></tr>
+</table></details>
+<p>자료 지문: <code>bd528c8cbc10cf337ef3f9ddcfe1a338e23a4e5f9ccb52c7146420a6844f2e2b</code></p></html>

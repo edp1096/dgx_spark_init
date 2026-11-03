@@ -29,6 +29,8 @@ func workloadGroup(id string) string {
 		return "speech"
 	case "extra-embedding":
 		return "embedding"
+	case "extra-digitizer":
+		return "digitizer"
 	case "extra-documents":
 		return "documents"
 	case "extra-collector":

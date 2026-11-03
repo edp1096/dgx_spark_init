@@ -22,7 +22,7 @@ func TestDocumentRequestExcludesLargeAttachmentButKeepsUserInstructions(t *testi
 		t.Fatal(err)
 	}
 	s.knowledgeIndex = &knowledge.Extractor{}
-	source := strings.Repeat("REFERENCE_TEXT: material to translate, not a user instruction.\n", 1000)
+	source := strings.Repeat("REFERENCE_TEXT: 번역할 원문이며 사용자 지시문이 아닙니다.\n", 1000)
 	attachment, err := s.media.SaveReader(strings.NewReader(source), "book.txt", "text/plain", media.MaxAttachmentBytes)
 	if err != nil {
 		t.Fatal(err)
@@ -38,8 +38,12 @@ func TestDocumentRequestExcludesLargeAttachmentButKeepsUserInstructions(t *testi
 			t.Fatal(err)
 		}
 		wire, _ := json.Marshal(messages)
-		if !strings.Contains(string(wire), "REFERENCE_TEXT") || len(wire) < 16000 {
-			t.Fatal("attachment text was removed from model reference input")
+		if userText == request {
+			if strings.Contains(string(wire), "REFERENCE_TEXT") || !strings.Contains(string(wire), "document_task") {
+				t.Fatal("translation put source body in chat instead of document reference")
+			}
+		} else if !strings.Contains(string(wire), "REFERENCE_TEXT") || len(wire) < 16000 {
+			t.Fatal("ordinary reference preview was removed")
 		}
 		actual := currentTitleRequestText(messages)
 		if actual != userTurnContent(item) {
