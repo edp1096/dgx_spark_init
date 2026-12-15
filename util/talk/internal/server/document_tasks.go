@@ -108,7 +108,8 @@ func documentView(run workflows.Run) map[string]any {
 	drafts := map[string]string{}
 	if draft := run.Document.DraftPublication; draft != nil {
 		for _, file := range draft.Files {
-			drafts[strings.TrimPrefix(file.Name, "output.")] = "/api/document-tasks/" + run.ID + "/draft/" + file.Name + "?session_id=" + run.SessionID
+			name := strings.TrimPrefix(file.Name, "draft-")
+			drafts[strings.TrimPrefix(name, "output.")] = "/api/document-tasks/" + run.ID + "/draft/" + name + "?session_id=" + run.SessionID
 		}
 	}
 	if run.Document.Pipeline != "" {

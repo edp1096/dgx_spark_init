@@ -236,8 +236,8 @@ func (d *DB) PublishDocumentRevision(run *workflows.Run, names []string, textHas
 	return d.publishDocumentManifest(run, names, textHash, true)
 }
 
-// A verified base-file manifest is a downloadable draft while a requested
-// conversion remains failed. It never makes the task terminal or complete.
+// A complete translated snapshot or verified base-file manifest is downloadable
+// while review/conversion continues. It never makes a task terminal or complete.
 func (d *DB) PublishDocumentDraft(run *workflows.Run, names []string, textHash string) error {
 	return d.publishDocumentManifest(run, names, textHash, false)
 }
@@ -278,6 +278,9 @@ func (d *DB) publishDocumentManifest(run *workflows.Run, names []string, textHas
 	if final {
 		doc.Publication = publication
 		doc.DraftPublication = nil
+		if _, err = tx.Exec(`DELETE FROM workflow_outputs WHERE run_id=? AND name LIKE 'draft-output.%'`, run.ID); err != nil {
+			return err
+		}
 	} else {
 		if doc.Terminal || doc.Publication != nil {
 			return fmt.Errorf("completed document cannot become a draft")

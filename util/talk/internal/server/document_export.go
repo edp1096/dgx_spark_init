@@ -143,6 +143,11 @@ func (s *Server) saveDocumentConvertedFormats(run *workflows.Run) error {
 	if run.Document.Pipeline != "" && run.Document.DraftPublication != nil {
 		names := []string{}
 		for _, file := range run.Document.DraftPublication.Files {
+			if strings.HasPrefix(file.Name, "draft-output.") {
+				// A translated snapshot stays immutable; conversions of the
+				// reviewed text belong to the later final publication only.
+				return s.db.SaveDocumentProgress(run)
+			}
 			names = append(names, file.Name)
 		}
 		for _, format := range run.Document.Formats {

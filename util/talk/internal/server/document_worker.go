@@ -434,6 +434,12 @@ func (s *Server) runDocument(ctx context.Context, run workflows.Run) {
 		}
 	}
 	if run.Document.Pipeline == workflows.DocumentTermsVersion {
+		if run.Document.Terms.Repair && run.Document.DraftPublication == nil {
+			if e = s.publishTranslationDraft(ctx, &run, units); e != nil {
+				fail("paused", e)
+				return
+			}
+		}
 		if e = s.processDocumentTerms(ctx, &run, units, started, baseElapsed); e != nil {
 			status := "paused"
 			if errors.Is(e, errDocumentModelChanged) {
@@ -929,7 +935,7 @@ func reduceDocumentUnits(units []workflows.DocumentUnit) ([]workflows.DocumentUn
 	}
 	return result, nil
 }
-func (s *Server) exportDocument(ctx context.Context, run workflows.Run, units []workflows.DocumentUnit) error {
+func (s *Server) exportDocument(ctx context.Context, run workflows.Run, units []workflows.DocumentUnit, draft ...bool) error {
 	var b *sourcebook.Book
 	var translated map[string]string
 	if run.Document.Kind == "translate" {
@@ -1060,7 +1066,11 @@ func (s *Server) exportDocument(ctx context.Context, run workflows.Run, units []
 		if e != nil {
 			return e
 		}
-		if e = s.db.SaveDocumentOutput(run.SessionID, run.ID, f.name, f.mime, data); e != nil {
+		name := f.name
+		if len(draft) > 0 && draft[0] {
+			name = "draft-" + name
+		}
+		if e = s.db.SaveDocumentOutput(run.SessionID, run.ID, name, f.mime, data); e != nil {
 			return e
 		}
 	}

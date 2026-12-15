@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -100,10 +101,28 @@ func TestLargeDocumentRealModelCompletion(t *testing.T) {
 		}
 		if run.Status == "running" {
 			run.Status = "paused"
-			database.SaveDocumentProgress(&run)
+			if err = database.SaveDocumentProgress(&run); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The private qualification runner receives an explicitly authorized,
+		// absolute ceiling. Repeating a recovery invocation cannot renew it.
+		if raw := os.Getenv("SPARKTALK_LARGE_BUDGET_SECONDS"); raw != "" {
+			ceiling, parseErr := strconv.Atoi(raw)
+			if parseErr != nil || ceiling <= 0 {
+				t.Fatal("SPARKTALK_LARGE_BUDGET_SECONDS must be a positive integer")
+			}
+			if ceiling > run.Document.MaxSeconds {
+				run.Document.MaxSeconds = ceiling
+				run.Document.MaxCalls = max(run.Document.MaxCalls, run.Document.Calls+2048)
+				run.Document.MaxOutputTokens = max(run.Document.MaxOutputTokens, run.Document.OutputTokens+2_000_000)
+				if err = database.SaveDocumentProgress(&run); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
 		if !run.DocumentFinished() {
-			run, err = s.documentAction(context.Background(), "qualification", documentStart{Action: "resume", RunID: id})
+			run, err = s.documentAction(context.Background(), "qualification", documentStart{Action: "resume", RunID: id, ExtendBudget: os.Getenv("SPARKTALK_LARGE_EXTEND_BUDGET") == "1"})
 		}
 	} else {
 		run, err = s.documentAction(context.Background(), "qualification", documentStart{Action: "start", Kind: "translate", Sources: []string{sourceID}, Instructions: "이 문서 전체를 한국어로 빠짐없이 번역한다. 기술 용어, 숫자, 부정문, 표, 수식, 이미지와 문단 순서를 보존한다. 요약하거나 생략하지 않는다.", Effort: "medium", Pipeline: workflows.DocumentTermsVersion, Format: "docx"})
@@ -116,7 +135,7 @@ func TestLargeDocumentRealModelCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := time.Now()
-	deadline := started.Add(10 * time.Hour)
+	deadline := started.Add(time.Duration(max(0, run.Document.MaxSeconds-run.Document.ElapsedSeconds))*time.Second + time.Hour)
 	last := ""
 	paused := false
 	for time.Now().Before(deadline) {

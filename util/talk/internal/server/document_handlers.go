@@ -84,6 +84,7 @@ func (s *Server) documentTaskAPI(w http.ResponseWriter, r *http.Request) {
 	draftDownload := len(parts) == 3 && parts[1] == "draft" && strings.HasPrefix(parts[2], "output.")
 	if (len(parts) == 2 && strings.HasPrefix(parts[1], "output.") || draftDownload) && r.Method == "GET" {
 		name := parts[len(parts)-1]
+		storedName := name
 		published := run.Document.Pipeline == "" && !draftDownload
 		manifest := run.Document.Publication
 		if draftDownload {
@@ -95,6 +96,10 @@ func (s *Server) documentTaskAPI(w http.ResponseWriter, r *http.Request) {
 		if manifest != nil {
 			for _, file := range manifest.Files {
 				published = published || file.Name == name
+				if draftDownload && file.Name == "draft-"+name {
+					storedName = file.Name
+					published = true
+				}
 			}
 		}
 		jobs, err := s.db.DocumentConversions(session, id)
@@ -107,11 +112,17 @@ func (s *Server) documentTaskAPI(w http.ResponseWriter, r *http.Request) {
 				published = true
 			}
 		}
-		if run.Current < 2 || !published {
+		if (run.Current < 2 && !(draftDownload && run.Document.DraftPublication != nil)) || !published {
 			http.Error(w, "output not available yet", 404)
 			return
 		}
-		data, mime, e := s.db.ConvertedDocumentOutput(session, id, name)
+		var data []byte
+		var mime string
+		if storedName != name {
+			data, mime, e = s.db.DocumentOutput(session, id, storedName)
+		} else {
+			data, mime, e = s.db.ConvertedDocumentOutput(session, id, name)
+		}
 		if e != nil {
 			http.Error(w, "output not available yet", 404)
 			return

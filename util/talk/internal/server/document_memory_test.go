@@ -229,3 +229,88 @@ func TestDocumentMemorySplitsTermBatchWithoutDroppingReferences(t *testing.T) {
 		t.Fatal("translated text changed", saved, err)
 	}
 }
+
+func TestDocumentMemoryLearnedCapCanGrowForLongerTermDecision(t *testing.T) {
+	var limits []int
+	s, _ := documentFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Limit int `json:"max_completion_tokens"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		limits = append(limits, body.Limit)
+		w.Header().Set("Content-Type", "text/event-stream")
+		if body.Limit < 4096 {
+			fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"decision requires more capacity\"},\"finish_reason\":\"length\"}],\"usage\":{\"completion_tokens\":10}}\n\ndata: [DONE]\n\n")
+			return
+		}
+		sendReviewedResult(w, map[string]bool{"ok": true})
+	})
+	run, u, p := memoryRun(t, s)
+	run.Document.MemoryOutputLimit = 1024
+	result, attempt, err := s.requestReviewedStage(context.Background(), &run, documentProfileRun(run, p), u, p, "terms_decide", time.Now(), 0, termRequest("check", nil, termObject(nil)))
+	if err != nil || result.Content != `{"ok":true}` || !reflect.DeepEqual(limits, []int{1024, 2048, 4096}) {
+		t.Fatal(limits, result, err)
+	}
+	if err = s.db.SaveDocumentReviewProgress(&run, attempt, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := s.db.DocumentRun("s", run.ID)
+	if err != nil || saved.Document.MemoryOutputLimit != 4096 || saved.Document.Calls != 3 || saved.Document.OutputTokens < 20 {
+		t.Fatal("growth accounting", saved.Document, err)
+	}
+}
+
+func TestDocumentMemoryBackoffDoesNotOscillateOrExceedOriginalCeiling(t *testing.T) {
+	for _, oscillate := range []bool{false, true} {
+		t.Run(fmt.Sprint(oscillate), func(t *testing.T) {
+			var limits []int
+			s, _ := documentFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Limit int `json:"max_completion_tokens"`
+				}
+				json.NewDecoder(r.Body).Decode(&body)
+				limits = append(limits, body.Limit)
+				if oscillate && body.Limit > 1024 {
+					noRoom(w)
+					return
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"incomplete\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n")
+			})
+			run, u, p := memoryRun(t, s)
+			run.Document.MemoryOutputLimit = 1024
+			_, _, err := s.requestReviewedStage(context.Background(), &run, documentProfileRun(run, p), u, p, "terms_decide", time.Now(), 0, termRequest("check", nil, termObject(nil)))
+			if err == nil {
+				t.Fatal("unfinished response accepted")
+			}
+			seen := map[int]bool{}
+			for _, limit := range limits {
+				if limit > 4096 || seen[limit] {
+					t.Fatal("repeated/excessive reservation", limits)
+				}
+				seen[limit] = true
+			}
+			if oscillate && !reflect.DeepEqual(limits, []int{1024, 2048}) {
+				t.Fatal("oscillation", limits)
+			}
+			if !oscillate && !reflect.DeepEqual(limits, []int{1024, 2048, 4096}) {
+				t.Fatal("original ceiling not honored", limits)
+			}
+		})
+	}
+}
+
+func TestDocumentMemoryCannotGrowReservationOnAdmissionFailure(t *testing.T) {
+	calls := 0
+	s, _ := documentFixture(t, func(w http.ResponseWriter, r *http.Request) { calls++; noRoom(w) })
+	run, u, p := memoryRun(t, s)
+	request := func(ctx context.Context, client *llm.Client, r workflows.Run, _ workflows.DocumentUnit, _ int, emit func(string, string) error) (llm.StreamResult, error) {
+		return streamDocumentUnit(ctx, client, r, nil, 512, emit)
+	}
+	_, _, err := s.requestReviewedStage(context.Background(), &run, documentProfileRun(run, p), u, p, "terms_extract", time.Now(), 0, request)
+	if !errors.Is(err, errDocumentMemory) || calls != 1 {
+		t.Fatal("grew an already rejected request", calls, err)
+	}
+}

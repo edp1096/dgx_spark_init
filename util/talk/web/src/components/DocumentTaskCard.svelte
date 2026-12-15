@@ -28,6 +28,7 @@
   $: base = `/api/document-tasks/${encodeURIComponent(run.id)}`;
   $: query = `session_id=${encodeURIComponent(sessionId)}`;
   $: draft = task.pipeline && !task.publication && !!task.draft_publication;
+  $: translationDraft = draft && task.draft_publication.files?.some(file => file.name.startsWith('draft-output.'));
   $: exported = task.pipeline ? !!task.publication || draft : run.current >= 2;
   $: downloadBase = draft ? `${base}/draft` : base;
   $: finishedAt = task.finished_at || run.updated;
@@ -37,7 +38,10 @@
   $: percent = progressTotal > 0 ? Math.min(100, Math.max(0, Math.floor(progressDone * 100 / progressTotal))) : 0;
 
   function currentConversion(format) { return conversions.find(item => item.format === format && item.current); }
-  function hasFormat(format) { return task.formats?.includes(format) || !!currentConversion(format); }
+  function hasFormat(format) {
+    if (translationDraft) return task.draft_publication.files.some(file => file.name === `draft-output.${format}`);
+    return task.formats?.includes(format) || !!currentConversion(format);
+  }
   function fileURL(format) { return `${downloadBase}/output.${format}?${query}`; }
   function conversionElapsed(item) {
     return item.status === 'running' ? Math.max(0, (now - new Date(item.started_at).getTime()) / 1000) : item.seconds || Math.max(0, (new Date(item.finished_at) - new Date(item.started_at)) / 1000);
@@ -118,7 +122,7 @@
   {#if busy}<p class="muted" role="status">{operation === 'export' ? '문서 파일을 만드는 중입니다…' : '요청을 처리하는 중입니다…'}</p>{/if}
   <div class="actions primary-actions">
     {#if exported}
-      <a class="primary" href={`${downloadBase}/output.zip?${query}`} download title="HTML 문서와 삽화를 ZIP으로 받기">{draft ? '본문 결과 받기' : '결과 받기'} <span class="file-type">ZIP</span></a>
+      <a class="primary" href={`${downloadBase}/output.zip?${query}`} download title="HTML 문서와 삽화를 ZIP으로 받기">{translationDraft ? '번역 초안 받기' : draft ? '본문 결과 받기' : '결과 받기'} <span class="file-type">ZIP</span></a>
       <button disabled={busy} aria-expanded={showFormats} aria-controls={`formats-${run.id}`} onclick={() => showFormats = !showFormats}>다른 형식 <span aria-hidden="true">{showFormats ? '⌃' : '⌄'}</span></button>
     {/if}
     {#if finished && task.kind === 'translate'}<button disabled={busy || converting} title="이름 표기, 번역 언어 혼입, 산문 줄바꿈을 확인합니다" onclick={() => action('repair_terms')}>표기·어휘 교정</button>{/if}
@@ -137,19 +141,20 @@
       {/each}
     </div>
   {/if}
-  {#if draft}<p class="muted">본문과 기본 파일은 저장됐습니다. 요청한 문서 형식의 변환은 아직 끝나지 않았습니다.</p>{/if}
+  {#if translationDraft}<p class="muted">본문 번역 초안입니다. 표기·어휘 검토는 아직 완료되지 않았습니다.</p>
+  {:else if draft}<p class="muted">본문과 기본 파일은 저장됐습니다. 요청한 문서 형식의 변환은 아직 끝나지 않았습니다.</p>{/if}
   {#if exported && showFormats}
     <div class="format-panel" id={`formats-${run.id}`}>
       <span class="panel-label">바로 받기</span>
       <div class="actions">{#each [['html', '단일 HTML'], ['txt', '텍스트'], ['md', 'Markdown']] as [ext, label]}<a href={`${downloadBase}/output.${ext}?${query}`} download>{label}</a>{/each}</div>
       <span class="panel-label">문서 파일 · 본문 변환</span>
-      <p class="muted conversion-help">저장된 본문으로 파일만 만듭니다. 재변환에 실패해도 기존 파일은 유지됩니다.</p>
+      <p class="muted conversion-help">{translationDraft ? '문서 파일은 검토 후 제공됩니다. 지금은 ZIP·HTML·텍스트 초안을 받을 수 있습니다.' : '저장된 본문으로 파일만 만듭니다. 재변환에 실패해도 기존 파일은 유지됩니다.'}</p>
       <div class="conversion-formats">
         {#each ['docx', 'pdf', 'hwp', 'hwpx'] as format}
           <div class="conversion-format">
             <div class="actions">
               {#if hasFormat(format)}<a href={fileURL(format)} download>{format.toUpperCase()} 받기</a>{/if}
-              {#if !hasFormat(format) || !draft}<button disabled={busy || active || converting} onclick={() => action(hasFormat(format) ? 'reexport' : 'export', { format })}>{format.toUpperCase()} {hasFormat(format) ? '다시 만들기' : '만들기'}</button>{/if}
+              {#if !hasFormat(format) || !draft}<button disabled={busy || active || converting || translationDraft} onclick={() => action(hasFormat(format) ? 'reexport' : 'export', { format })}>{format.toUpperCase()} {hasFormat(format) ? '다시 만들기' : '만들기'}</button>{/if}
             </div>
           </div>
         {/each}

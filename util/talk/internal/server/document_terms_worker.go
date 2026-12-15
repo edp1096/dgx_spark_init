@@ -175,6 +175,12 @@ func (s *Server) processDocumentTerms(ctx context.Context, run *workflows.Run, u
 					}
 					r.Target = target
 					r.TargetHash = documentTextHash(target)
+					if !strings.Contains(documentUserInstructions(run.Document), c.Source) && termIdentifierPreserved(*c, *r) {
+						r.Status = "kept"
+						r.Forms = []string{c.Source}
+						r.Reason = "원문 식별자의 표기와 등장 횟수가 보존됨 · 의미 검수와 별개"
+						continue
+					}
 					pending = append(pending, *r)
 				}
 			}

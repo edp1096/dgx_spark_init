@@ -111,6 +111,7 @@ func streamDocumentUnit(ctx context.Context, client *llm.Client, run workflows.R
 	}
 	streamCtx = llm.WithReasoningBudget(streamCtx, budget)
 	if reservation, ok := ctx.Value(documentMemoryKey{}).(*documentMemoryReservation); ok {
+		reservation.maximum = limit
 		if reservation.cap > 0 {
 			limit = min(limit, reservation.cap)
 		}

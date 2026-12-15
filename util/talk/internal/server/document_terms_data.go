@@ -27,6 +27,29 @@ func termSourceMention(text, name string) bool {
 	return documentEntityMention(strings.Join(strings.Fields(text), " "), strings.Join(strings.Fields(name), " "))
 }
 
+// A literal uppercase identifier needs a spelling check, not another model
+// decision at every occurrence. This proves only preservation of that token;
+// it does not establish referent identity or translation fidelity. Explicit
+// user spellings, missing/extra occurrences and mixed-case names still review.
+func termIdentifierPreserved(c workflows.DocumentTermCase, r workflows.DocumentTermReference) bool {
+	if c.Pinned != "" && c.Pinned != c.Source || len(c.Source) < 2 || len(c.Source) > 32 {
+		return false
+	}
+	letters := 0
+	for i, ch := range c.Source {
+		if ch >= 'A' && ch <= 'Z' {
+			letters++
+		} else if i == 0 || !(ch >= '0' && ch <= '9' || ch == '_') {
+			return false
+		}
+	}
+	if letters < 2 {
+		return false
+	}
+	count := len(termRanges(r.Source, c.Source))
+	return count > 0 && count == len(termRanges(r.Target, c.Source))
+}
+
 func documentTermCases(run workflows.Run, units []workflows.DocumentUnit) []workflows.DocumentTermCase {
 	names := map[string]bool{}
 	for name := range run.Document.UserGlossary {
