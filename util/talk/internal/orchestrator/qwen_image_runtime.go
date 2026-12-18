@@ -301,6 +301,12 @@ func (c *Controller) Close() {
 }
 
 func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Component, reserve float64, requested ...float64) (func() error, error) {
+	// Check an existing worker before any lease, eviction, or failure cleanup.
+	if c.localFlashMusic(x) && c.componentRunning(ctx, x) {
+		if _, err := c.probeHealth(ctx, x); err != nil {
+			return nil, err
+		}
+	}
 	requestedAt := time.Now()
 	endActivity := c.workloadActivity(x) // Includes callers waiting for the lease.
 	c.workloadOnce.Do(func() { c.workloadQueue = make(chan struct{}, 1) })
@@ -334,7 +340,7 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 			if c.memoryProbe != nil {
 				memory = c.memoryProbe()
 			}
-			if !x.KeepResident && c.componentRunning(cleanupCtx, x) && (len(displaced) > 0 || failure != nil || memory.AvailableGiB < normalizedMemoryReserve(reserve)) {
+			if !x.KeepResident && !errors.Is(failure, errMusicUpgrade) && c.componentRunning(cleanupCtx, x) && (len(displaced) > 0 || failure != nil || memory.AvailableGiB < normalizedMemoryReserve(reserve)) {
 				cleanupErr = c.stopIdleWorkload(cleanupCtx, x, 1)
 			}
 			for _, image := range displaced {
@@ -403,7 +409,12 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 		}
 		needed := workloadAdditionalMemory(x, resident)
 		coldFree := managedColdCUDAFreeGiB(x)
-		err := validateMemoryHeadroom(memory, memoryPlan{NeededGiB: needed, RequiresCUDAStart: !running, MinimumCUDAFreeGiB: coldFree}, normalizedMemoryReserve(reserve))
+		plan := memoryPlan{NeededGiB: needed, RequiresCUDAStart: !running, MinimumCUDAFreeGiB: coldFree}
+		if !running && x.ComposeAsset == "compose.extra-embedding.yaml" {
+			plan = embeddingLoadPlan(x)
+			plan.NeededGiB = needed
+		}
+		err := validateMemoryHeadroom(memory, plan, normalizedMemoryReserve(reserve))
 		if err == nil {
 			if x.ComposeAsset == "compose.extra-fish.yaml" && !running && !cacheReclaimed {
 				// Clean closed Fish/H3 checkpoint pages before the three CUDA
@@ -492,11 +503,7 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 			if err := c.reclaimEmbeddingFileCache(ctx, x); err != nil {
 				return fail(err)
 			}
-			memory := readSystemMemory()
-			if c.memoryProbe != nil {
-				memory = c.memoryProbe()
-			}
-			if err := validateMemoryHeadroom(memory, memoryPlan{NeededGiB: x.MemoryGiB, RequiresCUDAStart: true, MinimumCUDAFreeGiB: 4}, normalizedMemoryReserve(reserve)); err != nil {
+			if err := validateMemoryHeadroom(c.startupMemory(), embeddingLoadPlan(x), normalizedMemoryReserve(reserve)); err != nil {
 				return fail(err)
 			}
 		}

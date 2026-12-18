@@ -33,8 +33,7 @@
   import { createSpeechController } from './lib/speech-controller.js';
   import { applyTheme } from './lib/theme.js';
   import { normalizePublicSettings } from './lib/settings.js';
-  import { normalizeReasoningEffort } from './lib/model-capabilities.js';
-  import { normalizeAvailableModels, resolveAvailableModel } from './lib/model-selection.js';
+  import { normalizeAvailableModels, resolveAvailableModel, restoreSessionSelection } from './lib/model-selection.js';
 
   let sessions = [];
   let groups = [];
@@ -273,17 +272,17 @@
       normalizePublicSettings(cfg);
       settings = cfg;
       reasoningEffort = cfg.model.reasoning_effort || '';
-      const initialReasoningEffort = reasoningEffort;
       modelType = cfg.model.model_type || 'generic';
       webToolsEnabled = cfg.tools?.enabled ?? false;
       appearance = cfg.appearance || appearance;
       assistantName = cfg.model.prompt_composer?.character_name?.trim() || 'SparkTalk';
       selectedModel = cfg.model.default_model || '';
+      const initialSelection = { model: selectedModel, effort: reasoningEffort };
       await Promise.all([refreshModels(), refreshHealth(), refreshRuntime()]);
       [groups, sessions] = await Promise.all([listGroups(), listSessions()]);
       // Initial restoration must not close a mobile sidebar the user opened
       // while the startup requests were still in flight.
-      if (sessions.length) await select(sessions[0].id, { closeMobile: false, closeWorkspace: false, reasoningBaseline: initialReasoningEffort });
+      if (sessions.length) await select(sessions[0].id, { closeMobile: false, closeWorkspace: false, baseline: initialSelection });
       else {
         await chatController.activate('');
         sshConversationGrants = [];
@@ -427,7 +426,7 @@
     await select(item.id);
   }
 
-  async function select(id, { closeMobile = true, closeWorkspace = true, reasoningBaseline = undefined } = {}) {
+  async function select(id, { closeMobile = true, closeWorkspace = true, baseline = { model: selectedModel, effort: reasoningEffort } } = {}) {
     const version = ++selectionVersion;
     codeProjects = []; codeProjectSession = ''; codeLoadVersion++;
     if (activeId && activeId !== id) stopReplySpeech();
@@ -444,8 +443,9 @@
       selectedArtifactId = '';
     }
     const session = sessions.find((item) => item.id === id);
-    selectedModel = resolveAvailableModel(models, session?.model, settings?.model?.default_model || selectedModel);
-    if (session?.reasoning_effort && (reasoningBaseline === undefined || reasoningEffort === reasoningBaseline)) reasoningEffort = normalizeReasoningEffort(modelType, session.reasoning_effort);
+    const restored = restoreSessionSelection({ models, session, settings, modelType, current: { model: selectedModel, effort: reasoningEffort }, baseline });
+    selectedModel = restored.model;
+    reasoningEffort = restored.effort;
     await Promise.all([refreshContext(id), refreshSSHGrants(id), refreshCodeProjects(id)]);
     recoverActiveChat(true);
     await tick();
@@ -1094,6 +1094,15 @@
       });
     };
     handlers.workflow = () => { workflowVersion++; };
+    const discardGeneration = handlers.generationDiscard;
+    handlers.generationDiscard = () => {
+      discardGeneration();
+      // Drop pending speech for abandoned text. The completed reply is read
+      // through the ordinary non-streaming path if auto-play is still on.
+      if (!ownerRun?.speechSession || sessionRuns[sessionId] !== ownerRun) return;
+      if (speechController.isCurrent(ownerRun.speechSession)) stopReplySpeech();
+      ownerRun.speechChunker = ownerRun.speechBatcher = ownerRun.speechSession = null;
+    };
     const handleDelta = handlers.delta;
     handlers.delta = (delta) => {
       handleDelta(delta);

@@ -9,6 +9,7 @@ export function normalizePublicSettings(settings) {
   settings.runtime.bundle ||= 'flash-next';
   if (!Number.isFinite(Number(settings.runtime.memory_reserve_gib))) settings.runtime.memory_reserve_gib = 4;
   settings.model ||= {};
+  settings.model.deepseek_penalties ??= { mode: 'off', repetition_penalty: 1, frequency_penalty: 0 };
   settings.context ||= {};
   settings.embedding ||= { enabled: false, endpoint: "http://127.0.0.1:8701", timeout: "20s", min_similarity: 0.62 };
   settings.memory ||= {};

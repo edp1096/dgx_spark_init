@@ -30,7 +30,7 @@ func recipeID(c Component) string {
 }
 
 var recipeOptionNames = map[string]bool{
-	"DSV41_PRELOAD_COUNT": true, "MODEL_VARIANT": true, "HEAD_RAIL_IP": true, "WORKER_RAIL_IP": true,
+	"DSV41_WEIGHTS": true, "DSV41_RUNTIME": true, "DSV41_VISION": true, "DSV41_PENALTIES": true, "DSV41_PRELOAD_COUNT": true, "MODEL_VARIANT": true, "HEAD_RAIL_IP": true, "WORKER_RAIL_IP": true,
 	"HEAD_NCCL_IF": true, "WORKER_NCCL_IF": true, "HEAD_NCCL_HCA": true, "WORKER_NCCL_HCA": true,
 	"NCCL_SUBNET": true, "MASTER_PORT": true, "MAX_MODEL_LEN": true, "MAX_NUM_SEQS": true,
 	"GPU_MEMORY_UTILIZATION": true, "GPU_MEMORY_UTILIZATION_TEXT": true,
@@ -39,6 +39,14 @@ var recipeOptionNames = map[string]bool{
 }
 
 func validateRecipeOptions(c Component) error {
+	if c.ComposeAsset == qwenEXL3Compose {
+		for key, value := range c.RuntimeOptions {
+			if key != "MODEL_VARIANT" || len(qwenEXL3Assets(value)) == 0 {
+				return fmt.Errorf("%s: unsupported Qwen EXL3 option %s", c.ID, key)
+			}
+		}
+		return nil
+	}
 	if c.ComposeAsset == "compose.qwen-fp4-local.yaml" {
 		for key, value := range c.RuntimeOptions {
 			if key != "MODEL_VARIANT" || value != "abliterated" {
@@ -71,7 +79,7 @@ func validateRecipeOptions(c Component) error {
 	for k, v := range c.RuntimeOptions {
 		if c.Controller == "ds41-cluster" {
 			switch k {
-			case "MODEL_VARIANT", "MAX_MODEL_LEN", "MASTER_PORT", "HEAD_RAIL_IP", "WORKER_RAIL_IP", "HEAD_NCCL_IF", "WORKER_NCCL_IF", "HEAD_NCCL_HCA", "WORKER_NCCL_HCA", "NCCL_SUBNET", "MTP_TOKENS":
+			case "DSV41_WEIGHTS", "DSV41_RUNTIME", "DSV41_VISION", "DSV41_PENALTIES", "MODEL_VARIANT", "MAX_MODEL_LEN", "MASTER_PORT", "HEAD_RAIL_IP", "WORKER_RAIL_IP", "HEAD_NCCL_IF", "WORKER_NCCL_IF", "HEAD_NCCL_HCA", "WORKER_NCCL_HCA", "NCCL_SUBNET", "MTP_TOKENS":
 			default:
 				return fmt.Errorf("TensorFold DS41 uses a fixed qualified serving profile; unsupported override %s", k)
 			}
@@ -107,6 +115,25 @@ func validateRecipeOptions(c Component) error {
 		}
 		if !recipeOptionNames[k] || strings.ContainsAny(v, "\x00\r\n") {
 			return fmt.Errorf("%s: unsupported runtime option %s", c.ID, k)
+		}
+		if k == "DSV41_WEIGHTS" && (c.Controller != "ds41-cluster" || (v != "micachi-50" && v != "joaosump-50" && v != "yaqa")) {
+			return fmt.Errorf("DSV41_WEIGHTS requires DS41 with yaqa, micachi-50 or joaosump-50")
+		}
+		if k == "DSV41_RUNTIME" && (c.Controller != "ds41-cluster" || v != "mia-yaqa") {
+			return fmt.Errorf("DSV41_RUNTIME requires DS41 with mia-yaqa")
+		}
+		if k == "DSV41_PENALTIES" {
+			if c.Controller != "ds41-cluster" || (v != "0" && v != "1") {
+				return fmt.Errorf("DSV41_PENALTIES requires DS41 and 0 or 1")
+			}
+			vision := c.RuntimeOptions["DSV41_VISION"]
+			visionSupported := vision == "1" && c.RuntimeOptions["DSV41_WEIGHTS"] == "joaosump-50"
+			if v == "1" && (c.RuntimeOptions["DSV41_RUNTIME"] != "mia-yaqa" || (vision != "0" && !visionSupported)) {
+				return fmt.Errorf("DSV41_PENALTIES=1 requires Mia text mode or joaosump vision")
+			}
+		}
+		if k == "DSV41_VISION" && (c.Controller != "ds41-cluster" || (v != "0" && v != "1")) {
+			return fmt.Errorf("DSV41_VISION requires DS41 and 0 or 1")
 		}
 		if k == "DSV41_PRELOAD_COUNT" {
 			n, err := strconv.Atoi(v)
@@ -228,7 +255,7 @@ func (c *Controller) materializeRecipe(ctx context.Context, component Component)
 	variant := values["MODEL_VARIANT"]
 	if variant == "" {
 		variant = "official"
-		if id == "ds41" || id == "glm53-fp4" {
+		if id == "glm53-fp4" {
 			variant = "abliterated"
 		}
 		values["MODEL_VARIANT"] = variant

@@ -253,3 +253,42 @@ func TestPersistedKleinProfileMigratesWithoutChangingCustomBudgets(t *testing.T)
 		t.Fatal("custom reservation changed", got)
 	}
 }
+
+func TestNearReserveShowsShortfall(t *testing.T) {
+	plan := memoryPlan{NeededGiB: 112.1, RequiresCUDAStart: true}
+	mem := SystemMemory{AvailableGiB: 116.06, FreeGiB: 4}
+	if err := validateMemoryHeadroom(mem, plan, 4); err == nil || !strings.Contains(err.Error(), "41 MiB 부족") {
+		t.Fatalf("missing shortfall: %v", err)
+	}
+	mem.AvailableGiB = 116.1
+	if err := validateMemoryHeadroom(mem, plan, 4); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDS41TextOnlyBudget(t *testing.T) {
+	cat, _ := LoadCatalog()
+	c, _ := cat.ResolveComponent("ds41", "ds41")
+	if c.MemoryGiB != 110 {
+		t.Fatal(c.MemoryGiB)
+	}
+	c, _ = cat.Component("ds41")
+	if c.MemoryGiB != 112 || c.RuntimeOptions["DSV41_VISION"] != "0" {
+		t.Fatal(c.MemoryGiB, c.RuntimeOptions)
+	}
+	if x := c.runtimeMemoryEstimate(); x.MemoryGiB != 110 || x.WorkerMemoryGiB != 112 || validateRecipeOptions(c) != nil {
+		t.Fatal(x)
+	}
+	delete(c.RuntimeOptions, "MODEL_VARIANT")
+	if c.runtimeMemoryEstimate().MemoryGiB != 110 {
+		t.Fatal("missing default variant")
+	}
+	c.MemoryGiB = 115
+	if c.runtimeMemoryEstimate().MemoryGiB != 115 {
+		t.Fatal("custom budget overwritten")
+	}
+	c.RuntimeOptions["DSV41_VISION"] = "no"
+	if validateRecipeOptions(c) == nil {
+		t.Fatal("invalid vision mode accepted")
+	}
+}

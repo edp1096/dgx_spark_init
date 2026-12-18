@@ -1,6 +1,7 @@
 package asr
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -8,7 +9,6 @@ import (
 	"math"
 	"mime/multipart"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 )
@@ -44,7 +44,18 @@ func SpeakerLabel(ids []int) string {
 	return labels[0]
 }
 
-func (c *Client) diarize(ctx context.Context, audio *os.File) ([]SpeakerSegment, error) {
+// DiarizeWAV labels speakers on a prepared mono 16 kHz PCM track. All scenes
+// must share one request since speaker numbers are local to the recording.
+func (c *Client) DiarizeWAV(ctx context.Context, wav []byte) ([]SpeakerSegment, error) {
+	if c.admit != nil {
+		if err := c.admit(ctx, int64(len(wav)), true); err != nil {
+			return nil, err
+		}
+	}
+	return c.diarize(ctx, bytes.NewReader(wav))
+}
+
+func (c *Client) diarize(ctx context.Context, audio io.ReadSeeker) ([]SpeakerSegment, error) {
 	if _, err := audio.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}

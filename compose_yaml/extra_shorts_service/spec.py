@@ -1,7 +1,7 @@
 """The local director's editable production plan. No baked-in visual theme."""
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 
 class Strict(BaseModel):
@@ -52,12 +52,23 @@ class Note(Strict):
     velocity: float = Field(default=.5, ge=.05, le=1)
 
 
+MUSIC_MODEL = "ace-music-v1-flash"
+
+
+def saved_music_plan(plan):
+    """Use the current generator when resuming a saved plan, without modifying the original job."""
+    score = plan.get("music")
+    if isinstance(score, dict) and "model" in score and score["model"] != MUSIC_MODEL:
+        return {**plan, "music": {**score, "model": MUSIC_MODEL}}
+    return plan
+
+
 class Music(Strict):
     kind: Literal["none", "generated", "synth_keys", "synth_pad"] = "none"
-    gain: float = Field(default=.12, ge=.01, le=.4)
+    gain: float = Field(default=.22, ge=.01, le=.4)
     notes: list[Note] = Field(default_factory=list, max_length=300)
     description: str = Field(default="", max_length=400)
-    model: Literal["ace-turbo", "ace-xl"] = "ace-turbo"
+    model: Literal[MUSIC_MODEL] = MUSIC_MODEL
     prompt: str = Field(default="", max_length=2000)
     seed: int = Field(default=42, ge=0, le=2147483647)
     bpm: int | None = Field(default=None, ge=30, le=300)
@@ -69,11 +80,19 @@ class Music(Strict):
         return self
 
 
+class Cutaway(Strict):
+    visual: Literal["image", "video"] = "image"
+    image_prompt: str = Field(min_length=3, max_length=2000)
+    position: Literal["before", "after"] = "after"
+
+
 class Scene(Strict):
     title: str = Field(min_length=1, max_length=80)
-    narration: str = Field(default="", max_length=500)
+    narration: str = Field(default="", max_length=500, validation_alias=AliasChoices("narration", "caption"),
+                           description="Scene text. Display only when narration_enabled is false.")
     visual: Literal["diagram", "image", "video", "lottie", "svg", "typography"] = "image"
     image_prompt: str = Field(default="", max_length=2000)
+    cutaways: list[Cutaway] = Field(default_factory=list, max_length=12)
     attachment_id: str = Field(default="", max_length=128)
     points: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=list, max_length=12)
     emphasis: list[Annotated[str, Field(min_length=1, max_length=32)]] = Field(default_factory=list, max_length=8)
@@ -85,6 +104,7 @@ class Scene(Strict):
 
 class Plan(Strict):
     version: int = 3
+    narration_enabled: bool = True
     title: str = Field(min_length=1, max_length=100)
     design_brief: str = Field(min_length=1, max_length=6000)
     scenes: list[Scene] = Field(min_length=1, max_length=16)
@@ -98,12 +118,33 @@ class Plan(Strict):
     limitations: list[str] = Field(default_factory=list, max_length=12)
     verbatim_narration: bool = False
 
+    @classmethod
+    def for_project(cls, raw, narration_enabled):
+        """The saved project choice overrides the creative author's suggestions."""
+        if not isinstance(raw, dict):
+            raise ValueError("제작 계획은 JSON 객체여야 합니다")
+        raw = {**raw, "narration_enabled": narration_enabled}
+        if not narration_enabled:
+            raw.pop("voice", None)
+            captions = raw.get("captions") or {}
+            if not isinstance(captions, dict):
+                raise ValueError("자막 설정은 JSON 객체여야 합니다")
+            raw["captions"] = {**captions, "enabled": True, "lead_seconds": 0}
+            if isinstance(raw.get("headline"), dict) and raw["headline"].get("mode") == "none":
+                # A disabled headline has no visible duration to validate.
+                raw["headline"] = {"mode": "none"}
+        return cls.model_validate(raw).model_dump(exclude=set() if narration_enabled else {"voice"})
+
     @model_validator(mode="after")
     def narration_budget(self):
         if sum(len(scene.narration) for scene in self.scenes) > 1800:
-            raise ValueError("전체 내레이션은 1800자 이하여야 합니다")
+            raise ValueError("전체 대본은 1800자 이하여야 합니다")
         if not any(scene.narration.strip() for scene in self.scenes):
-            raise ValueError("내레이션 대본이 필요합니다")
+            raise ValueError("내레이션 대본이 필요합니다" if self.narration_enabled else "화면에 표시할 자막 문구가 필요합니다")
+        if not self.narration_enabled:
+            if not self.captions.enabled:
+                raise ValueError("내레이션을 끄면 자막이 필요합니다")
+            return self
         if sum(not scene.narration.strip() for scene in self.scenes) > 2:
             raise ValueError("내레이션 없는 장면은 도입·마무리 두 개까지 지원합니다")
         return self

@@ -1,0 +1,21 @@
+TensorFold
+Copyright 2026 TensorFold contributors
+https://github.com/ashhart/TensorFold
+
+TensorFold is licensed under the Apache License, Version 2.0 (LICENSE) from 0.6.0.
+Releases up to 0.5.0 were MIT-licensed, and code written before 0.6.0 keeps its
+MIT notice in LICENSES/MIT.txt. Third-party code and its licenses are listed in
+THIRD_PARTY_NOTICES.md.
+
+The local 0075 patch extends TensorFold's DeepSeek V4.1 sampling path,
+request lifecycle and tests. The Mia-AI Lab 0001–0074 base, license and
+notices are referenced in ../../internal/orchestrator/recipe_sources/ds41/.
+The build directory contains no model checkpoints or binaries.
+
+SparkTalk DS41F 1214 common rank image
+The image includes the patched sampling executables and a rank supervisor.
+SparkTalk adapted the vision encoder startup protocol for supervised readiness
+and bundled the 266 unchanged BF16 DeepSeek 1214 ViT, Aligner and image-token
+tensors, extracted from joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw.
+The text checkpoint, MTP, Engram tables, runtime secrets and session files
+are supplied separately. See vision/LICENSE and UPSTREAM_NOTICE.

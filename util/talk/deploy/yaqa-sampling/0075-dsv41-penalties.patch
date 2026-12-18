@@ -1,0 +1,729 @@
+diff --git a/zig/build/dsv41_cuda.zig b/zig/build/dsv41_cuda.zig
+index 5389dc98..f8c2e865 100644
+--- a/zig/build/dsv41_cuda.zig
++++ b/zig/build/dsv41_cuda.zig
+@@ -54,6 +54,21 @@ pub fn assemble(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.b
+ pub fn steps(b: *std.Build) void {
+     const real = @import("dsv41_images.zig").images(b, b.option([]const u8, "dsv41-nvcc", "Optional family nvcc compiler"), b.option([]const u8, "dsv41-fatbins", "Optional complete family prebuilt image directory"));
+     _ = @import("dsv41_images.zig").module(b, b.graph.host, .Debug, runtime(b, b.graph.host, false), null);
++    const penalty_step = b.step("dsv41-penalty-check", "Build the SM121 sampling penalty contract runner");
++    if (real) |images| {
++        for (units.optional, 0..) |unit, i| {
++            if (!std.mem.eql(u8, unit.name, "dsv41_sampling")) continue;
++            if (images.optional[i]) |file| {
++                const root = b.createModule(.{ .root_source_file = b.path("zig/tests/cuda/dsv41_penalty_main.zig"), .target = b.graph.host, .optimize = .ReleaseSafe, .link_libc = true });
++                const shared_root = shared.moduleAt(b, b.graph.host, .ReleaseSafe, "neutral.zig");
++                root.addImport("core", shared_root.import_table.get("core").?);
++                root.addImport("cuda", runtimeAt(b, b.graph.host, .ReleaseSafe, false));
++                root.addAnonymousImport("sampling_image", .{ .root_source_file = file });
++                const exe = b.addExecutable(.{ .name = "dsv41-penalty-check", .root_module = root });
++                penalty_step.dependOn(&b.addInstallArtifact(exe, .{}).step);
++            } else penalty_step.dependOn(&b.addFail("Missing dsv41_sampling.fatbin").step);
++        }
++    } else penalty_step.dependOn(&b.addFail("Provide -Ddsv41-nvcc or -Ddsv41-fatbins").step);
+     const check_target = b.resolveTargetQuery(.{ .cpu_arch = b.graph.host.result.cpu.arch, .os_tag = .linux, .abi = .gnu });
+     const heads_check = b.addExecutable(.{ .name = "tf-dsv41-prefill-heads", .root_module = module(b, check_target, "prefill_heads_check.zig", false) });
+     b.step("dsv41-prefill-heads", "Build the AOT-only padded attention comparison for Linux, never run").dependOn(&b.addInstallArtifact(heads_check, .{}).step);
+diff --git a/zig/kernels/cuda/deepseek_v41/sampling.cu b/zig/kernels/cuda/deepseek_v41/sampling.cu
+index 2ca2653b..5b115043 100644
+--- a/zig/kernels/cuda/deepseek_v41/sampling.cu
++++ b/zig/kernels/cuda/deepseek_v41/sampling.cu
+@@ -3584,3 +3584,31 @@ dsv41_ds_nuc64_merge_v2(const dsv41_sampling_gpu::DsNucRecord* __restrict__ gath
+         }
+     }
+ }
++
++// One column owner per rank. Update counts only for rows accepted in the preceding target window.
++// The high bit records prompt membership. Draft rows affect only subsequent draws on their own chain.
++struct Dsv41PenaltyPath {
++    unsigned accepted[64];
++    unsigned pending[64];
++};
++extern "C" __global__ void __launch_bounds__(256)
++dsv41_sampling_penalties(float* logits, unsigned* history, unsigned width, unsigned first,
++                         unsigned kept, unsigned rows, unsigned skip,
++                         float repetition, float presence, float frequency, Dsv41PenaltyPath path) {
++    const unsigned col = blockIdx.x * blockDim.x + threadIdx.x;
++    if (col >= width) return;
++    const unsigned token = first + col;
++    unsigned state = history[col];
++    for (unsigned i = 0; i < kept; ++i) state += path.accepted[i] == token;
++    if (kept) history[col] = state;
++    unsigned count = state & 0x7fffffffu;
++    for (unsigned row = 0; row < rows; ++row) {
++        if (row >= skip) count += path.pending[row] == token;
++        if (!count && !state) continue;
++        float* cell = logits + static_cast<size_t>(row) * width + col;
++        float v = *cell;
++        if (repetition != 1.0f) v = v < 0.0f ? __fmul_rn(v, repetition) : __fdiv_rn(v, repetition);
++        if (count) v = __fsub_rn(v, __fadd_rn(presence, __fmul_rn(frequency, static_cast<float>(count))));
++        *cell = v;
++    }
++}
+diff --git a/zig/src/core/contract/dsv41_pending_2.zig b/zig/src/core/contract/dsv41_pending_2.zig
+index fab01726..cfb73ec8 100644
+--- a/zig/src/core/contract/dsv41_pending_2.zig
++++ b/zig/src/core/contract/dsv41_pending_2.zig
+@@ -1,6 +1,7 @@
+ //! Binding-derived declarations; missing geometry or compiled usage blocks qualification.
+ const registry = @import("registry.zig");
+ pub const records = [_]registry.CudaRecord{
++    .{ .launch = .{ .name = "dsv41_sampling dsv41_sampling_penalties", .image = "dsv41_sampling", .symbol = "dsv41_sampling_penalties", .threads = 256, .min_sm = 121 }, .usage = registry.none },
+     .{ .launch = .{ .name = "dsv41_lin2 _ZN10dsv41_lin214linear2_kernelILi14ELi2ELi8ELb1EEEvPK6__halfPKjxxS3_S3_PviPfPiiiiiPKi", .image = "dsv41_lin2", .symbol = "_ZN10dsv41_lin214linear2_kernelILi14ELi2ELi8ELb1EEEvPK6__halfPKjxxS3_S3_PviPfPiiiiiPKi", .threads = 256, .dynamic = 32768, .cluster = 1, .opt_in = false, .min_sm = 121 }, .usage = .{ .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 177, .static = 16, .bound = 256 } }, .later_pending = true, .geometry_pending = false },
+     .{ .launch = .{ .name = "dsv41_lin2 _ZN10dsv41_lin214linear2_kernelILi16ELi2ELi2ELb1EEEvPK6__halfPKjxxS3_S3_PviPfPiiiiiPKi", .image = "dsv41_lin2", .symbol = "_ZN10dsv41_lin214linear2_kernelILi16ELi2ELi2ELb1EEEvPK6__halfPKjxxS3_S3_PviPfPiiiiiPKi", .threads = 64, .dynamic = 8192, .cluster = 1, .opt_in = false, .min_sm = 121 }, .usage = .{ .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 206, .static = 16, .bound = 64 } }, .later_pending = true, .geometry_pending = false },
+     .{ .launch = .{ .name = "dsv41_lin2 _ZN10dsv41_lin214linear2_kernelILi16ELi2ELi4ELb1EEEvPK6__halfPKjxxS3_S3_PviPfPiiiiiPKi", .image = "dsv41_lin2", .symbol = "_ZN10dsv41_lin214linear2_kernelILi16ELi2ELi4ELb1EEEvPK6__halfPKjxxS3_S3_PviPfPiiiiiPKi", .threads = 128, .dynamic = 16384, .cluster = 1, .opt_in = false, .min_sm = 121 }, .usage = .{ .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 0, .static = 0, .bound = 0 }, .{ .regs = 168, .static = 16, .bound = 128 } }, .later_pending = true, .geometry_pending = false },
+diff --git a/zig/src/core/contract/measurements/pending_133.zig b/zig/src/core/contract/measurements/pending_133.zig
+index 4b43c7de..2923398a 100644
+--- a/zig/src/core/contract/measurements/pending_133.zig
++++ b/zig/src/core/contract/measurements/pending_133.zig
+@@ -1,6 +1,7 @@
+ //! nvcc 13.3 receipts for pending launches: the five-SM fatbins' usage as kernel-contract-limits printed it.
+ const Override = @import("../registry.zig").Override;
+ pub const records = [_]Override{
++    .{ .name = "dsv41_sampling dsv41_sampling_penalties", .usage = .{ .{ .regs = 0, .static = 0 }, .{ .regs = 0, .static = 0 }, .{ .regs = 0, .static = 0 }, .{ .regs = 0, .static = 0 }, .{ .regs = 36, .static = 0, .bound = 256 } } },
+     .{ .name = "moe tf_moe_topk_sigmoid_score_groups", .usage = .{ .{ .regs = 197, .static = 0, .bound = 256 }, .{ .regs = 197, .static = 0, .bound = 256 }, .{ .regs = 197, .static = 0, .bound = 256 }, .{ .regs = 190, .static = 0, .bound = 256 }, .{ .regs = 190, .static = 0, .bound = 256 } } },
+     .{ .name = "ricursive_tp2_draft tf_rtp2d_attn", .usage = .{ .{ .regs = 46, .static = 3616, .bound = 128 }, .{ .regs = 44, .static = 3616, .bound = 128 }, .{ .regs = 44, .static = 3616, .bound = 128 }, .{ .regs = 46, .static = 3616, .bound = 128 }, .{ .regs = 46, .static = 3616, .bound = 128 } } },
+     .{ .name = "ricursive_tp2_draft tf_rtp2d_conv_in", .usage = .{ .{ .regs = 32, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 43, .static = 0, .bound = 0 }, .{ .regs = 43, .static = 0, .bound = 0 } } },
+diff --git a/zig/src/families/deepseek_v41/batch.zig b/zig/src/families/deepseek_v41/batch.zig
+index b1cdff3d..44375bfb 100644
+--- a/zig/src/families/deepseek_v41/batch.zig
++++ b/zig/src/families/deepseek_v41/batch.zig
+@@ -278,6 +278,7 @@ pub const Batch = struct {
+         b.stats.windows += 1;
+         b.stats.rows += n;
+         b.stats.padded += R - n;
++        f.penalty.adjusted = false;
+         r.rows = R; // l2pf: the window's rows (with its padding, the graph's key) past 16 skip the prefetch sites
+         // the taps mark: armed for this window alone, so a key's graph holds it exactly when its program writes taps
+         b.marked = false;
+diff --git a/zig/src/families/deepseek_v41/batch_target.zig b/zig/src/families/deepseek_v41/batch_target.zig
+index a2fac0cc..f5cb9cfa 100644
+--- a/zig/src/families/deepseek_v41/batch_target.zig
++++ b/zig/src/families/deepseek_v41/batch_target.zig
+@@ -39,6 +39,7 @@ pub fn targetWindow(b: *Batch, segments: []const iface.Segment, choices: [][]u32
+         var scored = false;
+         for (segments[rg[0]..rg[1]]) |sg| scored = scored or sg.logprobs != null;
+         if (scored) try lp.capture(b.f, 0, n);
++        try @import("penalty_gpu.zig").apply(b.f, segments[rg[0]..rg[1]]);
+         var greedy_rows = false;
+         for (segments[rg[0]..rg[1]]) |sg| greedy_rows = greedy_rows or !samp.sampled(sg.sampling);
+         if (greedy_rows) try b.f.greedy(picks[0..n]);
+diff --git a/zig/src/families/deepseek_v41/device_host_test.zig b/zig/src/families/deepseek_v41/device_host_test.zig
+index 9b3a5a8f..fd22019a 100644
+--- a/zig/src/families/deepseek_v41/device_host_test.zig
++++ b/zig/src/families/deepseek_v41/device_host_test.zig
+@@ -21,6 +21,7 @@ test {
+     _ = @import("aot_needs_test.zig");
+     _ = @import("kx_early_test.zig");
+     _ = @import("grammar_gpu_test.zig");
++    _ = @import("penalty_path.zig");
+ }
+ 
+ test {
+diff --git a/zig/src/families/deepseek_v41/draft/iface.zig b/zig/src/families/deepseek_v41/draft/iface.zig
+index af6c5bcf..881478e5 100644
+--- a/zig/src/families/deepseek_v41/draft/iface.zig
++++ b/zig/src/families/deepseek_v41/draft/iface.zig
+@@ -51,6 +51,7 @@ pub const Target = struct {
+         release: *const fn (ptr: *anyopaque, slot: u32) void,
+         release_checked: ?*const fn (*anyopaque, u32) anyerror!void = null,
+         available: ?*const fn (*anyopaque, u32) bool = null,
++        penalty: ?*const fn (*anyopaque, u32, lanes.Penalties, []const u32) anyerror!void = null,
+         /// Before `prefill`: the request's max new tokens, for page-based pool admission. null: nothing to do.
+         admit: ?*const fn (ptr: *anyopaque, slot: u32, max_new: u64) void = null,
+         /// Prompt in pieces between rounds (kv/sched.zig): `begin`, `piece`s, `finish`. null: whole prompts.
+@@ -128,6 +129,11 @@ pub const Target = struct {
+         }, .shared = m.shared, .resumed = m.resumed };
+     }
+ 
++    pub fn setPenalty(t: Target, slot: u32, p: lanes.Penalties, ids: []const u32) !void {
++        if (t.vtable.penalty) |apply| return apply(t.ptr, slot, p, ids);
++        if (p.active() or p.repetitionActive()) return error.PenaltiesUnavailable;
++    }
++
+     pub fn admit(t: Target, slot: u32, max_new: u64) void {
+         if (t.vtable.admit) |f| f(t.ptr, slot, max_new);
+     }
+diff --git a/zig/src/families/deepseek_v41/draft/lanes.zig b/zig/src/families/deepseek_v41/draft/lanes.zig
+index 822bc624..53fa66d3 100644
+--- a/zig/src/families/deepseek_v41/draft/lanes.zig
++++ b/zig/src/families/deepseek_v41/draft/lanes.zig
+@@ -199,6 +199,7 @@ pub const Lanes = struct {
+         x.policy.depth.reset(slot);
+         const ids = s.prompt();
+         x.target.admit(slot, s.max_new);
++        try x.target.setPenalty(slot, s.penalties, s.prompt());
+         if (s.images.len > 0) try x.target.setImages(slot, s.images);
+         try x.target.firstMask(slot, try first_mask.take(x, st, s));
+         st.first = if (s.logprobs) |k| try x.target.scoredPrompt(slot, ids, s.sampling, ids.len, k, &st.first_row, false) else try x.target.prefill(slot, ids, s.sampling, ids.len);
+@@ -236,6 +237,7 @@ pub const Lanes = struct {
+         x.pass.reset(slot);
+         x.policy.depth.reset(slot);
+         x.target.admit(slot, s.max_new);
++        try x.target.setPenalty(slot, s.penalties, s.prompt());
+         if (s.images.len > 0) try x.target.setImages(slot, s.images);
+         const b = try x.target.begin(slot, s.prompt());
+         try x.streams.put(x.gpa, s, st);
+diff --git a/zig/src/families/deepseek_v41/forward.zig b/zig/src/families/deepseek_v41/forward.zig
+index ed8a9682..f3ea2ba0 100644
+--- a/zig/src/families/deepseek_v41/forward.zig
++++ b/zig/src/families/deepseek_v41/forward.zig
+@@ -136,6 +136,7 @@ pub const Forward = struct {
+     /// the keyed sampler (sampling_gpu.zig): a follower runs rank 0's sampled choices too (their gathers pair up)
+     sampler: ?Sampler = null,
+     progress: ?*@import("round_progress.zig").Progress = null,
++    penalty: @import("penalty_gpu.zig").State = .{},
+     grammar: ?Grammar = null, // structured output (grammar_gpu.zig): grammar masks applied to "w.logits" before a pick
+     calib_marks: std.ArrayList(u64) = .empty, // TF_DSV41_CALIB=measure: a follower's clock at each op_calib_mark
+ 
+@@ -184,6 +185,7 @@ pub const Forward = struct {
+         if (f.gathered) |*b| b.free();
+         if (f.prefill_state != null) hooks.set.prefill.?.deinit(f);
+         f.calib_marks.deinit(f.gpa);
++        f.penalty.deinit();
+         f.logprobs.deinit(f.gpa);
+         if (f.gate) |x| hooks.set.gate.?.close(x);
+         if (f.engram_rows) |x| x.close();
+@@ -333,6 +335,7 @@ pub const Forward = struct {
+         try @import("forward_prefill.zig").reserve(f, f.slot.pos + ids.len);
+         const tf = ph.start(f.phases, .forward);
+         defer tf.stop();
++        f.penalty.adjusted = false;
+         f.runner.rows = @intCast(ids.len); // l2pf: wider windows skip the prefetch sites
+         try f.transaction.begin(f, @intCast(ids.len));
+         if (row == null and try f.graphedWindow(ids)) {
+diff --git a/zig/src/families/deepseek_v41/forward_follow.zig b/zig/src/families/deepseek_v41/forward_follow.zig
+index 3f75be5e..9df0a236 100644
+--- a/zig/src/families/deepseek_v41/forward_follow.zig
++++ b/zig/src/families/deepseek_v41/forward_follow.zig
+@@ -351,6 +351,7 @@ fn followOp(f: *Forward, msg: []const i64, ids: *std.ArrayList(u32), prompt: *st
+             const x = f.sampler orelse return error.BadPlan;
+             try x.follow(x.ptr, msg);
+         },
++        @import("penalty_gpu.zig").reset_op, @import("penalty_gpu.zig").apply_op => try @import("penalty_gpu.zig").follow(f, msg),
+         op_grammar => {
+             const x = f.grammar orelse return error.BadPlan;
+             try x.follow(x.ptr, msg);
+diff --git a/zig/src/families/deepseek_v41/forward_sample.zig b/zig/src/families/deepseek_v41/forward_sample.zig
+index 05552628..b61b371d 100644
+--- a/zig/src/families/deepseek_v41/forward_sample.zig
++++ b/zig/src/families/deepseek_v41/forward_sample.zig
+@@ -44,7 +44,7 @@ pub fn greedy(f: *Forward, out: []u32) !void {
+         const vals_dev = try f.greedyScratch(r, n);
+         const cols_dev = vals_dev + std.mem.alignForward(u64, 4 * n, 16);
+         const k = r.kernels.others(r.stream);
+-        try k.topKeys(logits, V, n, V, 1, vals_dev, cols_dev, r.kernels.wideLogits());
++        try k.topKeys(logits, V, n, V, 1, vals_dev, cols_dev, r.kernels.wideLogits() or f.penalty.adjusted);
+         f.pick_last = null;
+         if (k.f.pick_pack != null and k.f.pick_merge != null and n <= kops.glue.pick_max_rows) {
+             // the pairs, their exchange and the merge on the device; one copy back (glue.cu pick_*)
+diff --git a/zig/src/families/deepseek_v41/penalty_gpu.zig b/zig/src/families/deepseek_v41/penalty_gpu.zig
+new file mode 100644
+index 00000000..d6d0e1f6
+--- /dev/null
++++ b/zig/src/families/deepseek_v41/penalty_gpu.zig
+@@ -0,0 +1,132 @@
++//! Slot-local counts for the CUDA verify-tail server. Rank zero alone prepares the small update plans.
++const std = @import("std");
++const cuda = @import("cuda");
++const lanes = @import("lanes");
++const part = @import("partition.zig");
++const Forward = @import("forward.zig").Forward;
++const path = @import("penalty_path.zig");
++const Segment = @import("draft/iface.zig").Segment;
++
++pub const reset_op: i64 = 69;
++pub const apply_op: i64 = 70;
++const max_slots = 16;
++const prompt_bit = 1 << 31;
++
++pub const State = struct {
++    slots: [max_slots]path.History = @splat(.{}),
++    counts: [max_slots]?cuda.DeviceBuffer = @splat(null),
++    kernel: ?cuda.Function = null,
++    adjusted: bool = false,
++
++    pub fn deinit(self: *State) void {
++        for (&self.counts) |*buf| if (buf.*) |*b| b.free();
++    }
++};
++
++/// Reset every admission, including cache hits. The prompt contributes membership but no frequency.
++pub fn begin(f: *Forward, slot: u32, p: lanes.Penalties, prompt: []const u32) !void {
++    if (slot >= max_slots) return error.BadPenaltySlot;
++    const h = &f.penalty.slots[slot];
++    h.* = .{ .penalties = p, .prompt_len = prompt.len };
++    if (!h.active()) return;
++    if (f.penalty.kernel == null) return error.PenaltiesUnavailable;
++    const n = if (p.repetitionActive()) (@as(usize, f.cfg.vocab) + 63) / 64 else 0;
++    const msg = try f.gpa.alloc(i64, 2 + n);
++    defer f.gpa.free(msg);
++    msg[0] = reset_op;
++    msg[1] = slot;
++    @memset(msg[2..], 0);
++    if (n > 0) for (prompt) |id| {
++        if (id < f.cfg.vocab) msg[2 + id / 64] |= @bitCast(@as(u64, 1) << @intCast(id % 64));
++    };
++    try reset(f, msg);
++    if (f.leads()) try f.link.?.send(msg);
++}
++
++fn reset(f: *Forward, msg: []const i64) !void {
++    if (msg.len < 2 or msg[1] < 0 or msg[1] >= max_slots) return error.BadPlan;
++    const words = msg[2..];
++    if (words.len != 0 and words.len != (@as(usize, f.cfg.vocab) + 63) / 64) return error.BadPlan;
++    const share = try part.share(f.cfg.vocab, f.comm.rank(), f.comm.world());
++    const buf = &f.penalty.counts[@intCast(msg[1])];
++    const d = f.runner.d;
++    if (buf.* == null) buf.* = try cuda.DeviceBuffer.alloc(d, 4 * share.len);
++    if (words.len == 0) {
++        try d.check(d.api.cuMemsetD32Async(buf.*.?.ptr, 0, share.len, f.runner.stream.handle), "cuMemsetD32Async");
++        return;
++    }
++    const counts = try f.gpa.alloc(u32, share.len);
++    defer f.gpa.free(counts);
++    for (counts, share.lo..) |*count, id| {
++        const word: u64 = @bitCast(words[id / 64]);
++        count.* = if (((word >> @intCast(id % 64)) & 1) != 0) prompt_bit else 0;
++    }
++    try buf.*.?.uploadAsync(0, std.mem.sliceAsBytes(counts), f.runner.stream.handle);
++}
++
++/// Update each rank's own FP32 logits before any mask, top-k, temperature or greedy selection.
++pub fn apply(f: *Forward, segments: []const Segment) !void {
++    var row: usize = 0;
++    for (segments) |s| {
++        defer row += s.tokens.len;
++        if (s.slot >= max_slots) return error.BadPenaltySlot;
++        const h = &f.penalty.slots[s.slot];
++        if (!h.active()) continue;
++        if (s.parents != null) return error.BadPenaltyWindow;
++        const step = try h.advance(s.start, s.tokens);
++        const p = h.penalties;
++        var msg: [9 + 2 * path.limit]i64 = undefined;
++        msg[0..9].* = .{ apply_op, s.slot, @intCast(row), step.kept, step.rows, step.skip, floatWord(p.repetition), floatWord(p.presence), floatWord(p.frequency) };
++        for (0..step.kept) |i| msg[9 + i] = step.path.accepted[i];
++        for (0..step.rows) |i| msg[9 + step.kept + i] = step.path.pending[i];
++        const plan = msg[0 .. 9 + step.kept + step.rows];
++        if (f.leads()) try f.link.?.send(plan);
++        try run(f, plan);
++    }
++}
++
++fn floatWord(v: f32) i64 {
++    return @as(u32, @bitCast(v));
++}
++
++fn asFloat(v: i64) f32 {
++    return @bitCast(@as(u32, @truncate(@as(u64, @bitCast(v)))));
++}
++
++pub fn follow(f: *Forward, msg: []const i64) !void {
++    if (msg[0] == reset_op) return reset(f, msg);
++    return run(f, msg);
++}
++
++fn run(f: *Forward, msg: []const i64) !void {
++    if (msg.len < 9 or msg[1] < 0 or msg[1] >= max_slots or msg[2] < 0 or msg[2] >= path.limit or
++        msg[3] < 0 or msg[3] > path.limit or msg[4] < 1 or msg[4] > path.limit or
++        msg[5] < 0 or msg[5] > msg[4] or msg.len != 9 + msg[3] + msg[4]) return error.BadPlan;
++    const row: u32 = @intCast(msg[2]);
++    const kept: u32 = @intCast(msg[3]);
++    const rows: u32 = @intCast(msg[4]);
++    if (row + rows > f.runner.rows or row + rows > path.limit) return error.BadPlan;
++    var ids: path.Path = .{};
++    for (msg[9..], 0..) |id, i| {
++        if (id < 0 or id > std.math.maxInt(u32)) return error.BadPlan;
++        if (i < kept) ids.accepted[i] = @intCast(id) else ids.pending[i - kept] = @intCast(id);
++    }
++    const counts = f.penalty.counts[@intCast(msg[1])] orelse return error.BadPlan;
++    const kernel = f.penalty.kernel orelse return error.PenaltiesUnavailable;
++    const share = try part.share(f.cfg.vocab, f.comm.rank(), f.comm.world());
++    const base = f.runner.addressOf("w.logits") orelse return error.Unbound;
++    var args: cuda.Args = .{};
++    args.add(base + 4 * @as(u64, share.len) * row);
++    args.add(counts.ptr);
++    args.add(share.len);
++    args.add(share.lo);
++    args.add(kept);
++    args.add(rows);
++    args.add(@as(u32, @intCast(msg[5])));
++    args.add(asFloat(msg[6]));
++    args.add(asFloat(msg[7]));
++    args.add(asFloat(msg[8]));
++    args.add(ids);
++    try cuda.launch.launch(kernel, .{ .grid = .{ .x = (share.len + 255) / 256, .y = 1, .z = 1 }, .block = .{ .x = 256, .y = 1, .z = 1 } }, f.runner.stream, &args);
++    f.penalty.adjusted = true;
++}
+diff --git a/zig/src/families/deepseek_v41/penalty_path.zig b/zig/src/families/deepseek_v41/penalty_path.zig
+new file mode 100644
+index 00000000..c1327868
+--- /dev/null
++++ b/zig/src/families/deepseek_v41/penalty_path.zig
+@@ -0,0 +1,76 @@
++//! The slot remembers only its last target window. Its next start identifies the accepted prefix exactly.
++const std = @import("std");
++const lanes = @import("lanes");
++
++pub const limit = 64;
++pub const Path = extern struct {
++    accepted: [limit]u32 = @splat(0),
++    pending: [limit]u32 = @splat(0),
++};
++
++pub const Step = struct {
++    kept: u32 = 0,
++    rows: u32,
++    skip: u32,
++    path: Path = .{},
++};
++
++pub const History = struct {
++    penalties: lanes.Penalties = .{},
++    prompt_len: u64 = 0,
++    start: u64 = 0,
++    len: usize = 0,
++    previous: [limit]u32 = @splat(0),
++
++    pub fn active(h: *const History) bool {
++        return h.penalties.active() or h.penalties.repetitionActive();
++    }
++
++    /// Pending ids in the new window are provisional. A tree branch replay advances by zero.
++    pub fn advance(h: *History, start: u64, ids: []const u32) !Step {
++        if (ids.len == 0 or ids.len > limit or start + ids.len < h.prompt_len) return error.BadPenaltyWindow;
++        if (h.len == 0) {
++            if (start > h.prompt_len) return error.PenaltyGap;
++        } else if (start < h.start or start - h.start > h.len) return error.PenaltyGap;
++        var step: Step = .{ .rows = @intCast(ids.len), .skip = @intCast(h.prompt_len -| start) };
++        if (h.len > 0 and start > h.prompt_len) {
++            const accepted = h.previous[h.prompt_len -| h.start .. start - h.start];
++            step.kept = @intCast(accepted.len);
++            @memcpy(step.path.accepted[0..accepted.len], accepted);
++        }
++        @memcpy(step.path.pending[0..ids.len], ids);
++        @memcpy(h.previous[0..ids.len], ids);
++        h.start = start;
++        h.len = ids.len;
++        return step;
++    }
++};
++
++test "prompt tail, repeated drafts, partial accept, catch-up, replay and rejected suffix" {
++    const t = std.testing;
++    var h = History{ .prompt_len = 12, .penalties = .{ .repetition = 1.1 } };
++    try t.expect(h.active());
++    const first = try h.advance(11, &.{ 7, 9, 9, 41 });
++    try t.expect(first.skip == 1 and first.kept == 0);
++    const second = try h.advance(14, &.{ 8, 4, 3 });
++    try t.expectEqualSlices(u32, &.{ 9, 9 }, second.path.accepted[0..second.kept]);
++    const third = try h.advance(14, &.{ 8, 6, 2 });
++    try t.expect(third.kept == 0 and third.skip == 0);
++    const last = try h.advance(16, &.{1});
++    try t.expectEqualSlices(u32, &.{ 8, 6 }, last.path.accepted[0..last.kept]);
++    try t.expectError(error.PenaltyGap, h.advance(18, &.{1}));
++    try t.expectError(error.PenaltyGap, h.advance(15, &.{1}));
++}
++
++test "serial queue and independent histories" {
++    const t = std.testing;
++    var a = History{ .prompt_len = 1, .penalties = .{ .frequency = 0.2 } };
++    var b = History{ .prompt_len = 5, .penalties = .{ .presence = -0.3 } };
++    try t.expect(a.active() and b.active() and !(History{}).active());
++    _ = try a.advance(0, &.{4});
++    _ = try b.advance(4, &.{99});
++    try t.expect((try a.advance(1, &.{2})).kept == 0);
++    try t.expect((try b.advance(5, &.{3})).kept == 0);
++    try t.expect((try a.advance(2, &.{7})).path.accepted[0] == 2);
++    try t.expect((try b.advance(6, &.{1})).path.accepted[0] == 3);
++}
+diff --git a/zig/src/families/deepseek_v41/phases_timed.zig b/zig/src/families/deepseek_v41/phases_timed.zig
+index ac1f9a0d..14c65e24 100644
+--- a/zig/src/families/deepseek_v41/phases_timed.zig
++++ b/zig/src/families/deepseek_v41/phases_timed.zig
+@@ -17,7 +17,7 @@ pub const TimedTarget = struct {
+         return .{ .ptr = t, .vtable = if (t.inner.vtable.scored_prompt != null) &scored_vtable else &vtable };
+     }
+ 
+-    const vtable: iface.Target.VTable = .{ .prefill = prefill, .window = window, .keep = keep, .taps = taps, .release = release, .admit = admit, .begin = begin, .piece = piece, .finish = finish, .tail = tail, .pieces = pieces, .replays = replays, .warm = warm, .images = images, .resumed = resumed, .first_mask = firstMask };
++    const vtable: iface.Target.VTable = .{ .prefill = prefill, .window = window, .keep = keep, .taps = taps, .release = release, .admit = admit, .penalty = penalty, .begin = begin, .piece = piece, .finish = finish, .tail = tail, .pieces = pieces, .replays = replays, .warm = warm, .images = images, .resumed = resumed, .first_mask = firstMask };
+ 
+     fn images(p: *anyopaque, slot: u32, list: []const lanes.stream.Image) anyerror!void {
+         return self(p).inner.setImages(slot, list);
+@@ -45,6 +45,10 @@ pub const TimedTarget = struct {
+         return self(p).inner.resumedRows(slot);
+     }
+ 
++    fn penalty(p: *anyopaque, slot: u32, value: lanes.Penalties, ids: []const u32) anyerror!void {
++        try self(p).inner.setPenalty(slot, value, ids);
++    }
++
+     fn admit(p: *anyopaque, slot: u32, max_new: u64) void {
+         self(p).inner.admit(slot, max_new);
+     }
+diff --git a/zig/src/families/deepseek_v41/sampling_gpu.zig b/zig/src/families/deepseek_v41/sampling_gpu.zig
+index eeb4ff52..390142b1 100644
+--- a/zig/src/families/deepseek_v41/sampling_gpu.zig
++++ b/zig/src/families/deepseek_v41/sampling_gpu.zig
+@@ -55,6 +55,7 @@ pub const GpuSampler = struct {
+         x.p = try pipe.Pipe.initVocabAt(gpa, f.comm, f.opts.rank, f.cfg.vocab, try pipe.nucleusEnv());
+         errdefer x.p.deinit();
+         x.batch = try batchEnv();
++        f.penalty.kernel = try x.gpu.fns.module.function("dsv41_sampling_penalties");
+         x.p.after_gather = .{ .ctx = x, .run = afterGather };
+         f.sampler = .{ .ptr = x, .follow = follow };
+         return x;
+@@ -122,6 +123,9 @@ pub const GpuSampler = struct {
+ 
+     fn runSegments(x: *GpuSampler, segs: []const pipe.Pipe.Seg, pos0: []const ?u64, emc_active: bool) !void {
+         const f = x.f;
++        const was_wide = x.gpu.wide;
++        x.gpu.wide = was_wide or f.penalty.adjusted;
++        defer x.gpu.wide = was_wide;
+         const lg = f.runner.addressOf("w.logits") orelse return error.Unbound;
+         if (f.grammar) |g| for (segs) |sg| try g.apply(g.ptr, sg.row0, sg.n);
+         x.cur = null; // the single call's hook stays off: the segments' own below
+@@ -550,6 +554,7 @@ pub const GpuSampler = struct {
+ 
+     pub fn deinit(x: *GpuSampler) void {
+         x.f.sampler = null;
++        x.f.penalty.kernel = null;
+         if (x.pinned) |*b| b.free();
+         if (x.done) |*e| e.deinit();
+         if (x.chosen) |*b| b.free();
+@@ -595,6 +600,9 @@ pub const GpuSampler = struct {
+     fn run(x: *GpuSampler, row0: u32, n: u32, s: Sampling, draws: ?[]const u64, out: []u32, pos0: ?u64, emc: ?[]const @import("draft/iface.zig").EmcProposal, emc_active: bool) !void {
+         const f = x.f;
+         const V: u64 = x.p.V;
++        const was_wide = x.gpu.wide;
++        x.gpu.wide = was_wide or f.penalty.adjusted;
++        defer x.gpu.wide = was_wide;
+         const lg_base = f.runner.addressOf("w.logits") orelse return error.Unbound;
+         const lg = lg_base + 4 * V * row0;
+         if (f.grammar) |g| try g.apply(g.ptr, row0, n);
+diff --git a/zig/src/families/deepseek_v41/serve_engine.zig b/zig/src/families/deepseek_v41/serve_engine.zig
+index 4941a097..88560b9a 100644
+--- a/zig/src/families/deepseek_v41/serve_engine.zig
++++ b/zig/src/families/deepseek_v41/serve_engine.zig
+@@ -161,9 +161,14 @@ pub const Served = struct {
+         std.log.info("dsv41 depth: {t}, cap {d}, skip {s}, joint {d}, drafts priced {s}", .{ dset.mode, dset.cap, if (dset.skip) "on" else "off", dset.joint, if (s.cfg.timed) "by the wall clock" else "from the cost tables" });
+         s.clock = .{ .io = io };
+         s.core = lanes.Engine.init(gpa, &s.cfg, s.x.backend(), s.clock.clock());
++        const penalties = m.f.penalty.kernel != null and m.gt.own_prefill and m.gt.prompt_tail == .verify and
++            trees.siblings == 0 and !@import("dsv41_kernels").sampling.Functions.emcEnabled();
++        s.core.backend.penalties = penalties;
+         s.x.attach(&s.core);
+         const window: u32 = @intCast(@min(context orelse m.f.opts.limit, m.f.opts.limit));
+         s.host = api.LaneHost.init(gpa, io, &s.core, hostInfo(.{ .benchmark_ranks = m.session.nccl.size, .benchmark_group = m.benchmark_group, .draft_kv = if (m.pass != null) .{ .bytes = @as(u64, @intCast(@import("dspark_emit.zig").ringRows(m.f.cfg))) * m.f.cfg.mtp_layers * (576 + 8), .dtype = .fp8_bf16 } else null, .lanes = m.slots, .context_window = window, .prefill_step = m.gt.prefill_rows, .structures = m.grammar != null, .sessions = m.sessions != null }));
++        s.host.info_.penalties = penalties;
++        s.host.info_.repetition_penalty = penalties;
+         s.host.info_.draft_sources = draftSources(m.pass != null, s.cfg.max_copy > 0);
+         s.vision_sc = null;
+         if (@import("sys").environment.rawText("TF_DSV41_VISION_ADDR")) |raw_va| {
+diff --git a/zig/src/families/deepseek_v41/target.zig b/zig/src/families/deepseek_v41/target.zig
+index 00b97e84..0e906e70 100644
+--- a/zig/src/families/deepseek_v41/target.zig
++++ b/zig/src/families/deepseek_v41/target.zig
+@@ -79,7 +79,7 @@ pub const GpuTarget = struct {
+         return .{ .ptr = t, .vtable = &vtable };
+     }
+ 
+-    const vtable: iface.Target.VTable = .{ .prefill = prefill, .window = window, .keep = keep, .taps = taps, .release = release, .release_checked = releaseChecked, .available = available, .admit = admit, .begin = begin, .piece = piece, .finish = finish, .tail = tail, .pieces = pieces, .replays = replays, .warm = warm, .first_mask = firstMask, .resumed = resumed, .missed = missed, .scored_prompt = scoredPrompt, .images = setImages };
++    const vtable: iface.Target.VTable = .{ .prefill = prefill, .window = window, .keep = keep, .taps = taps, .release = release, .release_checked = releaseChecked, .available = available, .admit = admit, .penalty = penalty, .begin = begin, .piece = piece, .finish = finish, .tail = tail, .pieces = pieces, .replays = replays, .warm = warm, .first_mask = firstMask, .resumed = resumed, .missed = missed, .scored_prompt = scoredPrompt, .images = setImages };
+ 
+     fn setImages(p: *anyopaque, slot: u32, images: []const lanes.stream.Image) anyerror!void {
+         const t = self_(p);
+@@ -106,6 +106,13 @@ pub const GpuTarget = struct {
+         return out;
+     }
+ 
++    fn penalty(p: *anyopaque, slot: u32, value: lanes.Penalties, ids: []const u32) anyerror!void {
++        const t = self_(p);
++        if ((value.active() or value.repetitionActive()) and !(t.own_prefill and t.prompt_tail == .verify))
++            return error.PenaltiesUnavailable;
++        try @import("penalty_gpu.zig").begin(t.f, slot, value, ids);
++    }
++
+     fn admit(p: *anyopaque, slot: u32, max_new: u64) void {
+         const t = self_(p);
+         if (slot < t.max_new.len) t.max_new[slot] = max_new;
+@@ -436,6 +443,7 @@ pub const GpuTarget = struct {
+         try t.stage(try gg.segmentRows(&masked, &.{s}));
+         try t.f.window(s.tokens);
+         if (s.logprobs != null) try lp.capture(t.f, 0, s.tokens.len);
++        try @import("penalty_gpu.zig").apply(t.f, segments);
+         if (keyed) |smp| try t.sampler.?.choose(0, @intCast(s.tokens.len), smp, s.draws, choices[0][0..s.tokens.len]) else try t.f.greedy(choices[0][0..s.tokens.len]);
+         if (s.logprobs) |k| try lp.rows(t.f, 0, choices[0][0..s.tokens.len], k, s.logrows);
+     }
+diff --git a/zig/tests/cuda/contract_dsv41_penalty.zig b/zig/tests/cuda/contract_dsv41_penalty.zig
+new file mode 100644
+index 00000000..7ca881e6
+--- /dev/null
++++ b/zig/tests/cuda/contract_dsv41_penalty.zig
+@@ -0,0 +1,112 @@
++//! Verify in-place row correction on the rank-local FP32 vocabulary before the GPU picker.
++const std = @import("std");
++const cuda = @import("cuda");
++const contract = @import("core").contract;
++const Rig = @import("contract_rig.zig").Rig;
++const c = contract.spec;
++const g = contract.gates;
++
++const Path = extern struct { accepted: [64]u32 = @splat(0), pending: [64]u32 = @splat(0) };
++const served = [_]c.Shape{
++    .{ .rows = 5, .n = 257, .k = 1 },
++    .{ .rows = 1, .n = 64512, .k = 1 },
++    .{ .rows = 16, .n = 64640, .k = 1 },
++    .{ .rows = 64, .n = 256, .k = 1 },
++};
++fn depth(_: c.Shape) usize {
++    return 0;
++}
++
++pub const Case = struct {
++    rig: Rig,
++    f: cuda.Function,
++    shape: c.Shape = undefined,
++    src: u64 = 0,
++    dst: u64 = 0,
++    hist: u64 = 0,
++    old: u64 = 0,
++    data: []f32 = &.{},
++    const vt = g.hooks(Case);
++
++    pub fn kernel(self: *Case) g.Kernel {
++        return .{ .spec = .{
++            .name = "cuda dsv41_sampling_penalties",
++            .accum = .none,
++            .depth = depth,
++            .ops = 4,
++            .out = .f32,
++            .in_place = true,
++            .tiles = .{ .{}, .{ .size = 256 }, .{} },
++            .served = &served,
++        }, .ctx = self, .vt = &vt };
++    }
++
++    pub fn deinit(self: *Case) void {
++        self.rig.gpu.gpa.free(self.data);
++        self.rig.deinit();
++    }
++
++    pub fn prepare(self: *Case, shape: c.Shape, fill: g.Fill, seed: u64) !bool {
++        if (shape.rows > 64 or shape.n > 64640 or shape.k != 1) return false;
++        self.shape = shape;
++        const a = self.rig.gpu.gpa;
++        self.rig.reset();
++        self.data = try a.realloc(self.data, self.count());
++        var prng = std.Random.DefaultPrng.init(seed);
++        for (self.data) |*v| v.* = @as(f32, @floatFromInt(prng.random().int(i16))) / 1024;
++        if (fill == .nonfinite) {
++            self.data[0] = std.math.nan(f32);
++            self.data[1] = std.math.inf(f32);
++            self.data[2] = -std.math.inf(f32);
++        }
++        const ids = try a.alloc(u32, shape.n);
++        defer a.free(ids);
++        for (ids, 0..) |*v, i| v.* = if (i % 3 == 0) 0x80000000 else @intCast(i % 5);
++        self.src = try self.rig.input(std.mem.sliceAsBytes(self.data));
++        self.old = try self.rig.input(std.mem.sliceAsBytes(ids));
++        self.dst = try self.rig.output(self.count() * 4);
++        self.hist = try self.rig.scratch(shape.n * 4);
++        return true;
++    }
++
++    pub fn run(self: *Case) !void {
++        const d = self.rig.gpu.d;
++        const s = self.rig.s;
++        try d.check(d.api.cuMemcpyDtoDAsync_v2(self.dst, self.src, self.count() * 4, s.handle), "cuMemcpyDtoDAsync");
++        try d.check(d.api.cuMemcpyDtoDAsync_v2(self.hist, self.old, self.shape.n * 4, s.handle), "cuMemcpyDtoDAsync");
++        var args: cuda.Args = .{};
++        args.add(self.dst);
++        args.add(self.hist);
++        args.add(@as(u32, @intCast(self.shape.n)));
++        args.add(@as(u32, 0));
++        args.add(@as(u32, 1));
++        args.add(@as(u32, @intCast(self.shape.rows)));
++        args.add(@as(u32, 0));
++        args.add(@as(f32, 1.25));
++        args.add(@as(f32, 0.125));
++        args.add(@as(f32, 0.25));
++        args.add(Path{});
++        try cuda.launch.launch(self.f, .{ .grid = .{ .x = @intCast((self.shape.n + 255) / 256) }, .block = .{ .x = 256 } }, s, &args);
++        try s.synchronize();
++    }
++
++    pub fn count(self: *Case) usize {
++        return self.shape.n * self.shape.rows;
++    }
++
++    pub fn reference(self: *Case, want: []f64, mag: []f64) !void {
++        for (want, mag, self.data, 0..) |*o, *m, x, i| {
++            const col = i % self.shape.n;
++            const n = if (col == 0) i / self.shape.n + 2 else if (col % 3 == 0) 0 else col % 5;
++            const a: f64 = x;
++            const r = if (col % 3 != 0 and n == 0) a else if (a < 0) a * 1.25 else a / 1.25;
++            const b = if (n == 0) 0 else 0.125 + 0.25 * @as(f64, @floatFromInt(n));
++            o.* = r - b;
++            m.* = @abs(r) + @abs(b);
++        }
++    }
++
++    pub fn bounds(_: *Case, _: []const f64, mag: []const f64, allow: []f64) !void {
++        for (allow, mag) |*v, m| v.* = c.gamma(4, 0x1p-24) * m + 0x1p-149;
++    }
++};
+diff --git a/zig/tests/cuda/contract_tests.zig b/zig/tests/cuda/contract_tests.zig
+index 025ea9e9..49d99899 100644
+--- a/zig/tests/cuda/contract_tests.zig
++++ b/zig/tests/cuda/contract_tests.zig
+@@ -113,6 +113,16 @@ fn registered(gpu: check.Gpu, opt: @import("contract_shard.zig").Options, t0: *i
+     defer rank_sum.unload();
+     var kernels: std.ArrayList(g.Kernel) = .empty;
+     defer kernels.deinit(a);
++    const penalty_image = @import("contract_deepseek_images.zig").image("dsv41_sampling").?;
++    var penalty_module: ?cuda.Module = null;
++    var penalty: ?@import("contract_dsv41_penalty.zig").Case = null;
++    defer if (penalty_module) |*m| m.unload();
++    defer if (penalty) |*x| x.deinit();
++    if (cap == 121 and penalty_image.len != 0) {
++        penalty_module = try cuda.Module.load(gpu.d, penalty_image);
++        penalty = .{ .rig = .{ .gpu = gpu, .s = s }, .f = try penalty_module.?.function("dsv41_sampling_penalties") };
++        try kernels.append(a, penalty.?.kernel());
++    }
+     try sk1.append(a, &kernels);
+     const exact_tiles = try @import("contract_qmmf_exact.zig").Registrations.create(a, gpu, s, lane, cap, &kernels);
+     defer exact_tiles.destroy(a);
+diff --git a/zig/tests/cuda/dsv41_penalty_main.zig b/zig/tests/cuda/dsv41_penalty_main.zig
+new file mode 100644
+index 00000000..f1a69303
+--- /dev/null
++++ b/zig/tests/cuda/dsv41_penalty_main.zig
+@@ -0,0 +1,27 @@
++//! A focused runner over the same DSV41 sampling fatbin as the server.
++const std = @import("std");
++const cuda = @import("cuda");
++const check = @import("check.zig");
++const gates = @import("core").contract.gates;
++
++pub fn main(init: std.process.Init) !void {
++    var driver = try cuda.Driver.open();
++    defer driver.close();
++    var ctx = try cuda.Context.init(&driver, 0);
++    defer ctx.deinit();
++    const gpu: check.Gpu = .{ .d = &driver, .ctx = &ctx, .gpa = init.gpa, .io = init.io };
++    var stream = try cuda.Stream.init(&driver, false);
++    defer stream.deinit();
++    const image align(16) = @embedFile("sampling_image").*;
++    var mod = try cuda.Module.load(&driver, &image);
++    defer mod.unload();
++    const fn_ = try mod.function("dsv41_sampling_penalties");
++    var case = @import("contract_dsv41_penalty.zig").Case{ .rig = .{ .gpu = gpu, .s = stream }, .f = fn_ };
++    defer case.deinit();
++    const kernel = case.kernel();
++    for ([_]gates.Gate{ .nonfinite, .repeat, .shapes, .sums }) |gate| {
++        if (try gates.one(init.gpa, gate, kernel, 42) == .fail) return error.TestFailed;
++    }
++    if (try fn_.attribute(.max_threads_per_block) < 256) return error.LaunchLimit;
++    std.debug.print("SUMMARY dsv41_sampling_penalties: device gates passed, no reduction, 256-thread launch\n", .{});
++}

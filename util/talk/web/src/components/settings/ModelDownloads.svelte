@@ -1,19 +1,25 @@
 <script>
   import Select from '../Select.svelte';
   import SettingsHelp from './SettingsHelp.svelte';
-  import { modelWeightOptions, selectedModelWeight } from '../../lib/model-presentation.js';
+  import { modelRecipeName, modelWeightOptions, selectedModelWeight } from '../../lib/model-presentation.js';
  import { onMount, onDestroy } from 'svelte';
  export let catalog;
+ export let activeBundle = '';
  let token = '', configured = false, saving = false, message = '', state = '';
  let logs = [], elapsed = '', startedAt = '';
- let component = '', variant = '', lastComponent = '', timer;
+ let component = '', variant = '', lastComponent = '', lastWeight = '', timer;
  $: models = (catalog?.components || []).filter(c => c.controller !== 'external' && modelWeightOptions(c).length);
  $: if (!component && models.length) component = models[0].id;
  $: selectedModel = models.find(model => model.id === component);
  $: weights = modelWeightOptions(selectedModel);
- $: if (component !== lastComponent && selectedModel) {
+ $: selectedBundle = catalog?.bundles?.find(b => b.id === activeBundle && b.components.includes(component))
+  || catalog?.bundles?.find(b => b.id === component);
+ $: preferredWeight = selectedBundle?.bindings?.[component]?.runtime_options?.MODEL_VARIANT
+  || selectedModelWeight(selectedModel)?.id || '';
+ $: if (selectedModel && (component !== lastComponent || lastWeight !== preferredWeight)) {
   lastComponent = component;
-  variant = selectedModelWeight(selectedModel)?.id || '';
+  lastWeight = preferredWeight;
+  variant = preferredWeight;
  }
  $: if (weights.length && !weights.some(weight => weight.id === variant)) variant = selectedModelWeight(selectedModel)?.id || weights[0].id;
  $: selectedWeight = weights.find(weight => weight.id === variant);
@@ -46,7 +52,7 @@
 </fieldset>
 <fieldset>
  <legend>모델 준비</legend>
- <label class="settings-field-row"><span>모델</span><Select bind:value={component}>{#each models as model}<option value={model.id}>{model.name}</option>{/each}</Select></label>
+ <label class="settings-field-row"><span>모델</span><Select bind:value={component}>{#each models as model}<option value={model.id}>{modelRecipeName(model)}</option>{/each}</Select></label>
  {#if weights.length}<label class="settings-field-row"><span>가중치</span><Select bind:value={variant} disabled={weights.length === 1}>{#each weights as weight}<option value={weight.id}>{weight.label}</option>{/each}</Select></label>{/if}
  {#if selectedWeight?.format}<small>가중치 형식 · {selectedWeight.format}</small>{/if}
  {#if weights.length === 1}<small>이 실행 구성은 표시된 가중치만 지원합니다.</small>{/if}

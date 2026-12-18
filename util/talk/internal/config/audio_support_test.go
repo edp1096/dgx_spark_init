@@ -15,7 +15,7 @@ func TestConstrainedSetsExcludeSharedAudioAfterReload(t *testing.T) {
 	}
 	cfg := Config{Runtime: RuntimeConfig{Mode: "managed", Catalog: &cat, BuiltinRevision: 52}}
 	cfg.Normalize()
-	for _, id := range []string{"flash-next-fp4-local", "flash-next-tp2", "glm53-worker-extra", "ds41"} {
+	for _, id := range []string{"flash-next-fp4-local", "glm53-worker-extra", "ds41"} {
 		cfg.Runtime.ActiveBundle = id
 		for _, key := range []string{"fish", "music-ace"} {
 			if cfg.SupportEnabled(key) || !cfg.SupportDisabled(key) {

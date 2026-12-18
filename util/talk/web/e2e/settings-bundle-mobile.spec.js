@@ -5,15 +5,15 @@ test('long current AI set fits mobile width and selected options have a tint', a
     const response = await route.fetch();
     const config = await response.json();
     config.runtime.mode = 'managed';
-    config.runtime.bundle = 'flash-next-tp2';
-    config.model.default_model = 'edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4';
+    config.runtime.bundle = 'flash-next';
+    config.model.default_model = 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4';
     await route.fulfill({ response, json: config });
   });
   await page.route('**/api/runtime', async route => {
     const response = await route.fetch();
     const runtime = await response.json();
-    runtime.selected_bundle = 'flash-next-tp2';
-    runtime.bundles = [{ id: 'flash-next-tp2', name: 'Huihui-RadixArk Qwen3.8 Flash-Next TP2', description: '2× DGX Spark · 1M 문맥 · BF16 KV · 이미지·ASR·TTS·Extra', model_id: 'edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4', context_tokens: 1048576 }];
+    runtime.selected_bundle = 'flash-next';
+    runtime.bundles = [{ id: 'flash-next', name: 'Qwen 3.8 Flash-Next QAD', description: '1× DGX Spark · 1M 문맥 · BF16 KV · 이미지·ASR·TTS·Extra', model_id: 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4', context_tokens: 1048576 }];
     await route.fulfill({ response, json: runtime });
   });
   await page.goto('/');

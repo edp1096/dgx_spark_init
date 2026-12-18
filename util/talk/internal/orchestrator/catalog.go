@@ -181,6 +181,7 @@ func ValidateCatalog(catalog Catalog) (Catalog, error) {
 				return Catalog{}, fmt.Errorf("bundle %q: unknown or duplicate component %q", bundle.ID, id)
 			}
 			component = bundle.Bindings[id].Apply(component).qwenQADModel()
+			bundle.updateQwenEXL3Label(component)
 			if component.ComposeAsset == "compose.flash-next.yaml" {
 				bundle.ModelID = component.Model
 			}

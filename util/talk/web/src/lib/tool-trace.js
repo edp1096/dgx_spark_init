@@ -9,7 +9,7 @@ export function finishTool(message, data) {
   if (index >= 0) trace[index] = { ...trace[index], ...data, running: false, approval_required: false };
   else trace.push({ ...data, running: false });
   message.tool_trace = trace;
-  message.activity = 'reasoning';
+  message.activity = trace.some(item => item.running) ? 'tool' : 'reasoning';
 }
 
 function updateTool(message, data, update) {

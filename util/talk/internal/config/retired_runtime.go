@@ -11,7 +11,7 @@ func (c *Config) removeRetiredRuntimes() {
 	removed := map[string]bool{
 		"flash-next-exl3": true, "qwen27": true, "qwen27-gguf": true, "qwen27-exl3": true,
 		"gemma": true, "gemma26": true, "gemma31": true, "ornith35": true,
-		"qwen38fn_exl3_q4": true, "flash-next-radixark": true,
+		"qwen38fn_exl3_q4": true, "flash-next-radixark": true, "flash-next-tp2": true,
 		"ds4fve": true, "ds4fve_exl3": true,
 	}
 	retiredAssets := map[string]bool{
@@ -32,7 +32,7 @@ func (c *Config) removeRetiredRuntimes() {
 	removedBundles := map[string]bool{
 		"flash-next-exl3": true, "qwen27": true, "qwen27-gguf": true, "qwen27-exl3": true,
 		"gemma": true, "gemma26": true, "gemma31": true, "ornith35": true,
-		"qwen38fn_exl3_q4": true, "flash-next-radixark": true,
+		"qwen38fn_exl3_q4": true, "flash-next-radixark": true, "flash-next-tp2": true,
 		"ds4fve": true, "ds4fve_exl3": true,
 	}
 	bundles := make([]orchestrator.Bundle, 0, len(catalog.Bundles))

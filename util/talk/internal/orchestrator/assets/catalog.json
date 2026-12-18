@@ -39,28 +39,6 @@
       "bind_address": "0.0.0.0"
     },
     {
-      "id": "flash-next-tp2",
-      "role": "llm",
-      "host": "local",
-      "controller": "qwen38-cluster",
-      "endpoint": "http://127.0.0.1:8012",
-      "port": 8012,
-      "health_url": "http://127.0.0.1:8012/health",
-      "container": "sglang-qwen38-fn-tp2-0",
-      "worker_host": "worker",
-      "worker_container": "sglang-qwen38-fn-tp2-1",
-      "model": "edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4",
-      "memory_gib": 83,
-      "worker_memory_gib": 81,
-      "startup_timeout_seconds": 1800,
-      "progress_kind": "sglang",
-      "auto_address": true,
-      "runtime_options": {
-        "MAX_MODEL_LEN": "1048576"
-      },
-      "bind_address": "0.0.0.0"
-    },
-    {
       "id": "flux2",
       "role": "image",
       "container": "sparktalk-qwen-image21",
@@ -202,11 +180,14 @@
       "progress_kind": "service",
       "auto_address": true,
       "runtime_options": {
-        "MODEL_VARIANT": "abliterated",
+        "DSV41_RUNTIME": "mia-yaqa",
+        "DSV41_VISION": "0",
+        "DSV41_PENALTIES": "1",
+        "MODEL_VARIANT": "official",
         "MAX_MODEL_LEN": "1048576",
         "MTP_TOKENS": "auto"
       },
-      "name": "DeepSeek V4.1 Flash 1017 EXL3 2bit TP2",
+      "name": "DeepSeek V4.1 Flash 1214 YAQA · Mia TP2",
       "bind_address": "0.0.0.0"
     },
     {
@@ -297,7 +278,7 @@
     },
     {
       "id": "extra-music-ace",
-      "name": "ACE-Step 1.5",
+      "name": "ACE Music v1 Flash",
       "role": "tool",
       "host": "local",
       "controller": "compose",
@@ -308,7 +289,7 @@
       "startup_timeout_seconds": 120,
       "compose_asset": "compose.extra-music-ace.yaml",
       "progress_kind": "service",
-      "model": "ACE-Step 1.5"
+      "model": "ace-music-v1-flash"
     },
     {
       "id": "extra-digitizer",
@@ -426,43 +407,8 @@
       "workload_swap": true
     },
     {
-      "id": "flash-next-tp2",
-      "description": "2× DGX Spark · 1M 문맥 · BF16 KV · 이미지·ASR·TTS·Extra",
-      "model_type": "qwen3.8",
-      "model_id": "edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4",
-      "context_tokens": 1048576,
-      "components": [
-        "flash-next-tp2",
-        "flux2",
-        "nemotron-asr",
-        "qwen3-tts",
-        "extra-media",
-        "extra-ssh",
-        "extra-collector",
-        "extra-documents"
-      ],
-      "bindings": {
-        "flux2": {
-          "start_after_llm": true
-        },
-        "nemotron-asr": {
-          "start_after_llm": true
-        },
-        "qwen3-tts": {
-          "start_after_llm": true,
-          "memory_gib": 4,
-          "startup_memory_gib": 3
-        }
-      },
-      "start_support": true,
-      "disabled_support": [
-        "extra-fish",
-        "extra-music-ace"
-      ]
-    },
-    {
       "id": "ds41",
-      "description": "2× DGX Spark · TensorFold EXL3 2.8bit · FP8 KV 1M · MTP · ASR·TTS 요청 시 실행",
+      "description": "2× DGX Spark · Mia TensorFold YAQA 2.86bpw · FP8 KV 1M · MTP · ASR·TTS 요청 시 실행",
       "model_type": "deepseek-v4",
       "model_id": "DeepSeek-V4.1-Flash-TF",
       "context_tokens": 1048576,
@@ -527,7 +473,7 @@
       },
       "start_support": true,
       "workload_swap": true,
-      "name": "DeepSeek V4.1 Flash 1017 EXL3 2bit TP2",
+      "name": "DeepSeek V4.1 Flash 1214 YAQA · Mia TP2",
       "disabled_support": [
         "extra-fish",
         "extra-music-ace"

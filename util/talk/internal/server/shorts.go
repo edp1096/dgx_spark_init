@@ -19,8 +19,10 @@ import (
 )
 
 type shortsScene struct {
+	Cutaways        json.RawMessage `json:"cutaways,omitempty"`
 	Title           string          `json:"title"`
-	Narration       string          `json:"narration"`
+	Narration       string          `json:"narration,omitempty"`
+	Caption         string          `json:"caption,omitempty"`
 	Visual          string          `json:"visual"`
 	ImagePrompt     string          `json:"image_prompt"`
 	AttachmentID    string          `json:"attachment_id"`
@@ -32,29 +34,32 @@ type shortsScene struct {
 	Manim           json.RawMessage `json:"manim,omitempty"`
 }
 type shortsRequest struct {
-	SessionID       string          `json:"session_id"`
-	Title           string          `json:"title"`
-	Brief           string          `json:"brief"`
-	Scenes          []shortsScene   `json:"scenes,omitempty"`
-	BGM             bool            `json:"bgm"`
-	DurationSeconds int             `json:"duration_seconds,omitempty"`
-	Texts           []string        `json:"texts,omitempty"`
-	Audio           string          `json:"audio,omitempty"`
-	Expected        string          `json:"expected,omitempty"`
-	Scene           *shortsScene    `json:"scene,omitempty"`
-	JobID           string          `json:"job_id,omitempty"`
-	SourceJobID     string          `json:"source_job_id,omitempty"`
-	TemplateID      string          `json:"template_id,omitempty"`
-	DesignMode      string          `json:"design_mode,omitempty"`
-	AssetIDs        []string        `json:"asset_ids,omitempty"`
-	PreviewOnly     bool            `json:"preview_only,omitempty"`
-	Plan            json.RawMessage `json:"plan,omitempty"`
-	VoicePreset     string          `json:"voice_preset,omitempty"`
-	Voice           json.RawMessage `json:"voice,omitempty"`
-	Phase           string          `json:"phase,omitempty"`
-	Data            json.RawMessage `json:"data,omitempty"`
-	Images          []string        `json:"images,omitempty"`
-	Music           *musicRequest   `json:"music,omitempty"`
+	VerifiedQuotes   []shortsQuote   `json:"verified_quotes,omitempty"`
+	Narrators        []string        `json:"narrators,omitempty"`
+	SessionID        string          `json:"session_id"`
+	Title            string          `json:"title"`
+	Brief            string          `json:"brief"`
+	Scenes           []shortsScene   `json:"scenes,omitempty"`
+	BGM              bool            `json:"bgm"`
+	NarrationEnabled *bool           `json:"narration_enabled,omitempty"`
+	DurationSeconds  int             `json:"duration_seconds,omitempty"`
+	Texts            []string        `json:"texts,omitempty"`
+	Audio            string          `json:"audio,omitempty"`
+	Expected         string          `json:"expected,omitempty"`
+	Scene            *shortsScene    `json:"scene,omitempty"`
+	JobID            string          `json:"job_id,omitempty"`
+	SourceJobID      string          `json:"source_job_id,omitempty"`
+	TemplateID       string          `json:"template_id,omitempty"`
+	DesignMode       string          `json:"design_mode,omitempty"`
+	AssetIDs         []string        `json:"asset_ids,omitempty"`
+	PreviewOnly      bool            `json:"preview_only,omitempty"`
+	Plan             json.RawMessage `json:"plan,omitempty"`
+	VoicePreset      string          `json:"voice_preset,omitempty"`
+	Voice            json.RawMessage `json:"voice,omitempty"`
+	Phase            string          `json:"phase,omitempty"`
+	Data             json.RawMessage `json:"data,omitempty"`
+	Images           []string        `json:"images,omitempty"`
+	Music            *musicRequest   `json:"music,omitempty"`
 }
 
 func (s *Server) shortsEndpoint() string {
@@ -97,12 +102,12 @@ func (s *Server) shortsAPI(w http.ResponseWriter, r *http.Request) {
 	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/shorts"), "/")
 	cfg, _ := s.snapshot()
 	if r.Method == http.MethodPost && ((path == "music" && cfg.SupportDisabled("music-ace")) || (path == "speech" && cfg.SupportDisabled("fish"))) {
-		http.Error(w, "현재 모델 세트에서는 Fish·ACE-Step 생성을 제외했습니다", http.StatusConflict)
+		http.Error(w, "현재 모델 세트에서는 Fish 음성과 음악 생성을 제외했습니다", http.StatusConflict)
 		return
 	}
 
-	if r.Method == "POST" && (path == "plan" || path == "author" || path == "speech" || path == "music" || path == "transcribe" || path == "asset" || path == "publish") {
-		var a shortsRequest
+	if r.Method == "POST" && (path == "plan" || path == "author" || path == "speech" || path == "music" || path == "transcribe" || path == "diarize" || path == "asset" || path == "publish") {
+		a := shortsRequest{BGM: true}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 24<<20)).Decode(&a); err != nil {
 			http.Error(w, err.Error(), 400)
 			return
@@ -123,11 +128,16 @@ func (s *Server) shortsAPI(w http.ResponseWriter, r *http.Request) {
 		case "music":
 			if a.Music == nil {
 				err = fmt.Errorf("음악 생성 입력이 필요합니다")
+			} else if strings.TrimSpace(a.Music.Lyrics) != "" || strings.TrimSpace(a.Music.Language) != "" {
+				http.Error(w, "쇼츠 배경음악은 연주곡만 지원합니다", http.StatusBadRequest)
+				return
 			} else {
 				result, err = s.generateMusic(r.Context(), *a.Music)
 			}
 		case "transcribe":
 			result, err = s.shortsTranscribe(r.Context(), a)
+		case "diarize":
+			result, err = s.shortsDiarize(r.Context(), a)
 		case "asset":
 			result, err = s.shortsAsset(r.Context(), a)
 		case "publish":
@@ -159,12 +169,20 @@ func (s *Server) shortsAPI(w http.ResponseWriter, r *http.Request) {
 			methodNotAllowed(w)
 			return
 		}
-		var a shortsRequest
+		a := shortsRequest{BGM: true}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 200000)).Decode(&a); err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
 		a.SessionID = session
+		a.applyShortsAudio(a.Brief)
+		// Direct API clients cannot attest to their own sources.
+		verified, err := s.prepareShortsQuotes(r.Context(), cfg.Tools.Enabled, a.Brief, a.DurationSeconds, "", nil)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		a.VerifiedQuotes = verified
 		raw, code, err := s.shortsCall(r.Context(), "POST", "/v1/projects", a)
 		shortsReply(w, raw, code, err)
 		return
@@ -249,12 +267,7 @@ func (s *Server) shortsPublish(ctx context.Context, a shortsRequest) (any, error
 	if code != 200 {
 		return nil, fmt.Errorf("작업을 찾을 수 없습니다")
 	}
-	var job struct {
-		SessionID   string `json:"session_id"`
-		Title       string `json:"title"`
-		Status      string `json:"status"`
-		OutputReady bool   `json:"output_ready"`
-	}
+	var job shortsJob
 	if json.Unmarshal(raw, &job) != nil || job.SessionID != a.SessionID || job.Status != "completed" || !job.OutputReady {
 		return nil, fmt.Errorf("이 대화에서 완료된 영상이 필요합니다")
 	}
@@ -284,7 +297,7 @@ func (s *Server) shortsPublish(ctx context.Context, a shortsRequest) (any, error
 		return nil, err
 	}
 	attachment.SourceURL = marker
-	message, err := s.db.AddMessage(a.SessionID, "assistant", job.Title+" · 720×1280 세로 영상", "", nil, []db.Attachment{attachment})
+	message, err := s.db.AddMessage(a.SessionID, "assistant", job.Title+" · 720×1280 세로 영상"+quoteSourceNote(job.VerifiedQuotes), "", nil, []db.Attachment{attachment})
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +306,19 @@ func (s *Server) shortsPublish(ctx context.Context, a shortsRequest) (any, error
 
 func (s *Server) shortsPlan(ctx context.Context, a shortsRequest) (any, error) {
 	// Compatibility entrypoint; the worker supplies the full editable schema to author.
-	data, _ := json.Marshal(map[string]any{"brief": a.Brief, "duration_seconds": a.DurationSeconds, "target_narration_characters": a.DurationSeconds * 6, "schema_hint": "title,design_brief,scenes[{title,narration,visual,image_prompt,points,emphasis}],captions,voice,music,asset_ids,lottie_queries,sources,limitations"})
+	a.applyShortsAudio(a.Brief)
+	if a.DurationSeconds == 0 {
+		a.DurationSeconds = 60
+	}
+	input := map[string]any{"brief": a.Brief, "duration_seconds": a.DurationSeconds, "bgm_requested": a.BGM,
+		"schema_hint": "title,design_brief,scenes[{title,narration,visual,image_prompt,points,emphasis}],captions,voice,music,asset_ids,lottie_queries,sources,limitations"}
+	if a.NarrationEnabled != nil && !*a.NarrationEnabled {
+		input["narration_enabled"] = false
+		input["target_caption_characters"] = a.DurationSeconds * 4
+	} else {
+		input["target_narration_characters"] = a.DurationSeconds * 6
+	}
+	data, _ := json.Marshal(input)
 	a.Phase, a.Data = "plan", data
 	return s.shortsAuthor(ctx, a)
 }
@@ -408,6 +433,23 @@ func speechCoverage(expected, actual string) float64 {
 	return float64(previous[len(b)]) / float64(len(a))
 }
 
+func (s *Server) shortsDiarize(ctx context.Context, a shortsRequest) (result any, resultErr error) {
+	data, err := base64.StdEncoding.DecodeString(a.Audio)
+	if err != nil || len(data) < 44 || len(data) > 8<<20 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
+		return nil, fmt.Errorf("잘못된 쇼츠 화자 검사 음성")
+	}
+	client, release, err := s.prepareASRWorkload(ctx, s.asrSnapshot())
+	if err != nil {
+		return nil, err
+	}
+	defer finishWorkload(release, &resultErr)
+	segments, err := client.DiarizeWAV(ctx, data)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"segments": segments}, nil
+}
+
 func (s *Server) shortsTranscribe(ctx context.Context, a shortsRequest) (any, error) {
 	data, err := base64.StdEncoding.DecodeString(a.Audio)
 	if err != nil || len(data) > 12<<20 || len(a.Expected) > 4000 {
@@ -500,7 +542,7 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 		if !cfg.SupportDisabled("music-ace") {
 			s.registerMusicTool(reg)
 		} else {
-			reg.prompts = append(reg.prompts, "ACE-Step music generation is also excluded in this model set. Do not substitute synthesized notes or another model.")
+			reg.prompts = append(reg.prompts, "Music generation is also excluded in this model set. Do not substitute synthesized notes or another model.")
 		}
 		return
 	}
@@ -510,25 +552,36 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 	if !cfg.SupportDisabled("music-ace") {
 		s.registerMusicTool(reg)
 	}
-	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_generate", Description: "Create a 720x1280 Korean narrated short (usually 30–60 seconds) directly in this conversation. Fish voice, captions and animated scenes; optional generated images/video and BGM. Streams progress while waiting, then attaches the MP4. Use only for a requested short video. No separate interface or user button is required.", Parameters: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","maxLength":100},"brief":{"type":"string","minLength":3,"maxLength":12000},"bgm":{"type":"boolean"},"duration_seconds":{"type":"integer","minimum":15,"maximum":120,"description":"Requested finished duration in seconds; use 60 for one minute."},"source_job_id":{"type":"string"},"template_id":{"type":"string"},"design_mode":{"type":"string","enum":["redesign","preserve"],"description":"Default redesign. Use preserve only when the user explicitly wants the existing visual design unchanged."},"asset_ids":{"type":"array","items":{"type":"string"}},"preview_only":{"type":"boolean"},"voice_preset":{"type":"string","description":"Exact installed voice_id from shorts_voices list; overrides the conversation default."}},"required":["title","brief"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, _ []llm.Message, emit eventEmitter) (registeredToolResult, error) {
+	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_generate", Description: "Create a 720x1280 Korean short (usually 30–60 seconds) directly in this conversation. Fish voice, captions and animated scenes; optional generated images/video and default instrumental BGM. Default to one narrator. For captions with music only, omit speech. Multiple voices require an explicit request. Streams progress while waiting, then attaches the MP4. For an attributed quotation short, preserve the exact request and speaker in brief. SparkTalk looks up original text and adds references to the chat only. Never invent quotations, URLs or on-screen citations. Use only for a requested short video. No separate interface or user button is required.", Parameters: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","maxLength":100},"brief":{"type":"string","minLength":3,"maxLength":12000},"narration_enabled":{"type":"boolean","default":true,"description":"False for captions with music and no narrator. Music is independent."},"bgm":{"type":"boolean","default":true,"description":"Music is on by default. Set false only if the user requests no music."},"duration_seconds":{"type":"integer","minimum":15,"maximum":120,"description":"Requested finished duration in seconds; use 60 for one minute."},"source_job_id":{"type":"string"},"template_id":{"type":"string"},"design_mode":{"type":"string","enum":["redesign","preserve"],"description":"Default redesign. Use preserve only when the user explicitly wants the existing visual design unchanged."},"asset_ids":{"type":"array","items":{"type":"string"}},"preview_only":{"type":"boolean"},"voice_preset":{"type":"string","description":"Exact installed voice_id from shorts_voices list; overrides the conversation default."}},"required":["title","brief"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, messages []llm.Message, emit eventEmitter) (registeredToolResult, error) {
 		var args struct {
-			Title           string   `json:"title"`
-			Brief           string   `json:"brief"`
-			BGM             bool     `json:"bgm"`
-			DurationSeconds int      `json:"duration_seconds"`
-			SourceJobID     string   `json:"source_job_id"`
-			TemplateID      string   `json:"template_id"`
-			DesignMode      string   `json:"design_mode"`
-			AssetIDs        []string `json:"asset_ids"`
-			PreviewOnly     bool     `json:"preview_only"`
-			VoicePreset     string   `json:"voice_preset"`
+			Title            string   `json:"title"`
+			Brief            string   `json:"brief"`
+			BGM              bool     `json:"bgm"`
+			NarrationEnabled *bool    `json:"narration_enabled"`
+			DurationSeconds  int      `json:"duration_seconds"`
+			SourceJobID      string   `json:"source_job_id"`
+			TemplateID       string   `json:"template_id"`
+			DesignMode       string   `json:"design_mode"`
+			AssetIDs         []string `json:"asset_ids"`
+			PreviewOnly      bool     `json:"preview_only"`
+			VoicePreset      string   `json:"voice_preset"`
 		}
+		args.BGM = true
 		decoder := json.NewDecoder(strings.NewReader(call.Function.Arguments))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&args); err != nil {
 			return registeredToolResult{}, err
 		}
-		a := shortsRequest{SessionID: reg.sessionID, Title: args.Title, Brief: args.Brief, BGM: args.BGM, DurationSeconds: args.DurationSeconds, SourceJobID: args.SourceJobID, TemplateID: args.TemplateID, DesignMode: args.DesignMode, AssetIDs: args.AssetIDs, PreviewOnly: args.PreviewOnly, VoicePreset: args.VoicePreset}
+		a := shortsRequest{SessionID: reg.sessionID, Title: args.Title, Brief: args.Brief, BGM: args.BGM, NarrationEnabled: args.NarrationEnabled, DurationSeconds: args.DurationSeconds, SourceJobID: args.SourceJobID, TemplateID: args.TemplateID, DesignMode: args.DesignMode, AssetIDs: args.AssetIDs, PreviewOnly: args.PreviewOnly, VoicePreset: args.VoicePreset}
+		request := s.shortsUserRequest(ctx, reg.sessionID, messages)
+		if request != "" {
+			// The planner can paraphrase the brief, but it cannot opt out of
+			// speech or music on behalf of the user.
+			a.NarrationEnabled, a.BGM = nil, true
+			a.applyShortsAudio(request)
+		} else {
+			a.applyShortsAudio(a.Brief)
+		}
 		if a.DurationSeconds < 0 || a.DurationSeconds > 120 || (a.DurationSeconds > 0 && a.DurationSeconds < 15) {
 			return registeredToolResult{}, fmt.Errorf("영상 길이는 15–120초여야 합니다")
 		}
@@ -537,6 +590,17 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 		}
 		if err := s.ensureShorts(ctx); err != nil {
 			return registeredToolResult{}, err
+		}
+		if request == "" {
+			request = a.Brief
+		}
+		quotes, err := s.prepareShortsQuotes(ctx, reg.handlers["web_search"] != nil, request, a.DurationSeconds, call.ID, emit)
+		if err != nil {
+			return shortsResearchFailure(ctx, err)
+		}
+		if len(quotes) > 0 {
+			a.VerifiedQuotes = quotes
+			a.Brief = request
 		}
 		raw, code, err := s.shortsCall(ctx, "POST", "/v1/projects", a)
 		if err != nil {
@@ -594,20 +658,21 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 }
 
 type shortsJob struct {
-	ID           string          `json:"id"`
-	SessionID    string          `json:"session_id"`
-	Title        string          `json:"title"`
-	Status       string          `json:"status"`
-	Stage        string          `json:"stage"`
-	Progress     float64         `json:"progress"`
-	Created      float64         `json:"created"`
-	Error        string          `json:"error,omitempty"`
-	Canceled     int             `json:"canceled"`
-	OutputReady  bool            `json:"output_ready"`
-	PreviewReady bool            `json:"preview_ready"`
-	Applied      json.RawMessage `json:"applied,omitempty"`
-	Verification json.RawMessage `json:"verification,omitempty"`
-	Limitations  []string        `json:"limitations,omitempty"`
+	VerifiedQuotes []shortsQuote   `json:"verified_quotes,omitempty"`
+	ID             string          `json:"id"`
+	SessionID      string          `json:"session_id"`
+	Title          string          `json:"title"`
+	Status         string          `json:"status"`
+	Stage          string          `json:"stage"`
+	Progress       float64         `json:"progress"`
+	Created        float64         `json:"created"`
+	Error          string          `json:"error,omitempty"`
+	Canceled       int             `json:"canceled"`
+	OutputReady    bool            `json:"output_ready"`
+	PreviewReady   bool            `json:"preview_ready"`
+	Applied        json.RawMessage `json:"applied,omitempty"`
+	Verification   json.RawMessage `json:"verification,omitempty"`
+	Limitations    []string        `json:"limitations,omitempty"`
 }
 
 // Retry/edit commits replace the later branch, including asynchronous delivery
@@ -698,11 +763,19 @@ func (s *Server) shortsJobResult(ctx context.Context, job shortsJob) (registered
 		if job.OutputReady {
 			final = "검수한 영상을 첨부했습니다."
 			var applied struct {
-				Voice    string  `json:"voice_preset"`
-				Duration float64 `json:"duration_seconds"`
+				Voice            string  `json:"voice_preset"`
+				NarrationEnabled *bool   `json:"narration_enabled"`
+				Music            string  `json:"music_kind"`
+				Duration         float64 `json:"duration_seconds"`
 			}
 			if json.Unmarshal(job.Applied, &applied) == nil {
-				if applied.Voice != "" {
+				if applied.NarrationEnabled != nil && !*applied.NarrationEnabled {
+					if applied.Music == "none" {
+						final += " 소리 없이 자막만 넣었습니다."
+					} else {
+						final += " 내레이션 없이 자막과 배경음악을 넣었습니다."
+					}
+				} else if applied.Voice != "" {
 					final += " 음성: " + applied.Voice + "."
 				}
 				if applied.Duration > 0 {
@@ -711,7 +784,7 @@ func (s *Server) shortsJobResult(ctx context.Context, job shortsJob) (registered
 			}
 		}
 	case "preview_ready":
-		final = "미리보기 검사가 끝났습니다. 확인용 이미지를 첨부했습니다."
+		final = "미리보기 검사가 끝났습니다. 확인용 이미지를 첨부했습니다." + quoteSourceNote(job.VerifiedQuotes)
 	case "failed":
 		final = "영상 제작에 실패했습니다. " + job.Error
 	case "canceled":

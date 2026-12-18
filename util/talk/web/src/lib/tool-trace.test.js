@@ -54,3 +54,13 @@ test('knowledge import approval retains the target collection and source URLs', 
   assert.equal(message.tool_trace[0].collection_name, '통풍 보관함');
   assert.deepEqual(message.tool_trace[0].urls, ['https://example.com/guideline.pdf', 'https://example.org/review.pdf']);
 });
+
+test('parallel search remains active until all tool IDs finish', () => {
+  const message = {};
+  for (const id of ['a', 'b']) startTool(message, { id, name: 'web_search' });
+  finishTool(message, { id: 'b', error: 'timeout' });
+  assert.equal(message.activity, 'tool');
+  finishTool(message, { id: 'a', result: 'ok' });
+  assert.equal(message.activity, 'reasoning');
+  assert.deepEqual(message.tool_trace.map(x => x.result || x.error), ['ok', 'timeout']);
+});

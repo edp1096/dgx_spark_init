@@ -57,10 +57,14 @@ func TestTP2NamesMigrateOnlyShippedNames(t *testing.T) {
 		"glm53":              "GLM 5.3 Flash FP4-Local",
 		"glm53-worker-extra": "GLM 5.3 Flash FP4-Local",
 	} {
-		if got := orchestrator.RuntimeDisplayName(id, before); got != before+" TP2" {
+		want := before + " TP2"
+		if id == "ds41" {
+			want = "DeepSeek V4.1 Flash 1214 YAQA · Mia TP2"
+		}
+		if got := orchestrator.RuntimeDisplayName(id, before); got != want {
 			t.Fatal(id, got)
 		}
-		if got := orchestrator.RuntimeDisplayName(id, before+" TP2"); got != before+" TP2" {
+		if got := orchestrator.RuntimeDisplayName(id, before+" TP2"); got != want {
 			t.Fatal("non-idempotent", id, got)
 		}
 		if got := orchestrator.RuntimeDisplayName(id, "내 모델"); got != "내 모델" {

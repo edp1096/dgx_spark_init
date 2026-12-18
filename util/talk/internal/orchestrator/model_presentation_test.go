@@ -13,7 +13,7 @@ func TestModelPresentationSharesNamesAndPreservesAPIIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"qwen38fn_exl3", "flash-next", "flash-next-tp2", "ds41"} {
+	for _, id := range []string{"qwen38fn_exl3", "flash-next", "ds41"} {
 		component, _ := cat.Component(id)
 		bundle, _ := cat.Bundle(id)
 		if component.Name != bundle.Name {

@@ -44,6 +44,13 @@ esac
 	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
+	// Bundle replacement also inspects managed LLMs on other machines.
+	// A local Docker stub alone would leave the live worker reachable.
+	for _, name := range []string{"ssh", "nvidia-smi"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fakeQualifiedNemotronModel(t, dir)
 	cat := legacyRadixArkCatalog(t)
 	for i := range cat.Components {
@@ -79,6 +86,12 @@ esac
 			}
 		}
 		actions = append(actions, r.Method+" "+r.URL.Path)
+		if r.URL.Path == "/health" && r.URL.Host == "extra-shorts.test" {
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"status":"ok","music_model":"ace-music-v1-flash"}`))}, nil
+		}
+		if r.URL.Path == "/health" && r.URL.Host == "extra-music-ace.test" {
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"status":"ok","backend":"ace-music","model":"ace-music-v1-flash","busy":false}`))}, nil
+		}
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"status":"ok","model":%q,"ok":true,"backend":"tensorfold","context_length":1048576,"core_ready":true,"ready":true,"busy":false,"active":0,"workspace_gib":4.5}`, model)))}, nil
 	})
 	c.client.Transport = transport

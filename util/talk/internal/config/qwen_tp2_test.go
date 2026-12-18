@@ -1,50 +1,38 @@
 package config
 
-import "testing"
+import (
+	"sparktalk/internal/orchestrator"
+	"testing"
+)
 
-func TestQwenTP2MigrationPreservesUserSettings(t *testing.T) {
-	c := Config{}
-	c.Normalize()
-	c.Runtime.BuiltinRevision = 2
-	cat := c.Runtime.Catalog
-	components := cat.Components[:0]
-	for _, x := range cat.Components {
-		if x.ID != "flash-next-tp2" {
-			components = append(components, x)
+func TestQwenTP2PresetRetired(t *testing.T) {
+	for _, active := range []string{"ds41", "flash-next-tp2"} {
+		c := Config{}
+		c.Normalize()
+		c.Runtime.BuiltinRevision = 2
+		c.Runtime.Bundle = active
+		c.Runtime.ActiveBundle = active
+		c.Runtime.AutoStart = true
+		cat := c.Runtime.Catalog
+		cat.Components = append(cat.Components, orchestrator.Component{ID: "flash-next-tp2", Controller: "qwen38-cluster"})
+		cat.Bundles = append(cat.Bundles, orchestrator.Bundle{ID: "flash-next-tp2", Components: []string{"flash-next-tp2", "nemotron-asr"}})
+		c.Normalize()
+		c.Normalize()
+		if _, ok := c.Runtime.Catalog.Bundle("flash-next-tp2"); ok {
+			t.Fatal("retired preset returned")
 		}
-	}
-	cat.Components = components
-	bundles := cat.Bundles[:0]
-	for _, x := range cat.Bundles {
-		if x.ID != "flash-next-tp2" {
-			bundles = append(bundles, x)
+		if _, ok := c.Runtime.Catalog.Component("flash-next-tp2"); ok {
+			t.Fatal("retired component returned")
 		}
-	}
-	cat.Bundles = bundles
-	c.Normalize()
-	c.Normalize()
-	n := 0
-	for _, b := range c.Runtime.Catalog.Bundles {
-		if b.ID == "flash-next-tp2" {
-			n++
-			if b.ContextTokens != 1048576 {
-				t.Fatal("wrong context")
+		want := active
+		if active == "flash-next-tp2" {
+			want = "flash-next"
+			if c.Runtime.AutoStart {
+				t.Fatal("replacement would autostart")
 			}
 		}
-	}
-	for i := range c.Runtime.Catalog.Components {
-		if c.Runtime.Catalog.Components[i].ID == "flash-next-tp2" {
-			c.Runtime.Catalog.Components[i].Name = "User TP2"
+		if c.Runtime.Bundle != want || c.Runtime.ActiveBundle != want {
+			t.Fatal("wrong selection", c.Runtime.Bundle, c.Runtime.ActiveBundle)
 		}
-	}
-	c.Runtime.BuiltinRevision = 2
-	c.Normalize()
-	for _, item := range c.Runtime.Catalog.Components {
-		if item.ID == "flash-next-tp2" && item.Name != "User TP2" {
-			t.Fatal("user component was overwritten")
-		}
-	}
-	if n != 1 {
-		t.Fatalf("got %d TP2 bundles", n)
 	}
 }

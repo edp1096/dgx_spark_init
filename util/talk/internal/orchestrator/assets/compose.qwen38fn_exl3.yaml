@@ -19,7 +19,7 @@ services:
       stack:
         soft: 67108864
         hard: 67108864
-    image: local/sparktalk-qwen38-exl3-tensorfold:db281878-tune1
+    image: local/sparktalk-qwen38-exl3-tensorfold:db281878-tune1-xgr028
     container_name: sparktalk-qwen38fn_exl3
     cpuset: 5-9,15-19
     ports:

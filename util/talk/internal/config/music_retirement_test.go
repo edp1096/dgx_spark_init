@@ -59,3 +59,67 @@ func TestRetiredMusicRemovedWithoutChangingModelSet(t *testing.T) {
 		t.Fatal("retired service still enabled")
 	}
 }
+
+func TestSavedMusicDeploymentMigratesToFlashOnce(t *testing.T) {
+	cat, err := orchestrator.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "extra-music-ace"
+	for i := range cat.Components {
+		item := &cat.Components[i]
+		if item.ID == id {
+			item.Name, item.Model = "ACE-Step 1.5", "ace-turbo"
+			item.Endpoint, item.MemoryGiB = "http://custom-worker:8727", 29
+		}
+	}
+	oldModel, custom := "ace-xl", "스튜디오 음악"
+	b := &cat.Bundles[0]
+	b.Components = append(b.Components, id)
+	if b.Bindings == nil {
+		b.Bindings = make(map[string]orchestrator.Deployment)
+	}
+	b.Bindings[id] = orchestrator.Deployment{Model: &oldModel, Name: &custom}
+	cfg := Config{Runtime: RuntimeConfig{Catalog: &cat, BuiltinRevision: 52}}
+	for range 2 {
+		cfg.Normalize()
+		component, ok := cfg.Runtime.Catalog.Component(id)
+		if !ok || component.Model != "ace-music-v1-flash" || component.Name != "ACE Music v1 Flash" || component.Endpoint != "http://custom-worker:8727" || component.MemoryGiB != 29 {
+			t.Fatal("invalid migrated deployment", component)
+		}
+		bound, ok := cfg.Runtime.Catalog.ResolveComponent(b.ID, id)
+		if !ok || bound.Model != component.Model || bound.Name != custom {
+			t.Fatal("stale model or lost custom label", bound)
+		}
+	}
+}
+
+func TestMusicAndShortsSendToTheAcquiredEndpoint(t *testing.T) {
+	for _, key := range []string{"music-ace", "shorts"} {
+		t.Run(key, func(t *testing.T) {
+			id := "extra-" + key
+			cat, err := orchestrator.LoadCatalog()
+			if err != nil {
+				t.Fatal(err)
+			}
+			shared, private := "http://current:8727", "http://worker:8727"
+			// Update the configuration snapshot without rebuilding its previous lookup indexes.
+			for i := range cat.Components {
+				if cat.Components[i].ID == id {
+					cat.Components[i].Endpoint = shared
+				}
+			}
+			cat.Bundles = []orchestrator.Bundle{
+				{ID: "shared"},
+				{ID: "private", Components: []string{id}, Bindings: map[string]orchestrator.Deployment{id: {Endpoint: &private}}},
+			}
+			cfg := Config{Runtime: RuntimeConfig{Catalog: &cat, Bundle: "private"}}
+			for _, tc := range []struct{ active, want string }{{"", private}, {"shared", shared}, {"private", private}, {"shared", shared}} {
+				cfg.Runtime.ActiveBundle = tc.active
+				if got := cfg.SupportEndpoint(key); got != tc.want {
+					t.Fatalf("active %q resolved to %q, want %q", tc.active, got, tc.want)
+				}
+			}
+		})
+	}
+}

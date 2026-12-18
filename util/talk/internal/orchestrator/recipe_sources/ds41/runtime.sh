@@ -14,9 +14,12 @@ case ${1:-status} in
   action=$1
   bash models.sh 0
   remote "mkdir -p $(quote "$REMOTE_COMPOSE_DIR") && chmod 700 $(quote "$REMOTE_COMPOSE_DIR")"
+  if [[ $action == start ]]; then
+   (umask 077; head -c 32 /dev/urandom | base64 > rank-secret)
+  fi
   tar -czf - --exclude=.git . | remote "tar -xzf - -C $(quote "$REMOTE_COMPOSE_DIR")"
   remote "bash $(quote "$REMOTE_COMPOSE_DIR/manage.sh") check-rank 1"
-  [[ $action == start ]] || { echo 'Verified TensorFold image, 1017 checkpoint, Engram and assets on both hosts'; exit 0; }
+  [[ $action == start ]] || { echo 'Verified TensorFold image, 1214 checkpoint, Engram and assets on both hosts'; exit 0; }
   [[ $(docker inspect -f '{{.State.Running}}' "$HEAD_CONTAINER" 2>/dev/null || true) != true ]] || { echo 'Head rank is already running' >&2; exit 1; }
   [[ $(remote "docker inspect -f '{{.State.Running}}' $(quote "$WORKER_CONTAINER") 2>/dev/null || true") != true ]] || { echo 'Worker rank is already running' >&2; exit 1; }
   docker rm "$HEAD_CONTAINER" >/dev/null 2>&1 || true

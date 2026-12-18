@@ -13,7 +13,10 @@ from speech import analyze, has_tags
 def prepare_voice(item, folder, index, voice):
     raw = folder/f"voice-{index}-raw.wav"
     raw.write_bytes(base64.b64decode(item.pop("audio"), validate=True))
-    target = folder/f"voice-{index}.wav"
+    return _render_voice(item, raw, folder/f"voice-{index}.wav", voice)
+
+
+def _render_voice(item, raw, target, voice):
     tagged = item.get("native_tags", False) or has_tags(item.get("text", ""))
     if tagged and voice['speed'] == 1:
         # Native delivery includes intentional gain and silence changes.
@@ -35,8 +38,8 @@ def prepare_voice(item, folder, index, voice):
     return item
 
 
-def retime_voice(item, folder, index, voice):
-    """Reuse Fish output when a voice-only revision needs bounded pace fitting."""
+def retime_voice(item, folder, index, voice, *, output=None):
+    """Always start from the unmodified Fish recording and its original timing."""
     raw = folder / f"voice-{index}-raw.wav"
     if not raw.exists():
         raise ValueError("음성 속도를 맞출 원본 합성 파일이 없습니다")
@@ -44,8 +47,13 @@ def retime_voice(item, folder, index, voice):
     ratio = item['raw_duration'] / item['duration']
     original['segments'] = [{**s, 'start':s['start']*ratio, 'end':s['end']*ratio} for s in item['segments']]
     original['duration'] = item['raw_duration']
-    original['audio'] = base64.b64encode(raw.read_bytes()).decode()
-    return prepare_voice(original, folder, index, voice)
+    return _render_voice(original, raw, (output or folder)/f"voice-{index}.wav", voice)
+
+
+def _scene_frames(scenes, items):
+    return [math.ceil((item["duration"] + .24) * 24) if scene["narration"].strip()
+            else round((scene.get("duration_seconds") or 1.5) * 24)
+            for scene, item in zip(scenes, items, strict=True)]
 
 
 def narration_fit(scenes, items, target, voice):
@@ -55,7 +63,7 @@ def narration_fit(scenes, items, target, voice):
     intended = target or speech + silent + spoken_scenes*.5
     coverage = speech/max(.01, intended)
     budget = max(1, intended-silent-spoken_scenes*.55)
-    if speech + silent + spoken_scenes*.24 > intended:
+    if speech + silent + spoken_scenes*.24 > intended or sum(_scene_frames(scenes, items)) > round(intended*24):
         status = "too_long"
     elif coverage < voice["min_coverage"] or intended-speech-silent > spoken_scenes*voice["max_gap_seconds"]:
         status = "too_short"
@@ -71,7 +79,7 @@ def timeline(scenes, items, target, voice):
     if fit["status"] != "fit":
         raise ValueError(f"내레이션 길이 검증 실패: {fit['status']} (음성 {fit['narration_seconds']:.1f}초 / 영상 {fit['duration_seconds']:.1f}초)")
     target_frames = round(fit["duration_seconds"]*24)
-    frames = [math.ceil((item["duration"]+.24)*24) if scene["narration"].strip() else round((scene.get("duration_seconds") or 1.5)*24) for scene, item in zip(scenes, items)]
+    frames = _scene_frames(scenes, items)
     voiced = [index for index, scene in enumerate(scenes) if scene["narration"].strip()]
     extra, remainder = divmod(target_frames-sum(frames), len(voiced))
     if extra < 0:
@@ -86,7 +94,7 @@ def timeline(scenes, items, target, voice):
     return result, cursor/24, fit
 
 
-def narration_track(folder, timeline, duration):
+def narration_track(folder, timeline, duration, *, write=True):
     rate = 44100
     data = bytearray(round(duration*rate)*2)
     for index, scene in enumerate(timeline):
@@ -100,13 +108,50 @@ def narration_track(folder, timeline, duration):
         if start+len(pcm) > len(data):
             raise ValueError("음성이 영상 끝에서 잘립니다")
         data[start:start+len(pcm)] = pcm
-    path = folder/"narration.wav"
-    with wave.open(str(path), "wb") as audio:
-        audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(rate); audio.writeframes(data)
+    if write:
+        with wave.open(str(folder/"narration.wav"), "wb") as audio:
+            audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(rate); audio.writeframes(data)
     metrics = analyze(data, rate)
     metrics.pop("hit_cap", None)
     metrics["energy_active_seconds"] = metrics.pop("voiced_seconds")
     return metrics
+
+
+def gap_limit(voice):
+    return voice["max_gap_seconds"] + .25
+
+
+def measured_fit(folder, scenes, items, target, voice):
+    """Count quiet WAV edges and timeline padding together, before accepting a take."""
+    fit = narration_fit(scenes, items, target, voice)
+    if fit["status"] == "fit":
+        spans, duration, _ = timeline(scenes, items, target, voice)
+        metrics = narration_track(folder, spans, duration, write=False)
+        fit["longest_internal_silence"] = metrics["longest_internal_silence"]
+        if fit["longest_internal_silence"] > gap_limit(voice):
+            fit["status"] = "gap_too_long"
+    return fit
+
+
+def pace_options(fit, voice, spoken_count):
+    """Try the usual speech budget, then a tighter frame-safe spacing if needed."""
+    total = fit["duration_seconds"]
+    available = total - fit["explicit_silent_seconds"]
+    minimum = max(total * voice["min_coverage"], available - spoken_count * voice["max_gap_seconds"])
+    maximum = available - spoken_count * (.24 + 1/24)
+    if maximum <= 0:
+        return
+    seen = {round(voice["speed"], 6)}
+    for desired in (fit["desired_narration_seconds"], available - spoken_count * .34):
+        budget = min(maximum, max(minimum, desired))
+        speed = max(.8, min(1.2, voice["speed"] * fit["narration_seconds"] / budget))
+        # The recording already contains the sentence pauses. Preserve their raw
+        # duration so the saved settings would produce the same timing on a retry.
+        pause = voice["sentence_pause"] * voice["speed"] / speed
+        if round(speed, 6) in seen or not .08 <= pause <= .8:
+            continue
+        seen.add(round(speed, 6))
+        yield {**voice, "speed":speed, "sentence_pause":pause}
 
 
 def synth_music(path, duration, music):
@@ -141,16 +186,48 @@ def synth_music(path, duration, music):
         audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(rate);audio.writeframes(pcm)
 
 
-def mux(folder, duration, music):
+def music_gain(music, narration_enabled):
     if music["kind"] == "none":
-        args = ["-i", "render.mp4", "-i", "narration.wav", "-map", "0:v", "-map", "1:a"]
-    else:
+        return 0
+    # The normalized -18 LUFS instrumental is the only audio in caption mode.
+    # Preserve quieter choices relative to the usual 0.22 narration bed.
+    return music["gain"] if narration_enabled else min(1.0, music["gain"] / .22)
+
+
+def mux(folder, duration, music, *, narration_enabled=True):
+    score = music["kind"] != "none"
+    if score:
         if music["kind"] == "generated":
             if not (folder/"bgm.wav").is_file():
                 raise ValueError("생성한 BGM 파일이 없습니다")
         else:
             synth_music(folder/"bgm.wav", duration, music)
-        gain = music["gain"]
-        filters = f"[1:a]asplit=2[voice][side];[2:a]volume={gain}[music];[music][side]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=250[bed];[voice][bed]amix=inputs=2:normalize=0[a]"
-        args = ["-i", "render.mp4", "-i", "narration.wav", "-i", "bgm.wav", "-filter_complex", filters, "-map", "0:v", "-map", "[a]"]
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *args, "-c:v", "copy", "-c:a", "aac", "-t", str(duration), "-movflags", "+faststart", "final.mp4"], cwd=folder, check=True)
+    gain = music_gain(music, narration_enabled)
+    # Never import sound from a source clip or from an earlier render.
+    args = ["-i", "render.mp4"]
+    tracks = ["-map", "0:v:0"]
+    if narration_enabled and score:
+        # Keep both music channels when mixing the 44.1 kHz mono narrator.
+        filters = (
+            "[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,asplit=2[voice][side];"
+            f"[2:a]aresample=48000,volume={gain}[music];"
+            "[music][side]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=250[bed];"
+            "[voice][bed]amix=inputs=2:normalize=0[a]"
+        )
+        args += ["-i", "narration.wav", "-i", "bgm.wav"]
+        args += ["-filter_complex", filters]
+        tracks += ["-map", "[a]"]
+    elif narration_enabled or score:
+        args += ["-i", "narration.wav" if narration_enabled else "bgm.wav"]
+        tracks += ["-map", "1:a:0"]
+        if score and gain != 1:
+            args += ["-af", f"volume={gain}"]
+    else:
+        args += ["-an"]
+    args += tracks
+    if narration_enabled or score:
+        args += ["-c:a", "aac"]
+    if music["kind"] == "generated":
+        args += ["-ar", "48000", "-ac", "2", "-b:a", "192k"]
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *args, "-c:v", "copy", "-t", str(duration),
+                    "-movflags", "+faststart", "final.mp4"], cwd=folder, check=True)

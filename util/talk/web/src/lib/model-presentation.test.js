@@ -25,3 +25,12 @@ test('unsaved weight edits use the same metadata choices as preparation', () => 
  assert.equal(modelWeightSummary(component),'Abliterated · EXL3 3bit');
  assert.equal(modelWeightSummary({}), '');
 });
+
+test('shared model IDs still distinguish the selected MTP weights', () => {
+ const model = 'qwen38fn_exl3';
+ const weights = ['abliterated', 'sc268', 'sc268-mtp4'].map(id => ({id, model_id:model}));
+ const component = {model, model_presentation:{selected_variant:'sc268-mtp4', weights}};
+ assert.equal(selectedModelWeight(component).id, 'sc268-mtp4');
+ component.runtime_options = {MODEL_VARIANT:'sc268'};
+ assert.equal(selectedModelWeight(component).id, 'sc268');
+});

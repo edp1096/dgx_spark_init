@@ -296,6 +296,7 @@
     if (tool.name === 'document_generate') return '문서 생성';
     if (tool.name === 'media_import') return '미디어 가져오기';
     if (tool.name === 'video_generate') return '영상 생성';
+    if (tool.name === 'music_generate') return '음악 생성';
     if (tool.name === 'clip_produce') return '사진 편집·영상 제작';
     if (tool.name === 'clip_manage') return '사진 영상 작업 관리';
     if (tool.name === 'shorts_generate') return '쇼츠 제작';

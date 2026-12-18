@@ -1,4 +1,6 @@
 import array
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +17,36 @@ def pcm(seconds, voiced=True):
 
 
 class AudioTests(unittest.TestCase):
+    def test_hyperframes_uses_scoped_ffmpeg_thread_limits_and_keeps_arguments(self):
+        import render
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            binary = folder/"fake ffmpeg's path"
+            binary.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            binary.chmod(0o700)
+            wrappers = []
+            def check(directory, job_id, env):
+                wrapper = Path(env["HYPERFRAMES_FFMPEG_PATH"])
+                wrappers.append(wrapper)
+                self.assertEqual(os.environ["HYPERFRAMES_FFMPEG_PATH"], str(binary))
+                self.assertEqual(directory, folder)
+                args = subprocess.check_output([str(wrapper), "-i", "my video.mp4"], text=True)
+                self.assertEqual(args.splitlines(), ["-cpucount", "2", "-filter_threads", "1",
+                                                     "-filter_complex_threads", "1", "-i", "my video.mp4"])
+            with patch.dict(os.environ, HYPERFRAMES_FFMPEG_PATH=str(binary)), patch.object(render, "_render_frames", check):
+                render.render_frames(folder, "test")
+            self.assertFalse(wrappers[0].exists())
+
+    def test_failed_frame_extraction_reports_stage_without_accepting_missing_media(self):
+        import render
+        process = MagicMock()
+        process.stdout = ['[WARN] Video extraction produced typed source failures {"code":"VIDEO_SOURCE_UNRENDERABLE"}\n']
+        process.wait.return_value = 1
+        with patch.object(render.subprocess, "Popen", return_value=process) as popen:
+            with self.assertRaisesRegex(RuntimeError, "프레임을 추출"):
+                render._render_frames(Path("/tmp"), "test", {})
+        self.assertIn("--no-best-effort", popen.call_args.args[0])
+
     def test_redesign_rejects_unchanged_direction(self):
         from pipeline import check_redesign_brief
         project = store.Project(session_id="session", title="제목")

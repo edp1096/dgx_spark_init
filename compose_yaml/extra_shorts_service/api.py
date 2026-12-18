@@ -23,7 +23,8 @@ import voice_tools
 import voice_jobs
 import voice_library
 import voice_api
-from spec import Plan, Artwork
+from spec import MUSIC_MODEL, Plan, Artwork
+from quote_script import Quotation
 
 stopping = threading.Event()
 TALK = os.environ.get("SHORTS_TALK_ENDPOINT", "http://127.0.0.1:8585").rstrip("/")
@@ -144,7 +145,7 @@ async def bounded_voice_upload(request, call_next):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "0.6.0", "renderers": ["hyperframes", "manim", "lottie", "svg"], "durable_jobs": True, "model_authored_templates": True, "reviewed_image_to_video": True, "native_tag_delivery": True}
+    return {"status": "ok", "version": "0.6.0", "music_model": MUSIC_MODEL, "renderers": ["hyperframes", "manim", "lottie", "svg"], "durable_jobs": True, "model_authored_templates": True, "reviewed_image_to_video": True, "native_tag_delivery": True}
 
 
 @app.get("/v1/runtime/memory")
@@ -203,11 +204,9 @@ def clip_file(job_id:str,name:str):
 
 @app.post("/v1/projects")
 def create(project: store.Project):
-    if not project.scenes and not project.brief.strip():
+    if not project.scenes and not project.plan and not project.brief.strip():
         raise HTTPException(422, "주제 또는 대본을 입력하세요")
     try:
-        if project.plan is not None:
-            project.plan = Plan.model_validate(project.plan).model_dump()
         return store.create(project)
     except (ValueError, KeyError) as error:
         raise HTTPException(422, str(error)) from error
@@ -315,6 +314,10 @@ class ProjectRequest(BaseModel):
     job_id: str = ""
     brief: str = ""
     title: str = "Shorts"
+    bgm: bool | None = None
+    narration_enabled: bool | None = None
+    verified_quotes: list[Quotation] | None = Field(default=None, max_length=16)
+    narrators: list[str] | None = Field(default=None, max_length=4)
     template_id: str = ""
     design_mode: Literal["redesign", "preserve"] = "redesign"
     asset_ids: list[str] = Field(default_factory=list)
@@ -330,15 +333,18 @@ def project_tool(request: ProjectRequest):
             return {"authoring": "Local model writes CSS, HTML/SVG overlays and GSAP code; no fixed visual theme", "contract": authoring.CONTRACT,
                     "assets": ["AI images/video via Talk", "conversation images", "LottieFiles verified free imports", "original Lottie JSON", "original SVG", "reuse prior project scenes"],
                     "templates": ["create", "inspect", "save from project", "list", "apply by template_id"],
-                    "workflow": ["plan", "asset selection", "speech and duration fit", "model-authored template", "browser audit", "local VLM review", "repair", "preview", "render"],
+                    "workflow": ["plan", "asset selection", "speech or frame-timed captions", "model-authored template", "browser audit", "local VLM review", "repair", "preview", "render"],
+                    "narration_enabled": "Default true. Set false for timed captions with music, also set bgm=false for silent video.",
                     "voice": {"presets": [v["id"] for v in voice_catalog.catalog()], "catalog": voice_catalog.public_catalog(), "tool": "shorts_voices", "speed": [.8, 1.2], "sentence_pause": [.08, .8]},
-                    "music": ["none", "generated: ACE-Step Turbo / XL Base", "explicit legacy synth_keys / synth_pad"],
+                    "music": ["generated: ACE-Music V1 Flash instrumental, 48 kHz stereo", "none on request", "explicit legacy synth_keys / synth_pad"],
                     "limits": {"seconds": 120, "scenes": 16, "commercial_assets": "Verify source-page license; preserve source and attribution"},
                     "plan_schema": Plan.model_json_schema(), "artwork_schema": Artwork.model_json_schema()}
         if request.action == "draft":
-            plan = Plan.model_validate(request.plan).model_dump() if request.plan else None
             return store.create(store.Project(session_id=request.session_id, title=request.title, brief=request.brief,
-                                             duration_seconds=request.duration_seconds or 60, preview_only=True, template_id=request.template_id, design_mode=request.design_mode, asset_ids=request.asset_ids, plan=plan))
+                                             duration_seconds=request.duration_seconds or 60, preview_only=True, bgm=request.bgm is not False,
+                                             narration_enabled=request.narration_enabled is not False,
+                                             narrators=request.narrators or [], verified_quotes=request.verified_quotes or [],
+                                             template_id=request.template_id, design_mode=request.design_mode, asset_ids=request.asset_ids, plan=request.plan))
         if request.action == "list":
             return {"jobs": [{key:value for key,value in job.items() if key!="project"} for job in store.list_jobs(request.session_id)[:20]]}
         job = store.get(request.job_id)
@@ -360,6 +366,16 @@ def project_tool(request: ProjectRequest):
         if request.action in ("revise", "preview"):
             data = dict(job["project"])
             data.update(source_job_id=request.job_id, voice_only=False, scenes=[], plan=request.plan, preview_only=request.preview_only or request.action == "preview", design_mode=request.design_mode)
+            if request.verified_quotes is not None:
+                data["verified_quotes"] = request.verified_quotes
+            if request.bgm is None:
+                data.pop("bgm",None)  # Resolve from the parent's actual rendered score.
+            else:
+                data["bgm"] = request.bgm
+            if request.narration_enabled is not None:
+                data["narration_enabled"] = request.narration_enabled
+            if request.narrators is not None:
+                data["narrators"] = request.narrators
             if request.design_mode == "redesign":
                 data["template_id"] = request.template_id
             if request.brief:

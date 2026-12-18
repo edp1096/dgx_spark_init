@@ -61,7 +61,7 @@ func inferTensorFoldProgress(logs string) progressInfo {
 		return progressInfo{Key: "pool", Phase: "TensorFold 가중치 적재 완료", Detail: "1M 컨텍스트용 FP8 KV와 비전·엔그램을 연결합니다.", Progress: .8}
 	}
 	if strings.Contains(logs, "rank 0 of 2 up") {
-		return progressInfo{Key: "weights", Phase: "TensorFold EXL3 가중치 적재", Detail: "두 대의 연결을 확인했습니다. 준비된 1017 가중치를 읽습니다.", Progress: .25}
+		return progressInfo{Key: "weights", Phase: "TensorFold EXL3 가중치 적재", Detail: "두 대의 연결을 확인했습니다. 준비된 1214 가중치를 읽습니다.", Progress: .25}
 	}
 	return progressInfo{Key: "container", Phase: "TensorFold 두 대 연결", Detail: "엔진과 CX7 통신을 준비합니다.", Progress: .05}
 }

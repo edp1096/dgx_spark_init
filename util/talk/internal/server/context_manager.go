@@ -119,7 +119,10 @@ func (s *Server) buildContext(ctx context.Context, sessionID string, items []db.
 			return nil, state, err
 		}
 	}
-	registry := newCompletionToolRegistryForContext(ctx, s, sessionID, cfg.Tools, contextToolsEnabled(ctx, cfg.Tools.Enabled), func(db.Attachment) error { return nil })
+	registry := newCompletionToolRegistryForContext(turnToolContext(ctx, model, messages), s, sessionID, cfg.Tools, contextToolsEnabled(ctx, cfg.Tools.Enabled), func(db.Attachment) error { return nil })
+	if _, err := registry.addWorkflowStart(s, cfg.Tools.SkillsEnabled, messages); err != nil {
+		return nil, state, err
+	}
 	_, skillErr := registry.selectSkills(context.Background(), messages)
 	if skillErr != nil {
 		return nil, state, skillErr

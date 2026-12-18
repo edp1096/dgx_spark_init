@@ -59,6 +59,23 @@ func (s *Server) documentTaskAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) == 1 && r.Method == "GET" {
 		view := s.documentResultView(run)
+		if r.URL.Query().Get("progress") == "1" {
+			// The PDF status page only needs counters. Do not load the entire
+			// book or transmit translated text and evidence on every poll.
+			d := run.Document
+			progress := map[string]any{"kind": d.Kind, "phase": d.Phase, "error": d.Error,
+				"completed": d.Completed, "total": d.Total, "active_units": d.ActiveUnits,
+				"current_chapter": d.CurrentChapter, "budget_reached": documentBudgetReached(d)}
+			if d.Terms != nil {
+				progress["terms_checked"], progress["terms_total"] = d.Terms.Checked, len(d.Terms.Cases)
+				if lang := d.Terms.Language; lang != nil {
+					progress["language_checked"], progress["language_total"] = lang.Checked, len(lang.Records)
+				}
+			}
+			view["document"] = progress
+			writeJSON(w, 200, view)
+			return
+		}
 		units, e := s.db.DocumentUnits(session, id)
 		if e != nil {
 			http.Error(w, e.Error(), 500)

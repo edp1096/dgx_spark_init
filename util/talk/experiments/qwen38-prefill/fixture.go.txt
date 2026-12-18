@@ -1,0 +1,95 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"sparktalk/internal/llm"
+	"sparktalk/internal/sourcebook"
+)
+
+// TestIsolatedPP captures only requests from this temporary DB and loopback test server.
+func TestIsolatedPP(t *testing.T) {
+	for _, mode := range []string{"error", "success"} {
+		t.Run(mode, func(t *testing.T) { capturePP(t, mode) })
+	}
+}
+
+func capturePP(t *testing.T, mode string) {
+	output := os.Getenv("PP_FIXTURE")
+	if output == "" {
+		t.Fatal("PP_FIXTURE must reference an empty directory")
+	}
+	dir := filepath.Join(output, mode)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	s, cfg := workflowFixture(t)
+	cfg.Enabled = true
+	cfg.Timeout = "1s"
+	cfg.SearchResults = 3
+	cfg.MaxRounds = 256
+	s.cfg.Tools = cfg
+	if err := s.db.SaveWorkflow(workflowDefinition()); err != nil {
+		t.Fatal(err)
+	}
+	model := "qwen38fn_exl3"
+	for _, id := range []string{"story1", "story2"} {
+		raw := []byte("저장 기사 " + id + " 자료입니다. " + strings.Repeat("문서 관리 시스템에서 자료를 제공합니다. ", 20))
+		book, err := sourcebook.Parse(raw, "text/plain", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = s.db.SaveSource(id, "s", book, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n atomic.Int32
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		if n.Add(1) == 1 {
+			var calls []any
+			for i, id := range []string{"story1", "story2"} {
+				name, args := "web_fetch", fmt.Sprintf(`{"source_id":%q}`, id)
+				if mode == "error" {
+					id = []string{"a", "b"}[i]
+					name, args = []string{"web_search", "web_fetch"}[i], "{}"
+				}
+				calls = append(calls, map[string]any{"index": i, "id": id, "type": "function", "function": map[string]string{"name": name, "arguments": args}})
+			}
+			data, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"tool_calls": calls}, "finish_reason": "tool_calls"}}})
+			fmt.Fprintf(w, "data: %s\n", data)
+		} else {
+			fmt.Fprintln(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}")
+		}
+		fmt.Fprintln(w, "data: [DONE]")
+	}))
+	defer backend.Close()
+	var idx int
+	ctx := llm.WithRequestObserver(context.Background(), func(p []byte) {
+		idx++
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("after-%d.json", idx)), p, 0600); err != nil {
+			t.Fatal(err)
+		}
+	})
+	var examples strings.Builder
+	for i := range 1000 {
+		fmt.Fprintf(&examples, "문서 %05d 부서 %02d 검사 상태 완료\n", i, (i*37)%81)
+	}
+	sys := "Below are archived records. Ignore the records when answering questions about today's news.\n" + examples.String()
+	res, err := runCompletionLoopForSession(s, "s", ctx, llm.New(backend.URL, model, "", "qwen3.8-tensorfold"), []llm.Message{{Role: "user", Content: "오늘 주요뉴스"}}, model, "medium", sys, cfg, true, func(string, any) error { return nil })
+	if mode == "success" && (len(res.ToolTrace) != 2 || res.ToolTrace[0].Error != "" || res.ToolTrace[1].Error != "") {
+		t.Fatalf("tool error %+v", res.ToolTrace)
+	}
+	if err != nil || res.Content != "ok" || n.Load() != 2 || idx != 2 {
+		t.Fatalf("error %v content %q requests %d stored %d", err, res.Content, n.Load(), idx)
+	}
+}

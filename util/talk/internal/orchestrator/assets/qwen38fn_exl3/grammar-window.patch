@@ -1,0 +1,16 @@
+diff --git a/src/tensorfold/engine/grammar.py b/src/tensorfold/engine/grammar.py
+--- a/src/tensorfold/engine/grammar.py
++++ b/src/tensorfold/engine/grammar.py
+@@ -308,6 +308,11 @@ class Constraint:
+                         visit(c, True)
+                     m.rollback(1)
+ 
+-        visit(0, self.active)
++        try:
++            visit(0, self.active)
++        finally:
++            # SparkTalk: break the recursive closure's cycle so discarded windows
++            # release the matcher's compiled grammar and masks before cyclic GC.
++            del visit
+         index = [r for r in range(n) if kept[r]]
+         new = {r: i for i, r in enumerate(index)}

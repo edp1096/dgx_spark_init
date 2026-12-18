@@ -57,6 +57,13 @@ func materializeBuildAssets(ctx context.Context, host Host, name, directory stri
 		if err != nil {
 			return err
 		}
+		// Ninja compares the bind-mounted CUDA source's mtime with its object
+		// file. Rewriting identical bytes would recompile it on every restart.
+		if filepath.Ext(target) == ".cu" {
+			if _, err := executeHost(ctx, host, content, "cmp", "-s", "-", target); err == nil {
+				return nil
+			}
+		}
 		_, err = executeHost(ctx, host, content, "sh", "-c", `umask 077; cat > "$1"`, "sh", target)
 		return err
 	})

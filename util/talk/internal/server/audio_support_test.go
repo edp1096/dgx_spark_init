@@ -13,7 +13,7 @@ func TestExcludedAudioRejectsRequestsBeforeAnyWorkerCall(t *testing.T) {
 		t.Errorf("excluded worker called: %s", r.URL.Path)
 		http.Error(w, "unexpected", 500)
 	})
-	for _, bundle := range []string{"flash-next-fp4-local", "flash-next-tp2", "glm53-worker-extra", "ds41"} {
+	for _, bundle := range []string{"flash-next-fp4-local", "glm53-worker-extra", "ds41"} {
 		s.cfg.Runtime.ActiveBundle = bundle
 		for _, route := range []string{"/api/shorts/music", "/api/shorts/speech"} {
 			w := httptest.NewRecorder()
@@ -33,7 +33,7 @@ func TestExcludedAudioRejectsRequestsBeforeAnyWorkerCall(t *testing.T) {
 		if !strings.Contains(strings.Join(reg.prompts, "\n"), "excluded") {
 			t.Fatal("missing explanation", bundle)
 		}
-		if _, err := s.generateMusic(context.Background(), musicRequest{Model: "ace-xl", Prompt: "calm piano music", Duration: 75}); err == nil || !strings.Contains(err.Error(), "제외") {
+		if _, err := s.generateMusic(context.Background(), musicRequest{Model: musicModelID, Prompt: "calm piano music", Duration: 75}); err == nil || !strings.Contains(err.Error(), "제외") {
 			t.Fatal(bundle, err)
 		}
 		if _, err := s.shortsSpeech(context.Background(), shortsRequest{Texts: []string{"안녕하세요"}}); err == nil || !strings.Contains(err.Error(), "제외") {

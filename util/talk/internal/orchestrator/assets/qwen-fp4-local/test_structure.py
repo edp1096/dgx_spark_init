@@ -1,4 +1,6 @@
+import json
 import unittest
+from importlib.metadata import version
 import tf_structure as f
 from tokenizers import Tokenizer
 
@@ -7,6 +9,23 @@ class Masks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.tok=Tokenizer.from_file(MODEL+'/tokenizer.json')
     def ids(self,text):return self.tok.encode(text,add_special_tokens=False).ids
+    def test_only_compiler_caches_translation_schemas(self):
+        self.assertEqual(version('xgrammar'), '0.2.8')
+        compiler, _ = f.compiler(MODEL)
+        self.assertEqual(compiler.cache_limit_bytes, 256 << 20)
+        ids = [f'p{i:06d}' for i in range(1, 263)]
+        text = json.dumps({'type': 'object', 'required': ids, 'additionalProperties': False,
+                           'properties': {key: {'type': 'string'} for key in ids}})
+        compiler.clear_cache()
+        try:
+            for _ in range(2):
+                compiled = f.compile_schema(MODEL, 'json_schema', text)
+                self.assertLess(compiled.memory_size_bytes, compiler.cache_limit_bytes)
+                self.assertGreater(compiler.get_cache_size_bytes(), 0)
+                # The next call must repopulate the compiler after eviction.
+                compiler.clear_cache()
+        finally:
+            compiler.clear_cache()
     def test_integer_schema_and_eos(self):
         schema='{"type":"object","properties":{"answer":{"type":"integer"}},"required":["answer"],"additionalProperties":false}'
         state=f.create(MODEL,'json_schema',schema)

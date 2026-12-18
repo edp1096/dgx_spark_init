@@ -19,10 +19,11 @@ import (
 )
 
 type SystemMemory struct {
-	TotalGiB     float64 `json:"total_gib"`
-	UsedGiB      float64 `json:"used_gib"`
-	AvailableGiB float64 `json:"available_gib"`
-	FreeGiB      float64 `json:"free_gib"`
+	TotalGiB             float64 `json:"total_gib"`
+	UsedGiB              float64 `json:"used_gib"`
+	AvailableGiB         float64 `json:"available_gib"`
+	FreeGiB              float64 `json:"free_gib"`
+	cleanInactiveFileGiB float64
 }
 
 type ComponentStatus struct {
@@ -115,6 +116,7 @@ type memoryPlan struct {
 	FreedGiB           float64
 	RequiresCUDAStart  bool
 	MinimumCUDAFreeGiB float64
+	embeddingOnly      bool
 }
 
 func NewController() (*Controller, error) {
@@ -297,7 +299,7 @@ func (c *Controller) StartBundle(ctx context.Context, bundleID string, reserveGi
 	err := c.checkBundleStart(ctx, bundle, reserveGiB)
 	var coldCache *cudaStartMemoryError
 	if errors.As(err, &coldCache) {
-		if attempted, reclaimErr := c.reclaimGLMStartupCache(ctx, bundle); attempted {
+		if attempted, reclaimErr := c.reclaimClusterStartupCache(ctx, bundle); attempted {
 			err = reclaimErr
 			if err == nil {
 				err = c.checkBundleStart(ctx, bundle, reserveGiB)
@@ -334,7 +336,7 @@ func (c *Controller) checkBundleStart(ctx context.Context, bundle Bundle, reserv
 	if err := c.validateBundleStartupMemory(bundle, c.startupMemory(), plan, c.localMemoryReserve(bundle, reserveGiB)); err != nil {
 		return err
 	}
-	return c.checkRemoteMemory(ctx, bundle, reserveGiB)
+	return c.checkRemoteMemory(ctx, bundle, reserveGiB, true)
 }
 
 func (c *Controller) StopBundle(bundleID string) error {
@@ -704,7 +706,7 @@ func (c *Controller) waitForBundleHeadroom(bundle Bundle, reserveGiB float64, ph
 		plan := c.bundleMemoryPlan(context.Background(), bundle)
 		lastErr = c.validateBundleStartupMemory(bundle, memory, plan, c.localMemoryReserve(bundle, reserveGiB))
 		if lastErr == nil {
-			lastErr = c.checkRemoteMemory(context.Background(), bundle, reserveGiB)
+			lastErr = c.checkRemoteMemory(context.Background(), bundle, reserveGiB, false)
 		}
 		c.updateOperation("", progressInfo{
 			Key:      "memory:" + phase,
@@ -747,6 +749,11 @@ func (c *Controller) startAndWaitContext(parent context.Context, component Compo
 	}
 	ctx, cancel := context.WithTimeout(parent, commandTimeout+max(5*time.Minute, time.Duration(component.StartupTimeoutSeconds)*time.Second))
 	defer cancel()
+	// Never recreate a running worker on an identity mismatch or a startup probe failure.
+	if c.localFlashWorker(component) && c.componentRunning(ctx, component) {
+		_, err := c.probeHealth(ctx, component)
+		return err
+	}
 	if c.isHealthy(ctx, component) {
 		err := c.checkSGLangCapacity(ctx, component)
 		var capacity *modelCapacityError
@@ -819,8 +826,17 @@ func estimateFlashNextWeightProgress(info progressInfo, elapsed time.Duration) p
 
 func (c *Controller) componentStatus(ctx context.Context, component Component, gpuByPID map[int]float64) ComponentStatus {
 	status := c.observedStatus(ctx, component)
+	if component.Controller == "ds41-cluster" && c.local(component) {
+		if _, cache, err := c.runtimeHostPaths(component); err == nil {
+			status.Component = component.WithInstalledOverlay(c.host(component.Host), cache)
+		}
+	}
 	if component.Controller == "compose" && c.local(component) {
 		status.RequestMemoryGiB, _ = supportRequestMemoryGiB(component)
+	}
+	if status.Status == "running" && component.Role == "llm" && component.Controller == "compose" && !c.local(component) {
+		status.GPUMemoryGiB, status.HostMemoryGiB, status.MemoryMeasured = measureRemoteLLM(ctx, c.host(component.Host), component.Container)
+		status.ResidentMemoryGiB = status.GPUMemoryGiB + status.HostMemoryGiB
 	}
 	if status.Status == "running" && c.local(component) {
 		for _, pid := range containerPIDs(ctx, component.Container) {
@@ -869,21 +885,25 @@ func (c *Controller) httpHealthy(ctx context.Context, component Component) bool 
 		return false
 	}
 	defer response.Body.Close()
+	if c.localFlashWorker(component) {
+		return response.StatusCode == http.StatusOK && checkFlashWorker(component, response.Body) == nil
+	}
 	if component.ProgressKind == "tensorfold" {
 		var state struct {
-			OK      bool   `json:"ok"`
-			Backend string `json:"backend"`
-			Context int    `json:"context_length"`
-			Status  string `json:"status"`
-			Model   string `json:"model"`
-			Warming bool   `json:"warming"`
+			OK          bool            `json:"ok"`
+			Backend     string          `json:"backend"`
+			Context     int             `json:"context_length"`
+			Status      string          `json:"status"`
+			Model       string          `json:"model"`
+			Warming     bool            `json:"warming"`
+			EXL3Profile qwenEXL3Profile `json:"exl3_profile"`
 		}
 		if response.StatusCode != http.StatusOK || json.NewDecoder(response.Body).Decode(&state) != nil {
 			return false
 		}
 		switch component.ComposeAsset {
-		case "compose.qwen38fn_exl3.yaml":
-			return state.OK && state.Backend == "tensorfold" && state.Context == 1048576
+		case qwenEXL3Compose:
+			return state.OK && state.Backend == "tensorfold" && state.Context == 1048576 && state.EXL3Profile.matches(component)
 		case "compose.qwen-fp4-local.yaml":
 			return state.Status == "ok" && state.Model == component.Model && !state.Warming
 		}
@@ -1030,11 +1050,19 @@ func parseSystemMemory(data []byte) SystemMemory {
 		values[strings.TrimSuffix(fields[0], ":")] = value * 1024
 	}
 	total, available := values["MemTotal"], values["MemAvailable"]
+	// File cache is already included in MemAvailable. Record a conservative
+	// subset separately, only for the small embedding worker's CUDA check.
+	var clean uint64
+	dirty := values["Dirty"] + values["Writeback"]
+	if inactive := values["Inactive(file)"]; inactive > dirty && available > values["MemFree"] {
+		clean = min(inactive-dirty, available-values["MemFree"])
+	}
 	return SystemMemory{
-		TotalGiB:     bytesToGiB(total),
-		UsedGiB:      bytesToGiB(total - available),
-		AvailableGiB: bytesToGiB(available),
-		FreeGiB:      bytesToGiB(values["MemFree"]),
+		cleanInactiveFileGiB: bytesToGiB(clean),
+		TotalGiB:             bytesToGiB(total),
+		UsedGiB:              bytesToGiB(total - available),
+		AvailableGiB:         bytesToGiB(available),
+		FreeGiB:              bytesToGiB(values["MemFree"]),
 	}
 }
 
@@ -1087,6 +1115,45 @@ func containerPIDs(ctx context.Context, container string) []int {
 type cudaStartMemoryError struct{ message string }
 
 func (e *cudaStartMemoryError) Error() string { return e.message }
+
+// Release only clean, file-backed pages of the idle 1214 model and Engram.
+// Never drop machine-wide caches or alter the minimum memory reserve.
+func (c *Controller) reclaimClusterStartupCache(ctx context.Context, bundle Bundle) (bool, error) {
+	for _, x := range c.Catalog().ModelComponents(bundle.ID) {
+		if x.Controller != "ds41-cluster" {
+			continue
+		}
+		_, cache, err := c.runtimeHostPaths(x)
+		if err != nil {
+			return true, err
+		}
+		for rank, id := range []string{x.Host, x.WorkerHost} {
+			mem, err := c.hostMemory(ctx, id)
+			if err != nil {
+				return true, err
+			}
+			if mem.FreeGiB >= minimumCUDAImmediateFreeGiB {
+				continue
+			}
+			host := c.host(id)
+			if rank == 1 && host.ModelCache != "" {
+				cache = host.ModelCache
+			}
+			c.updateOperation("", progressInfo{Key: "reclaim:" + id, Phase: "DeepSeek 기동용 파일 캐시 반환", Detail: id, Progress: .01})
+			_, err = executeHost(ctx, host, nil, "python3", "-c", `import os,sys,pathlib
+root=pathlib.Path(sys.argv[1])/'tensorfold/deepseek-v41-flash-1214'
+tables=pathlib.Path.home()/'.cache/dsv41-tensorfold'/('engram-1589ebaa-r'+sys.argv[2])
+for file in [*tables.glob('engram-*.bin'),*root.glob('models/yaqa*/*.safetensors'),*root.glob('models/micachi*/*.safetensors'),*root.glob('models/joaosump*/*.safetensors'),*root.glob('prepared/*/**/*')]:
+    if file.is_symlink() or not file.is_file(): continue
+    with file.open('rb') as f: os.posix_fadvise(f.fileno(),0,0,os.POSIX_FADV_DONTNEED)`, cache, strconv.Itoa(rank))
+			if err != nil {
+				return true, fmt.Errorf("%s DeepSeek 캐시 반환 실패: %w", id, err)
+			}
+		}
+		return true, nil
+	}
+	return c.reclaimGLMStartupCache(ctx, bundle)
+}
 
 func (c *Controller) reclaimGLMStartupCache(ctx context.Context, bundle Bundle) (bool, error) {
 	hosts := map[string]bool{}

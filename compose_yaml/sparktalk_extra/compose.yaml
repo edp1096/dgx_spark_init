@@ -223,7 +223,7 @@ services:
       start_period: 10s
 
   shorts:
-    image: sparktalk-extra-shorts:0.4.1
+    image: sparktalk-extra-shorts:0.4.12
     build:
       context: ../extra_shorts_service
       dockerfile: Dockerfile
@@ -267,7 +267,7 @@ services:
     - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/voices:/opt/fish/user-voices:ro
 
   music-ace:
-    image: sparktalk-music-ace:0.1.1
+    image: sparktalk-music-ace:1.0.0
     build:
       context: ../music_studio
       dockerfile: Dockerfile.ace
@@ -280,13 +280,13 @@ services:
     mem_limit: 32g
     memswap_limit: 32g
     environment:
-      MUSIC_BACKEND: ace
+      MUSIC_BACKEND: ace-music
       MUSIC_PORT: "8727"
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
-      ACESTEP_CHECKPOINTS_DIR: /models/ace
+      ACEMUSIC_COMPILE: "0"
     volumes:
-      - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/music-studio:/models:ro
+      - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/music-studio/ace-music-v1-flash:/models/ace-music-v1-flash:ro
 
 
 volumes:

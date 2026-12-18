@@ -222,6 +222,22 @@
             <datalist id="settings-reasoning-levels">{#each modelProfile.reasoningLevels as level}<option value={level}></option>{/each}</datalist>
           {/if}
         </fieldset>
+        {#if modelProfile.family === 'deepseek-v4' && settings.model.deepseek_penalties}
+          <fieldset>
+            <legend><span>DeepSeek 반복 억제</span> <SettingsHelp title="DeepSeek 반복 억제">
+              <p>반복 감지와 한 차례 자동 복구는 패널티를 꺼도 동작합니다. 반복 복구 시에만 적용하면 정상적인 첫 답변은 그대로 유지됩니다.</p>
+              <p>반복 패널티는 입력과 출력에 나온 토큰의 점수를 조정합니다. 빈도 패널티는 생성한 토큰이 나올 때마다 누적됩니다. 값을 높이면 긴 번역과 코드에 필요한 반복도 줄어들 수 있습니다.</p>
+              <p>두 값은 지원이 확인된 TensorFold DeepSeek 일반 대화에만 적용됩니다. 중립값은 각각 1과 0입니다.</p>
+            </SettingsHelp></legend>
+            <label class="settings-field-row"><span>패널티 적용</span><Select bind:value={settings.model.deepseek_penalties.mode} aria-label="DeepSeek 패널티 적용">
+              <option value="off">꺼짐</option><option value="retry">반복 복구 시에만</option><option value="always">매 요청</option>
+            </Select></label>
+            {#if settings.model.deepseek_penalties.mode !== 'off'}
+              <label class="settings-field-row settings-number-row"><span>반복 패널티</span><input type="number" min="0.01" step="0.01" required bind:value={settings.model.deepseek_penalties.repetition_penalty} /></label>
+              <label class="settings-field-row settings-number-row"><span>빈도 패널티</span><input type="number" min="-2" max="2" step="0.01" required bind:value={settings.model.deepseek_penalties.frequency_penalty} /></label>
+            {/if}
+          </fieldset>
+        {/if}
         <fieldset class="context-settings">
           <legend><span>지능형 문맥 관리</span> <SettingsHelp title="지능형 문맥 관리"><p>문맥 한도는 실행 중인 모델 서버가 지원하는 값 이내로 설정하세요. 0이면 서버에서 자동 감지합니다.</p><p>입력 예산 = 문맥 한도 − 최대 출력 − 안전 여유. 입력 예산에 자동 정리 시작 비율(50~95%)을 곱한 지점에서 오래된 원문을 요약합니다.</p><p>최대 출력은 생각 과정을 포함한 한 번의 응답 상한입니다. 최근 원문 유지와 이미지 추정값도 토큰 단위입니다.</p><p>대화와 첨부 원본은 보관되며, 모델로 보내는 활성 문맥만 정리합니다.</p></SettingsHelp></legend>
           <label class="check"><input type="checkbox" bind:checked={settings.context.enabled} /> 오래된 원문을 구조화 요약으로 전환</label>
@@ -408,7 +424,7 @@
           <RuntimeSetEditor bind:catalog={settings.runtime.catalog} initialSelection={settings.runtime.bundle} />
         </div>
         {#if systemSection === 'services'}<SupportServices bind:settings onstatus={rows => { serviceHealth = { ...serviceHealth, extra: Object.fromEntries(rows.map(row => [row.key, { status: row.health === 'online' ? 'ok' : row.health, enabled: row.enabled }])) }; }} />{/if}
-        <div class="settings-section" hidden={systemSection !== 'downloads'}><ModelDownloads catalog={settings.runtime.catalog} /></div>
+        <div class="settings-section" hidden={systemSection !== 'downloads'}><ModelDownloads catalog={settings.runtime.catalog} activeBundle={runtime?.selected_bundle} /></div>
         <div class="settings-section" hidden={systemSection !== 'appearance'}><ThemeSettings bind:appearance={settings.appearance} /></div>
         <div class="settings-section" hidden={systemSection !== 'storage'}>
         <fieldset>

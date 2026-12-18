@@ -32,7 +32,7 @@ func TestSetSwitchDefaultsMatchAllMountedFeatures(t *testing.T) {
 	cat, _ := orchestrator.LoadCatalog()
 	c := Config{Runtime: RuntimeConfig{Mode: "managed", Catalog: &cat, ActiveBundle: "flash-next-fp4-local", Bundle: "flash-next-fp4-local"}}
 	c.Normalize()
-	for _, id := range []string{"qwen38fn_exl3", "flash-next-tp2", "ds41", "glm53-worker-extra", "flash-next-fp4-local", "qwen38fn_exl3"} {
+	for _, id := range []string{"qwen38fn_exl3", "ds41", "glm53-worker-extra", "flash-next-fp4-local", "qwen38fn_exl3"} {
 		c.SelectManagedBundle(id)
 		roles := map[string]bool{}
 		for _, x := range c.Runtime.Catalog.BundleComponents(id) {

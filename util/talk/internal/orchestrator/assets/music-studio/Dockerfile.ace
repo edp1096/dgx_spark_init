@@ -1,14 +1,61 @@
-FROM python:3.12-slim AS common
-ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
-RUN apt-get update && apt-get install -y --no-install-recommends git ffmpeg libsndfile1 libgomp1 && rm -rf /var/lib/apt/lists/*
-RUN pip install torch==2.10.0 torchaudio==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu130
-RUN pip install fastapi uvicorn soundfile
-
-FROM common AS ace
-RUN git clone https://github.com/ace-step/ACE-Step-1.5.git /opt/ace && cd /opt/ace && git checkout ca1e85fe9430179831e6bc6be790c332190a3866
-WORKDIR /opt/ace
-RUN python -c "import tomllib; p=tomllib.load(open('pyproject.toml','rb')); print('\n'.join(x for x in p['project']['dependencies'] if not x.startswith(('torch==','torchaudio==','torchvision==','nano-vllm','torchao'))))" > /tmp/requirements.txt && pip install -r /tmp/requirements.txt 'torchao==0.16.0' && pip install --no-deps -e .
-
-
+FROM python:3.12-slim AS runtime
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=180 OMP_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/flash
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates gcc libc6-dev libsndfile1 libgomp1 rubberband-cli && rm -rf /var/lib/apt/lists/*
+RUN pip install torch==2.14.0+cu130 --index-url https://download.pytorch.org/whl/cu130
+RUN pip install 'numpy==2.3.5' 'scipy==1.18.1' 'pyyaml>=6,<7' 'soundfile==0.14.0' \
+    'loguru==0.8.0' 'transformers==5.20.2' 'safetensors==0.8.0' 'py3langid==0.3.0' \
+    'flash-linear-attention==0.6.0' 'fla-core==0.6.0' 'tinytag>=2.3,<3' \
+    'fastapi>=0.120,<1' 'uvicorn>=0.36,<1'
+# This NVIDIA ARM64 wheel advertises manylinux2014_aarch64 in its filename but
+# manylinux2014_sbsa in WHEEL. Require the exact tag and load the ELF library.
+RUN python - <<'PYTHON'
+import ctypes, importlib.metadata, platform, subprocess, sys
+result = subprocess.run([sys.executable, "-m", "pip", "check"], text=True, capture_output=True)
+print(result.stdout, result.stderr)
+if result.returncode:
+    if (platform.machine() != "aarch64" or result.returncode != 1
+            or result.stdout.strip() != "nvidia-cusparselt-cu13 0.8.1 is not supported on this platform"):
+        sys.exit(result.returncode)
+    package = importlib.metadata.distribution("nvidia-cusparselt-cu13")
+    assert "Tag: py3-none-manylinux2014_sbsa" in package.read_text("WHEEL")
+    lib = next(path for path in package.files if path.name.startswith("libcusparseLt.so"))
+    ctypes.CDLL(str(package.locate_file(lib)))
+PYTHON
+# Extract just the Flash inference modules. No automatic installers or other model backends.
+ARG FLASH_SOURCE=1ee16916bcb5a328ee014b781f3a5b8cdabcbc09
+ARG FLASH_SHA256=6c5a641aa322b6419f849247e0ae9954c40162b3ee2ea1b95007cb31bf723cd8
+RUN python - <<'PY'
+import hashlib, io, os, pathlib, tarfile, urllib.request
+rev = os.environ["FLASH_SOURCE"]
+url = f"https://codeload.github.com/ACE-Music/ACE-Music-V1-Flash/tar.gz/{rev}"
+with urllib.request.urlopen(url, timeout=180) as response:
+    data = response.read()
+assert hashlib.sha256(data).hexdigest() == os.environ["FLASH_SHA256"]
+dest = pathlib.Path("/opt/flash")
+dest.mkdir(parents=True)
+with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+    for member in archive:
+        if not member.isfile():
+            continue
+        name = pathlib.PurePosixPath(member.name).relative_to("ACE-Music-V1-Flash-" + rev)
+        if ".." in name.parts:
+            raise ValueError(name)
+        part = name.as_posix()
+        if not (part in {"LICENSE","NOTICE","acemusic/data/warmup.json"}
+                or (name.parent.as_posix() in ("acemusic","acemusic/backend")
+                    and name.suffix == ".py" and name.name not in ("engine.py","audiocpp.py"))
+                or part.startswith(("acemusic/lm/", "acemusic/host/", "acemusic/backend/pytorch/"))):
+            continue
+        target = dest/name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(archive.extractfile(member).read())
+(dest/"SOURCE").write_text(rev)
+PY
+WORKDIR /app
+RUN python -c 'import torch, triton, acemusic.generate; from acemusic.backend.pytorch import lm_nanovllm, worker; print(torch.__version__)'
+FROM runtime AS ace
 COPY api.py generate.py /app/
 CMD ["python", "/app/api.py"]

@@ -161,7 +161,12 @@ func (c *Controller) stopComponent(ctx context.Context, component Component) err
 		// Attempt both sides even when one node is offline. This avoids leaving the
 		// reachable head running when manage.sh's SSH preflight cannot reach worker.
 		var failures []string
-		for _, node := range []struct{ host, container string }{{component.Host, component.Container}, {component.WorkerHost, component.WorkerContainer}} {
+		type target struct{ host, container string }
+		nodes := []target{{component.Host, component.Container}, {component.WorkerHost, component.WorkerContainer}}
+		if component.Controller == "ds41-cluster" {
+			nodes = append(nodes, target{component.Host, component.Container + "-vision"})
+		}
+		for _, node := range nodes {
 			out, err := executeHost(stopCtx, c.host(node.host), nil, "docker", "stop", "-t", "30", node.container)
 			if err != nil && !strings.Contains(string(out), "No such container") {
 				failures = append(failures, node.host+": "+err.Error())
@@ -218,6 +223,11 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 		}
 	}
 	service["container_name"] = component.Container
+	if component.ComposeAsset == qwenEXL3Compose {
+		if err := applyQwenEXL3Checkpoint(service, component); err != nil {
+			return err
+		}
+	}
 	if component.ComposeAsset == "compose.flash-next.yaml" {
 		mode := component.RuntimeOptions["DRAFT_VOCAB"]
 		if mode != "" && mode != "off" && mode != "ko64k" {
@@ -365,6 +375,11 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 	state, inspectErr := c.inspectComponent(ctx, component)
 	if inspectErr == nil {
 		if state == "running" {
+			// A worker can come online while the image or weights are prepared.
+			if c.localFlashWorker(component) {
+				_, err := c.probeHealth(ctx, component)
+				return err
+			}
 			if _, err := executeHost(ctx, host, nil, "docker", "stop", "-t", "30", component.Container); err != nil {
 				return err
 			}
@@ -462,7 +477,7 @@ func activeBundleFromStatusesPreferred(catalog Catalog, statuses []ComponentStat
 	return activeBundleFromStatuses(catalog, statuses)
 }
 
-func (c *Controller) checkRemoteMemory(ctx context.Context, bundle Bundle, defaultReserve float64) error {
+func (c *Controller) checkRemoteMemory(ctx context.Context, bundle Bundle, defaultReserve float64, beforeStop bool) error {
 	catalog := c.Catalog()
 	plans := map[string]memoryPlan{}
 	for _, id := range bundle.Components {
@@ -498,6 +513,16 @@ func (c *Controller) checkRemoteMemory(ctx context.Context, bundle Bundle, defau
 			reserve = normalizedMemoryReserve(defaultReserve)
 		}
 		reserve = catalog.minimumBundleReserve(bundle, reserve)
+		// Only the initial preflight can consider managed LLMs scheduled for
+		// removal. The post-stop check must pass on real available memory.
+		if beforeStop && validateMemoryHeadroom(memory, plan, reserve) != nil {
+			for _, name := range c.replacingRemoteLLMs(ctx, bundle, hostID) {
+				gpu, cpu, ok := measureRemoteLLM(ctx, catalog.Hosts[hostID], name)
+				if ok {
+					plan.FreedGiB += gpu + cpu
+				}
+			}
+		}
 		if err := validateMemoryHeadroom(memory, plan, reserve); err != nil {
 			return fmt.Errorf("호스트 %s: %w", hostID, err)
 		}

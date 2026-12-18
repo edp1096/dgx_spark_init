@@ -1,51 +1,47 @@
 #!/usr/bin/env bash
-# Adapted from jayleaton/deepseek-v41-tensorfold-spark scripts/run-zig.sh at 853310d.
-# Engine settings are unchanged; Talk owns names, paths and lifecycle.
+# MiaAI-Lab 209f3908, with Talk managing both ranks and their shared secret.
 set -euo pipefail
 rank=${1:?rank required}
+source paths.sh
 set -a
 source profile.env
-# Preserve the serving geometry/AOT set; select only the existing draft policy.
 case ${MTP_TOKENS:-auto} in
  auto) TF_DSV41_DEPTH=cost; TF_DSV41_DRAFT_DEPTH=5;;
  [1-5]) TF_DSV41_DEPTH=static; TF_DSV41_DRAFT_DEPTH=$MTP_TOKENS;;
- *) echo 'MTP_TOKENS must be auto or a fixed depth 1..5' >&2; exit 2;;
+ *) echo 'MTP_TOKENS must be auto or 1..5' >&2; exit 2;;
 esac
-root="$HF_CACHE/tensorfold/deepseek-v41-flash-1017"
-MODEL_DIR="$root/models/$MODEL_VARIANT"
-ENGRAM_DIR="$root/engram/rank$rank"
-ASSETS_DIR="$root/assets/rank$rank"
-PREPARED_DIR="$root/prepared/$MODEL_VARIANT/rank$rank"
-STATE_DIR="$root/state/$MODEL_VARIANT/rank$rank"
-CACHE_DIR="$root/cache/rank$rank"
-TF_TP_MASTER="$HEAD_RAIL_IP"
-TF_TP_PORT="$MASTER_PORT"
-if [[ $rank == 0 ]]; then
- container="$HEAD_CONTAINER"; NCCL_SOCKET_IFNAME="$HEAD_NCCL_IF"; NCCL_IB_HCA="$HEAD_NCCL_HCA"
-else
- container="$WORKER_CONTAINER"; NCCL_SOCKET_IFNAME="$WORKER_NCCL_IF"; NCCL_IB_HCA="$WORKER_NCCL_HCA"
-fi
 set +a
-rope_rows=$(od -An -t u4 -j 8 -N 4 "$ASSETS_DIR/rope.bin" | tr -d ' ')
-(( rope_rows >= TF_DSV41_CONTEXT + 2048 )) || { echo 'rope.bin is too short for the qualified context' >&2; exit 2; }
-mkdir -p "$PREPARED_DIR" "$STATE_DIR/sessions" "$CACHE_DIR"
-[[ -e "$CACHE_DIR/pfdense-table.json" ]] || cp pfdense-table.json "$CACHE_DIR/pfdense-table.json"
-envs=()
-while IFS='=' read -r key value; do
- case "$key" in TF_DSV41_*|GLM53_TF_*|NCCL_*) envs+=(-e "$key");; esac
-done < <(env)
-args=(docker run -d --init --name "$container" --gpus all --ipc=host --network host
- --device /dev/infiniband --ulimit memlock=-1 --cap-add IPC_LOCK
- --label sparktalk.recipe=ds41-tensorfold --label "sparktalk.variant=$MODEL_VARIANT"
- -v "$MODEL_DIR:/model:ro" -v "$ENGRAM_DIR:/engram:ro" -v "$ASSETS_DIR:/assets:ro"
- -v "$PREPARED_DIR:/prepared" -v "$STATE_DIR:/state" -v "$STATE_DIR/sessions:/sessions" -v "$CACHE_DIR:/cache"
- "${envs[@]}" -e TF_TP_WORLD=2 -e "TF_TP_RANK=$rank" -e TF_TP_DEVICE=0
- -e "TF_TP_MASTER=$TF_TP_MASTER" -e "TF_TP_PORT=$TF_TP_PORT" -e TF_COMM_BACKEND=roce
- -e TF_TP_KERNEL_IMAGE=/opt/tensorfold/share/tp_mailbox.fatbin "$DSV41_IMAGE")
+rope_rows=$(od -An -t u4 -j 8 -N 4 "$assets/rope.bin" | tr -d ' ')
+(( rope_rows >= TF_DSV41_CONTEXT + 2048 )) || { echo 'rope.bin too short' >&2; exit 2; }
+mkdir -p "$prepared" "$state/sessions" "$cache"
+[[ -s rank-secret ]]
 if [[ $rank == 0 ]]; then
- args+=(tensorfold-dsv41 serve /model --host "${VLLM_HOST:-0.0.0.0}" --port "$API_PORT"
-  --parallel "$TF_DSV41_SLOTS" --context "$TF_DSV41_CONTEXT" --name "$SERVED_MODEL_NAME" --max-tokens 32768)
+ container="$HEAD_CONTAINER"; iface="$HEAD_NCCL_IF"; hca="$HEAD_NCCL_HCA"
 else
- args+=(tf-dsv41-m1 follow /model /assets)
+ container="$WORKER_CONTAINER"; iface="$WORKER_NCCL_IF"; hca="$WORKER_NCCL_HCA"
+fi
+args=(docker run -d --init --name "$container" --gpus all --ipc=host --network host
+ --device /dev/infiniband --ulimit memlock=-1 --ulimit stack=67108864 --cap-add IPC_LOCK
+ --security-opt "seccomp=$PWD/seccomp-io-uring.json"
+ --label sparktalk.recipe=ds41-tensorfold --label "sparktalk.variant=$MODEL_VARIANT"
+ -v "$model:/model:ro" -v "$engram:/engram:ro" -v "$assets:/assets:ro"
+ -v "$prepared:/prepared" -v "$state/sessions:/sessions" -v "$cache:/cache"
+ -v "$PWD/rank-secret:/run/secrets/rank-secret:ro" -e TF_RANK_SECRET_FILE=/run/secrets/rank-secret)
+while IFS='=' read -r key value; do
+ if [[ ${DSV41_VISION:-1} == 0 ]]; then
+  [[ $key == TF_DSV41_VISION_* ]] && continue
+  if [[ $key == TF_DSV41_IMAGES ]]; then value=0; fi
+ fi
+ [[ $key == [A-Z]* ]] && args+=(-e "$key=$value")
+done < profile.env
+args+=(-e TF_DSV41_SESSION_SLOTS=1)
+args+=(-e "TF_DSV41_DEPTH=$TF_DSV41_DEPTH" -e "TF_DSV41_DRAFT_DEPTH=$TF_DSV41_DRAFT_DEPTH")
+args+=(
+ -e "DSV41_PENALTIES=${DSV41_PENALTIES:-0}" -e "TF_TP_RANK=$rank" -e TF_TP_DEVICE=0 -e "TF_TP_MASTER=$HEAD_RAIL_IP" -e "TF_TP_PORT=$MASTER_PORT"
+ -e "TF_TP_ROCE_HCA=$hca" -e "NCCL_IB_HCA=$hca" -e "NCCL_SOCKET_IFNAME=$iface" -e NCCL_IB_GID_INDEX=3 "$DSV41_IMAGE"
+ python3 -B /opt/sparktalk/rank.py)
+if [[ $rank == 0 ]]; then
+ args+=(--host "${VLLM_HOST:-0.0.0.0}" --port "$API_PORT"
+  --parallel "$TF_DSV41_SLOTS" --context "$TF_DSV41_CONTEXT" --name "$SERVED_MODEL_NAME" --max-tokens 32768)
 fi
 exec "${args[@]}"

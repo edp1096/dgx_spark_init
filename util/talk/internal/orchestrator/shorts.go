@@ -12,7 +12,13 @@ func (c *Controller) EnsureShortsWorker(ctx context.Context, bundle string, rese
 	if !ok {
 		return fmt.Errorf("Shorts 서비스가 등록되지 않았습니다")
 	}
-	if c.isHealthy(ctx, x) {
+	if c.localFlashShorts(x) {
+		// A running worker owns its queue even while its API is starting.
+		if c.componentRunning(ctx, x) {
+			_, err := c.probeHealth(ctx, x)
+			return err
+		}
+	} else if c.isHealthy(ctx, x) {
 		return nil
 	}
 	b, exists := c.Catalog().Bundle(bundle)

@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generationProgressLabel, isGenerationTool} from './generation-progress.js';
 import {createStreamHandlers} from './chat-stream.js';
+test('standalone music generation gets a music progress label',()=>{
+ const tool={name:'music_generate'};
+ assert.equal(isGenerationTool(tool),true);
+ assert.equal(generationProgressLabel(tool),'음악 생성 중…');
+});
 test('generation events update live ETA and retain logs after tool result',()=>{
  const message={tool_trace:[]};const h=createStreamHandlers(message,()=>{});h.toolStart({id:'video-one',name:'video_generate'});
  h.toolOutput({id:'video-one',delta:'[0:20] 샘플링 2/20\n',progress:{kind:'h3',stage:'sample',step:2,total:20,elapsed_seconds:20,eta_seconds:202,eta_scope:'total'}});

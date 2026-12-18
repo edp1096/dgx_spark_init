@@ -1,7 +1,7 @@
 <script>
   import Select from '../Select.svelte';
   import SetOrderEditor from './SetOrderEditor.svelte';
-  import { modelWeightOptions, selectedModelWeight, modelWeightSummary } from '../../lib/model-presentation.js';
+  import { modelRecipeName, modelWeightOptions, selectedModelWeight, modelWeightSummary } from '../../lib/model-presentation.js';
   let ordering = false;
   import SettingsField from './SettingsField.svelte';
   import { request } from '../../api/request.js';
@@ -165,7 +165,18 @@
     {/if}
     {#each members as component (component.id)}
       <details class="service-card">
-        <summary><span class="service-summary"><strong>{component.name}</strong><small>{component.endpoint}</small></span><span class="host-badge">{component.host === 'local' ? '로컬' : component.host}</span></summary>
+        <summary>
+          <span class="service-summary">
+            {#if component.compose_asset === 'compose.qwen38fn_exl3.yaml'}
+              <strong>{modelRecipeName(component)}</strong>
+              <small>{selectedModelWeight(component)?.label}</small>
+            {:else}
+              <strong>{component.name}</strong>
+            {/if}
+            <small>{component.endpoint}</small>
+          </span>
+          <span class="host-badge">{component.host === 'local' ? '로컬' : component.host}</span>
+        </summary>
         <div class="service-connection">
           {#if component.controller !== 'external'}
             <label class="check"><input type="checkbox" checked={component.auto_address ?? false} onchange={(event) => updateDeployment(component.id, 'auto_address', event.currentTarget.checked)} /> 헤드·워커 주소 자동 연동</label>
@@ -186,7 +197,7 @@
           <label class="settings-field-row"><span>서비스 ID</span><input value={component.id} readonly /></label>
           <label class="settings-field-row"><span>이름</span><input value={component.name ?? ""} oninput={(event) => updateDeployment(component.id, "name", event.currentTarget.value)} /></label>
           <label class="settings-field-row"><span>공통 역할</span><Select value={component.role} onchange={(event) => updateDefinition(component.id, "role", event.currentTarget.value)}>{#if component.role === 'tool'}<option value="tool">Extra (레시피에서 역할 결정)</option>{/if}{#each roles as role}<option value={role}>{role}</option>{/each}</Select></label>
-          <label class="settings-field-row"><span>제어 방식</span><Select value={component.controller ?? ""} oninput={(event) => updateDeployment(component.id, "controller", event.currentTarget.value)}><option value="compose">Docker Compose</option><option value="glm53-cluster">GLM NVFP4 Head + Worker (기존)</option><option value="glm53-fp4-cluster">GLM FP4-Local Head + Worker</option><option value="ds41-cluster">DS4.1 SSD Head + Worker</option><option value="qwen38-cluster">Qwen Flash-Next TP2</option><option value="external">연결 전용</option></Select></label>
+          <label class="settings-field-row"><span>제어 방식</span><Select value={component.controller ?? ""} oninput={(event) => updateDeployment(component.id, "controller", event.currentTarget.value)}><option value="compose">Docker Compose</option><option value="glm53-cluster">GLM NVFP4 Head + Worker (기존)</option><option value="glm53-fp4-cluster">GLM FP4-Local Head + Worker</option><option value="ds41-cluster">DS4.1 SSD Head + Worker</option>{#if component.controller === 'qwen38-cluster'}<option value="qwen38-cluster">Qwen Flash-Next TP2</option>{/if}<option value="external">연결 전용</option></Select></label>
           <label class="settings-field-row"><span>서비스 모델 ID</span><input value={component.model ?? ""} oninput={(event) => updateDeployment(component.id, "model", event.currentTarget.value)} /></label>
           {#if component.controller !== 'external'}
             <label class="settings-field-row"><span>컨테이너 이름</span><input value={component.container ?? ""} oninput={(event) => updateDeployment(component.id, "container", event.currentTarget.value)} /></label>
@@ -197,7 +208,14 @@
             <label class="settings-field-row"><span>공통 Compose 레시피</span><input value={component.compose_asset} onchange={(event) => updateDefinition(component.id, "compose_asset", event.currentTarget.value)} placeholder="compose.extra-collector.yaml" /></label>
             <label class="settings-field-row"><span>서버 바인딩 주소</span><input value={component.bind_address ?? ""} oninput={(event) => updateDeployment(component.id, "bind_address", event.currentTarget.value)} placeholder="127.0.0.1" /></label>
             <label class="settings-field-row settings-number-row"><span>서버 공개 포트</span><input type="number" min="0" max="65535" value={component.port ?? ""} oninput={(event) => updateDeployment(component.id, "port", Number(event.currentTarget.value))} placeholder="0: 레시피 기본값" /></label>
-            {#if component.compose_asset === 'compose.flash-next.yaml'}
+            {#if component.compose_asset === 'compose.qwen38fn_exl3.yaml'}
+              <SettingsField title="가중치">
+                <Select aria-label="Qwen EXL3 가중치" value={selectedModelWeight(component)?.id} oninput={event => updateDeployment(component.id, 'runtime_options', {...component.runtime_options, MODEL_VARIANT:event.currentTarget.value})}>
+                  {#each modelWeightOptions(component) as weight}<option value={weight.id}>{weight.label}</option>{/each}
+                </Select>
+                <svelte:fragment slot="help"><p>2.68bpw는 기존 NG6를 함께 쓰며 실행 중 본체에 Ablit 1.0을 적용합니다. 초안은 기본 2.5bit와 기존 4bit 중에서 선택합니다. 세트를 중지하고 저장한 뒤 다시 시작하세요.</p></svelte:fragment>
+              </SettingsField>
+            {:else if component.compose_asset === 'compose.flash-next.yaml'}
               <SettingsField title="가중치"><Select value={selectedModelWeight(component)?.id} oninput={(event) => {
                 const variant = event.currentTarget.value;
                 const weight = modelWeightOptions(component).find(option => option.id === variant);
@@ -217,6 +235,15 @@
               <small>검증된 NVFP4 체크포인트 · BF16 KV · 전체 초안 어휘를 사용합니다. 문맥 변경 후 재기동이 필요합니다.</small>
             {:else}
             {#if modelWeightOptions(component).length > 1}<label class="settings-field-row"><span>가중치</span><Select value={selectedModelWeight(component)?.id} oninput={(event) => updateDeployment(component.id, "runtime_options", {...component.runtime_options, MODEL_VARIANT:event.currentTarget.value})}>{#each modelWeightOptions(component) as weight}<option value={weight.id}>{weight.label}</option>{/each}</Select></label>{/if}
+            {/if}
+            {#if component.controller === 'ds41-cluster' && component.runtime_options?.DSV41_RUNTIME === 'mia-yaqa' && (component.runtime_options?.DSV41_VISION === '0' || component.runtime_options?.DSV41_WEIGHTS === 'joaosump-50')}
+              <SettingsField title="TensorFold 패널티 지원">
+                <Select value={component.runtime_options?.DSV41_PENALTIES ?? '0'} oninput={event => updateDeployment(component.id, 'runtime_options', { ...component.runtime_options, DSV41_PENALTIES: event.currentTarget.value })}>
+                  <option value="0">기본 Mia</option>
+                  <option value="1">Mia + 패널티</option>
+                </Select>
+              </SettingsField>
+              <small>세트를 중지한 뒤 변경하고, 두 장비에 같은 이미지를 준비하세요. 패널티 값은 대화 설정에서 조절합니다.</small>
             {/if}
             {#if component.controller === 'glm53-fp4-cluster'}
               <SettingsField title="초안 생성 가속"><Select value={component.runtime_options?.MTP_TOKENS ?? '5'} oninput={(event) => updateDeployment(component.id, "runtime_options", {...component.runtime_options, MTP_TOKENS:event.currentTarget.value})}><option value="5">MTP 5 · 균형 (기본)</option><option value="1">MTP 1 · 한국어 생성 중심</option></Select><svelte:fragment slot="help"><p>1M 문맥과 FP8 KV를 유지합니다. 변경 후 재기동이 필요합니다.</p></svelte:fragment></SettingsField>

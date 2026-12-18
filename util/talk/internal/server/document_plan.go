@@ -100,8 +100,11 @@ func planDocumentTranslation(source string, book *sourcebook.Book, start, end in
 	chars := 0
 	flush := func() {
 		if len(current.Inputs) > 0 {
-			current.Ordinal = len(units)
-			units = append(units, current)
+			for _, inputs := range documentEntryChunks(current.Inputs) {
+				current.Ordinal = len(units)
+				current.Inputs = inputs
+				units = append(units, current)
+			}
 			current = workflows.DocumentUnit{Stage: "process", Status: "pending"}
 			chars = 0
 		}

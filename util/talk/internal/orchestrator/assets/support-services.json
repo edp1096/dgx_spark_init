@@ -66,8 +66,8 @@
     "description": "대본·음성·애니메이션 세로 영상",
     "port": 8725,
     "internal_port": 8725,
-    "image": "sparktalk-extra-shorts:0.4.1",
-    "version": "0.4.1",
+    "image": "sparktalk-extra-shorts:0.4.12",
+    "version": "0.4.12",
     "build_asset": "extra-shorts",
     "dockerfile": "Dockerfile"
   },
@@ -86,12 +86,12 @@
   {
     "key": "music-ace",
     "id": "extra-music-ace",
-    "name": "ACE-Step 1.5",
-    "description": "무보컬 음악 생성",
+    "name": "ACE Music v1 Flash",
+    "description": "배경음악·가사 기반 보컬곡 생성",
     "port": 8727,
     "internal_port": 8727,
-    "image": "sparktalk-music-ace:0.1.1",
-    "version": "0.1.1",
+    "image": "sparktalk-music-ace:1.0.0",
+    "version": "1.0.0",
     "build_asset": "music-studio",
     "dockerfile": "Dockerfile.ace"
   },

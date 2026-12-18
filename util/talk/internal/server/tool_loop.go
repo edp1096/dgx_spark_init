@@ -3,12 +3,13 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 
-	"sort"
 	"sparktalk/internal/config"
 	"sparktalk/internal/db"
 	"sparktalk/internal/llm"
@@ -102,7 +103,8 @@ func runCompletionLoopForSessionWithMedia(
 	// Tool-produced image/user messages must not authorize conversation changes.
 	ctx = context.WithValue(ctx, sessionTitleRequestKey{}, currentTitleRequestText(messages))
 	ctx = context.WithValue(ctx, documentTurnEffortKey{}, reasoningEffort)
-	registry := newCompletionToolRegistryForContext(ctx, server, sessionID, toolConfig, toolsEnabled, mediaSink)
+	registry := newCompletionToolRegistryForContext(turnToolContext(ctx, model, messages), server, sessionID, toolConfig, toolsEnabled, mediaSink)
+	var allowedWorkflows map[string]bool
 	if inStage {
 		for name := range stage.Skills {
 			if _, ok := registry.skills[name]; !ok {
@@ -131,32 +133,11 @@ func runCompletionLoopForSessionWithMedia(
 			}
 		}
 		registry.definitions = append(registry.definitions, workflowReportTool())
-	} else if server != nil && server.db != nil && toolConfig.SkillsEnabled && len(requestedSkills(messages)) == 0 {
-		if items, err := server.allWorkflows(); err != nil {
+	} else {
+		var err error
+		allowedWorkflows, err = registry.addWorkflowStart(server, toolConfig.SkillsEnabled, messages)
+		if err != nil {
 			return completionResult{}, err
-		} else {
-			available := []workflows.Definition{}
-			for _, item := range items {
-				ok := item.Enabled
-				for _, step := range item.Steps {
-					for _, name := range step.Skills {
-						if _, found := registry.skills[name]; !found {
-							ok = false
-						}
-					}
-					if step.VerifyTool != "" {
-						if _, found := registry.handlers[step.VerifyTool]; !found {
-							ok = false
-						}
-					}
-				}
-				if ok {
-					available = append(available, item)
-				}
-			}
-			if len(available) > 0 {
-				registry.definitions = append(registry.definitions, workflowStartTool(available))
-			}
 		}
 	}
 
@@ -187,11 +168,25 @@ func runCompletionLoopForSessionWithMedia(
 	}
 
 	refs := make(map[string]int64)
+	toolRounds := 0
+	guard := &repeatRecovery{client: client, emit: emit, enabled: !inStage && client.IsDeepSeekV4()}
+	if guard.enabled && server != nil {
+		cfg, _ := server.snapshot()
+		guard.penalties = cfg.Model.DeepSeekPenalties
+	}
 	request := func(input []llm.Message, effort string, definitions []llm.Tool, receiver func(string, string) error) (llm.StreamResult, error) {
 		current := input
 		result, err := steeredRequest(ctx, &current, inStage, emit, func(requestCtx context.Context, messages []llm.Message) (llm.StreamResult, error) {
+			if guard.enabled {
+				guard.intentional = intentionalRepetition.MatchString(currentTitleRequestText(messages))
+			}
 			once := func(messages []llm.Message, effort string, definitions []llm.Tool, receiver func(string, string) error) (llm.StreamResult, error) {
-				prepared, err := updateRequestContext(requestCtx, client.InputMessages(messages), definitions, refs, emit)
+				input := client.InputMessages(messages)
+				if toolRounds > 0 && workflowStartOverBudget(requestCtx, input, definitions) {
+					definitions = definitions[:len(definitions)-1]
+					registry.definitions = definitions
+				}
+				prepared, err := updateRequestContext(requestCtx, input, definitions, refs, emit)
 				if err != nil {
 					return llm.StreamResult{}, err
 				}
@@ -201,13 +196,16 @@ func runCompletionLoopForSessionWithMedia(
 						return llm.StreamResult{}, err
 					}
 				}
-				result, err := client.Stream(requestCtx, prepared, model, effort, definitions, receiver)
+				result, err := guard.stream(requestCtx, prepared, model, effort, definitions, receiver)
 				emitContextUsage(requestCtx, result.Usage, emit)
 				return result, err
 			}
 			result, err := continueLimitedText(requestCtx, messages, effort, definitions, receiver, once, !inStage)
+			if !inStage && errors.Is(err, llm.ErrOutputLimit) && result.FinishReason == "length" && strings.TrimSpace(result.Content) == "" && strings.TrimSpace(result.Reasoning) != "" && len(result.ToolCalls) == 0 {
+				return finishLimitedReasoning(requestCtx, guard, messages, model, effort, result, receiver, emit)
+			}
 			if err == nil {
-				result, err = recoverEmptyFinal(requestCtx, client, messages, model, result, receiver)
+				result, err = recoverEmptyFinal(requestCtx, guard, messages, model, result, receiver)
 			}
 			return result, err
 		})
@@ -221,7 +219,6 @@ func runCompletionLoopForSessionWithMedia(
 
 	var allReasoning strings.Builder
 	outputAttachments := []db.Attachment{}
-	toolRounds := 0
 	procedureRounds := 0
 	recovery := &mediaRecovery{inputs: len(turnFrom(ctx).appliedInputs())}
 	execute := recovery.execute(registry.execute)
@@ -317,15 +314,9 @@ func runCompletionLoopForSessionWithMedia(
 			}
 			return completionResult{Content: content, Reasoning: allReasoning.String(), ToolTrace: trace, Attachments: outputAttachments}, err
 		}
+		// Templates put the tool list before the conversation. Keep it stable for
+		// prefix reuse across ordinary rounds. Dispatch enforces start eligibility.
 		definitions := registry.definitions
-		if !inStage && toolRounds > 0 {
-			definitions = nil
-			for _, definition := range registry.definitions {
-				if definition.Function.Name != "workflow_start" {
-					definitions = append(definitions, definition)
-				}
-			}
-		}
 		if inStage && (toolRounds >= toolConfig.MaxRounds || recovery.exhausted()) {
 			definitions = []llm.Tool{workflowReportTool()}
 			conversation = append(conversation, llm.Message{Role: "user", Content: "No more work-tool rounds are available. Submit workflow_report now using existing evidence. If this stage is incomplete, report blocked or failed honestly."})
@@ -402,7 +393,7 @@ func runCompletionLoopForSessionWithMedia(
 				var args struct {
 					Name string `json:"name"`
 				}
-				if json.Unmarshal([]byte(call.Function.Arguments), &args) != nil {
+				if json.Unmarshal([]byte(call.Function.Arguments), &args) != nil || !allowedWorkflows[args.Name] {
 					return completionResult{}, fmt.Errorf("작업 절차 선택이 잘못됐습니다")
 				}
 				_, goal := workflowMarker(messages)
@@ -441,11 +432,22 @@ func runCompletionLoopForSessionWithMedia(
 		deferred := []*workflows.Run{}
 		deferredEvidence := []string{}
 		finalToolContent := ""
-		for _, call := range result.ToolCalls {
-			if err := emit("tool_start", map[string]any{
-				"id": call.ID, "name": call.Function.Name, "arguments": call.Function.Arguments,
-			}); err != nil {
-				return completionResult{Reasoning: allReasoning.String(), ToolTrace: trace}, err
+		var batch []webOutcome
+		for i, call := range result.ToolCalls {
+			if len(batch) == 0 {
+				if err := ctx.Err(); err != nil {
+					return completionResult{Reasoning: allReasoning.String(), ToolTrace: trace, Attachments: outputAttachments}, err
+				}
+				// Active media recovery counts attempts sequentially, including failures.
+				if count := webBatchSize(result.ToolCalls[i:]); count > 1 && !recovery.active {
+					var batchErr error
+					batch, batchErr = runWebBatch(ctx, result.ToolCalls[i:i+count], conversation, emit, registry.execute)
+					if batchErr != nil {
+						return completionResult{Reasoning: allReasoning.String(), ToolTrace: trace, Attachments: outputAttachments}, batchErr
+					}
+				} else if err := toolStart(emit, call); err != nil {
+					return completionResult{Reasoning: allReasoning.String(), ToolTrace: trace}, err
+				}
 			}
 			var output strings.Builder
 			var outputMu sync.Mutex
@@ -463,7 +465,14 @@ func runCompletionLoopForSessionWithMedia(
 				}
 				return emit(event, payload)
 			}
-			execution, toolErr := executeTurnTool(ctx, call, conversation, toolEmit, execute)
+			var execution registeredToolResult
+			var toolErr error
+			if len(batch) > 0 {
+				execution, toolErr = batch[0].result, batch[0].err
+				batch = batch[1:]
+			} else {
+				execution, toolErr = executeTurnTool(ctx, call, conversation, toolEmit, execute)
+			}
 			if toolErr == nil && len(result.ToolCalls) == 1 && !inStage {
 				finalToolContent = execution.FinalContent
 			}
@@ -639,7 +648,7 @@ func textEmitter(emit eventEmitter) func(kind, text string) error {
 
 func recoverEmptyFinal(
 	ctx context.Context,
-	client *llm.Client,
+	guard *repeatRecovery,
 	conversation []llm.Message,
 	model string,
 	result llm.StreamResult,
@@ -654,15 +663,19 @@ func recoverEmptyFinal(
 	if run, ok := ctx.Value(contextRunKey{}).(*contextRun); ok && run.emit != nil {
 		notify = run.emit
 	}
-	prepared, budgetErr := updateRequestContext(ctx, client.InputMessages(retryConversation), nil, nil, notify)
+	prepared, budgetErr := updateRequestContext(ctx, guard.client.InputMessages(retryConversation), nil, nil, notify)
 	if budgetErr != nil {
 		return result, budgetErr
 	}
-	retry, err := client.Stream(ctx, prepared, model, "off", nil, emit)
+	retry, err := guard.stream(ctx, prepared, model, "off", nil, emit)
 	emitContextUsage(ctx, retry.Usage, notify)
 	retry.Reasoning = mergeReasoning(result.Reasoning, retry.Reasoning)
 	if err != nil {
 		return retry, err
+	}
+	if len(retry.ToolCalls) > 0 {
+		retry.ToolCalls = nil
+		return retry, fmt.Errorf("최종 답변 복구 중 반환된 도구 호출은 실행하지 않았습니다")
 	}
 	if strings.TrimSpace(retry.Content) == "" {
 		return retry, fmt.Errorf("model returned no final answer after retry")

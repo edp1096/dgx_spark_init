@@ -156,7 +156,7 @@ func TestDS41TensorFoldBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{"profile.env", "pfdense-table.json", "launch.sh", "models.sh", "runtime.sh"} {
+	for _, file := range []string{"profile.env", "paths.sh", "seccomp-io-uring.json", "launch.sh", "models.sh", "runtime.sh"} {
 		got, err := os.ReadFile(filepath.Join(dir, file))
 		if err != nil {
 			t.Fatal(err)
@@ -167,7 +167,7 @@ func TestDS41TensorFoldBundle(t *testing.T) {
 		}
 	}
 	profile, _ := os.ReadFile(filepath.Join(dir, "profile.env"))
-	for _, setting := range []string{"TF_DSV41_CONTEXT=1048576", "TF_DSV41_POOL_TOKENS=2100000", "TF_DSV41_SLOTS=4", "TF_DSV41_FLOOR_HARD_GIB=4", "TF_DSV41_IMAGES=native", "TF_DSV41_LOOKUP=1", "TF_DSV41_ENGRAM_PREFETCH=1"} {
+	for _, setting := range []string{"TF_DSV41_CONTEXT=1048576", "TF_DSV41_POOL_TOKENS=2097152", "TF_DSV41_SLOTS=4", "TF_DSV41_FLOOR_HARD_GIB=2.0", "TF_DSV41_IMAGES=native", "TF_DSV41_LOOKUP=1", "TF_DSV41_KV_SPLIT=0"} {
 		if !strings.Contains(string(profile), setting) {
 			t.Fatal("qualified engine setting lost", setting)
 		}
@@ -177,8 +177,8 @@ func TestDS41TensorFoldBundle(t *testing.T) {
 func TestDS41TensorFoldOptions(t *testing.T) {
 	cat, _ := LoadCatalog()
 	c, _ := cat.Component("ds41")
-	if c.RuntimeOptions["MODEL_VARIANT"] != "abliterated" || modelPresentation(c).SelectedVariant != "abliterated" {
-		t.Fatal("Abliterated must be the default; original must remain selectable")
+	if c.RuntimeOptions["MODEL_VARIANT"] != "official" || modelPresentation(c).SelectedVariant != "official" {
+		t.Fatal("1214 starts with the stock pack")
 	}
 	for _, variant := range []string{"official", "abliterated"} {
 		c.RuntimeOptions = map[string]string{"MODEL_VARIANT": variant, "MAX_MODEL_LEN": "1048576"}
@@ -201,7 +201,11 @@ func TestDS41TensorFoldOptions(t *testing.T) {
 			t.Fatal("invalid MTP depth accepted", value)
 		}
 	}
-	for _, options := range []map[string]string{{"MAX_MODEL_LEN": "65536"}, {"DSV41_PRELOAD_COUNT": "224"}, {"MODEL_VARIANT": "unknown"}, {"MAX_NUM_SEQS": "8"}, {"MTP_TOKENS": "0"}} {
+	c.RuntimeOptions = map[string]string{"DSV41_RUNTIME": "mia-yaqa", "DSV41_VISION": "0", "DSV41_PENALTIES": "1"}
+	if err := validateRecipeOptions(c); err != nil {
+		t.Fatal(err)
+	}
+	for _, options := range []map[string]string{{"DSV41_PENALTIES": "yes"}, {"DSV41_PENALTIES": "1", "DSV41_RUNTIME": "unsupported", "DSV41_VISION": "0"}, {"DSV41_PENALTIES": "1", "DSV41_RUNTIME": "mia-yaqa", "DSV41_VISION": "1"}, {"MAX_MODEL_LEN": "65536"}, {"DSV41_PRELOAD_COUNT": "224"}, {"MODEL_VARIANT": "unknown"}, {"MAX_NUM_SEQS": "8"}, {"MTP_TOKENS": "0"}} {
 		c.RuntimeOptions = options
 		if validateRecipeOptions(c) == nil {
 			t.Fatal("unqualified TensorFold settings accepted", options)
@@ -213,7 +217,7 @@ func TestDS41MissingVariantUsesTheSameDefaultInPresentationAndRecipe(t *testing.
 	cat, _ := LoadCatalog()
 	x, _ := cat.Component("ds41")
 	x.RuntimeOptions = nil
-	if modelPresentation(x).SelectedVariant != "abliterated" {
+	if modelPresentation(x).SelectedVariant != "official" {
 		t.Fatal("wrong presentation default")
 	}
 	c := newController(cat)
@@ -223,7 +227,7 @@ func TestDS41MissingVariantUsesTheSameDefaultInPresentationAndRecipe(t *testing.
 		t.Fatal(err)
 	}
 	env, err := os.ReadFile(filepath.Join(dir, ".env"))
-	if err != nil || !strings.Contains(string(env), "MODEL_VARIANT='abliterated'") {
+	if err != nil || !strings.Contains(string(env), "MODEL_VARIANT='official'") {
 		t.Fatal("materialized recipe disagrees with default weight selector", err)
 	}
 }

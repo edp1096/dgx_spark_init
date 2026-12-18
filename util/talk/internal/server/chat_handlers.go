@@ -408,12 +408,22 @@ func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config
 				mode = requestMode
 			}
 			if isVideo && (mode == "frames" || attachment.Size > media.MaxInlineBytes) {
-				frameURL, duration, err := s.videoFrameSheet(ctx, attachment, cfg.ASR.FFmpegEndpoint)
+				sheet, duration, err := s.videoFrameSheet(ctx, attachment, cfg.ASR.FFmpegEndpoint)
 				if err != nil {
 					return nil, err
 				}
-				parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]string{"url": frameURL}})
-				textParts = append(textParts, fmt.Sprintf("<video_frames attachment_id=%q filename=%q duration_seconds=%q>Already loaded from SparkTalk storage; no SSH search or download is needed. Eight representative frames sampled across the video in chronological order, left to right then top to bottom (4 columns, 2 rows). These are sparse still frames, not continuous video; do not invent unseen motion or dialogue.</video_frames>", attachment.ID, attachment.Name, duration))
+				urls := videoFrameURLs(sheet, cfg.Model.ModelType == "deepseek-v4")
+				layout := "left to right then top to bottom (4 columns, 2 rows)"
+				if len(urls) > 1 {
+					layout = "as individually numbered images"
+				}
+				for i, frameURL := range urls {
+					if len(urls) > 1 {
+						parts = append(parts, map[string]any{"type": "text", "text": fmt.Sprintf("Video frame %d/%d", i+1, len(urls))})
+					}
+					parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]string{"url": frameURL}})
+				}
+				textParts = append(textParts, fmt.Sprintf("<video_frames attachment_id=%q filename=%q duration_seconds=%q>Already loaded from SparkTalk storage; no SSH search or download is needed. Eight representative frames sampled across the video in chronological order, %s. These are sparse still frames, not continuous video; do not invent unseen motion or dialogue.</video_frames>", attachment.ID, attachment.Name, duration, layout))
 				if !cfg.ASR.Enabled {
 					textParts = append(textParts, "Audio transcription is disabled. Summarize visible evidence only and explicitly state that speech/audio was not analyzed.")
 				}

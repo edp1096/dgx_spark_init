@@ -1,11 +1,17 @@
 package config
 
-func (c Config) SupportDisabled(key string) bool {
+import "slices"
+
+func (c Config) supportBundle() string {
 	bundle := c.Runtime.ActiveBundle
 	if bundle == "" {
 		bundle = c.Runtime.Bundle
 	}
-	return c.Runtime.Mode == "managed" && c.Runtime.Catalog != nil && c.Runtime.Catalog.SupportDisabled(bundle, "extra-"+key)
+	return bundle
+}
+
+func (c Config) SupportDisabled(key string) bool {
+	return c.Runtime.Mode == "managed" && c.Runtime.Catalog != nil && c.Runtime.Catalog.SupportDisabled(c.supportBundle(), "extra-"+key)
 }
 
 func (c Config) SupportEnabled(key string) bool {
@@ -30,11 +36,24 @@ func (c Config) SupportEnabled(key string) bool {
 	}
 	return false
 }
+
 func (c Config) SupportEndpoint(key string) string {
 	switch key {
 	case "shorts", "fish", "music-ace":
 		id := "extra-" + key
 		if c.Runtime.Catalog != nil {
+			// Read the current snapshot. Its indexes can still point at the previous deployment.
+			if key == "shorts" || key == "music-ace" {
+				for _, b := range c.Runtime.Catalog.Bundles {
+					if b.ID != c.supportBundle() {
+						continue
+					}
+					if endpoint := b.Bindings[id].Endpoint; endpoint != nil && slices.Contains(b.Components, id) {
+						return *endpoint
+					}
+					break
+				}
+			}
 			for _, x := range c.Runtime.Catalog.Components {
 				if x.ID == id {
 					return x.Endpoint

@@ -97,9 +97,9 @@ func TestQADVariantRendersMatchingCheckpointAndAPIIdentity(t *testing.T) {
 	}
 }
 
-func TestQADVariantBindingRoundTripKeepsTP2(t *testing.T) {
+func TestQADVariantBindingRoundTripKeepsFP4Local(t *testing.T) {
 	catalog, _ := LoadCatalog()
-	before, _ := catalog.Bundle("flash-next-tp2")
+	before, _ := catalog.Bundle("flash-next-fp4-local")
 	for _, variant := range []string{"abliterated", "official", "huihui_lil"} {
 		for i := range catalog.Bundles {
 			b := &catalog.Bundles[i]
@@ -120,9 +120,9 @@ func TestQADVariantBindingRoundTripKeepsTP2(t *testing.T) {
 		if component.Model != repo || bundle.ModelID != repo {
 			t.Fatalf("inconsistent model identity: %s %s", component.Model, bundle.ModelID)
 		}
-		after, _ := catalog.Bundle("flash-next-tp2")
+		after, _ := catalog.Bundle("flash-next-fp4-local")
 		if !reflect.DeepEqual(before, after) {
-			t.Fatal("TP2 changed")
+			t.Fatal("FP4-Local changed")
 		}
 	}
 }

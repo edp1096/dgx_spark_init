@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -20,6 +21,10 @@ type documentLimitsKey struct{}
 type documentStreamLimits struct {
 	idle           time.Duration
 	reasoningChars int
+}
+
+func documentBudgetReached(d *workflows.DocumentTask) bool {
+	return d.ElapsedSeconds >= d.MaxSeconds || d.Calls >= d.MaxCalls || d.OutputTokens >= d.MaxOutputTokens
 }
 
 func documentReasoningBudget(run workflows.Run) int {
@@ -156,6 +161,22 @@ func (s *documentJSONWhitespace) push(text string) bool {
 		}
 	}
 	return false
+}
+
+// TensorFold rejects some large JSON grammars before starting the sampler.
+// Retrying the same schema, increasing output tokens or rewording the prompt
+// cannot fix that failure. Never classify arbitrary HTTP 400s this way.
+func documentGrammarError(err error) bool {
+	var httpErr *llm.HTTPError
+	return errors.As(err, &httpErr) && httpErr.StatusCode == 400 && documentGrammarMessage(httpErr.Detail)
+}
+
+func documentGrammarMessage(detail string) bool {
+	return strings.Contains(strings.ToLower(detail), "response_format: the grammar cannot be enforced")
+}
+
+func documentRetryAlone(u workflows.DocumentUnit) bool {
+	return len(u.Attempts) > 0 && documentGrammarMessage(u.Attempts[len(u.Attempts)-1].Error)
 }
 
 func documentModelUnavailable(err error) bool {

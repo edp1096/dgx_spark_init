@@ -524,7 +524,12 @@ func MapNetwork(source Catalog, head, worker NetworkNode) (Catalog, error) {
 	// Resolve old bindings before changing definitions so overrides keep their meaning.
 	effective := map[string][]Component{}
 	for _, b := range catalog.Bundles {
-		effective[b.ID] = catalog.BundleComponents(b.ID)
+		// Persist configured overrides only. ResolveComponent also applies
+		// transient estimates, such as the DS41 text-only memory budget.
+		for _, id := range b.Components {
+			base, _ := catalog.Component(id)
+			effective[b.ID] = append(effective[b.ID], b.Bindings[id].Apply(base))
+		}
 	}
 	for i, c := range catalog.Components {
 		catalog.Components[i] = remap(c)

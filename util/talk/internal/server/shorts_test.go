@@ -104,7 +104,8 @@ func TestShortsPublicationIsIdempotentAndRequiresCompletedOutput(t *testing.T) {
 		if ready {
 			status = "completed"
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"session_id": "session", "title": "시험 영상", "status": status, "output_ready": ready})
+		_ = json.NewEncoder(w).Encode(map[string]any{"session_id": "session", "title": "시험 영상", "status": status, "output_ready": ready,
+			"applied": json.RawMessage(`{"music_kind":"generated","music":{"metadata":{"model":"ace-music-v1-flash"}}}`)})
 	}))
 	defer worker.Close()
 	s, _ := testImageServer(t)
@@ -129,6 +130,9 @@ func TestShortsPublicationIsIdempotentAndRequiresCompletedOutput(t *testing.T) {
 	after, _ := s.db.Messages("session")
 	if len(after) != len(before)+1 {
 		t.Fatalf("duplicate delivery: %d -> %d", len(before), len(after))
+	}
+	if attachments := after[len(after)-1].Attachments; len(attachments) != 1 || attachments[0].MIME != "video/mp4" || strings.Contains(after[len(after)-1].Content, "ACE Music") {
+		t.Fatal("unexpected published video or credit", attachments)
 	}
 }
 

@@ -8,6 +8,9 @@ import xgrammar as xgr
 from transformers import PreTrainedTokenizerFast
 
 
+GRAMMAR_CACHE_BYTES = 256 << 20
+
+
 @functools.lru_cache(maxsize=2)
 def compiler(model):
     model = Path(model)
@@ -23,10 +26,11 @@ def compiler(model):
         if value is not None and value not in stops:
             stops.append(value)
     info = xgr.TokenizerInfo.from_huggingface(tok, vocab_size=vocab, stop_token_ids=stops)
-    return xgr.GrammarCompiler(info), vocab
+    return xgr.GrammarCompiler(info, max_threads=8, cache_limit_bytes=GRAMMAR_CACHE_BYTES), vocab
 
 
-@functools.lru_cache(maxsize=32)
+# Only the byte-limited compiler owns compiled schemas. A second LRU would
+# keep evicted token masks alive until its entry count was reached.
 def compile_schema(model, kind, text):
     comp, _ = compiler(model)
     if kind in ('json', 'json_schema'):

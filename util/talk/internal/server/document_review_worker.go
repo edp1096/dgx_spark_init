@@ -68,6 +68,10 @@ func (s *Server) runReviewedDocument(ctx context.Context, run workflows.Run) {
 		}
 		decorateDocumentInputs(units, id, book)
 	}
+	if err := s.boundDocumentCheckpoints(&run, &units); err != nil {
+		fail("failed", err)
+		return
+	}
 	run.Document.Error = ""
 	run.Document.Terminal = false
 	run.Document.FinishedAt = ""
@@ -171,19 +175,24 @@ func (s *Server) runReviewedDocument(ctx context.Context, run workflows.Run) {
 		if unit.Quality.TransportRetries == nil {
 			unit.Quality.TransportRetries = map[string]int{}
 		}
-		if documentMemoryError(requestErr) {
+		rejected := stage == "translate" && documentNoGeneratedOutput(result) && documentGrammarError(requestErr)
+		if documentMemoryError(requestErr) || rejected {
 			attempt.FailureKind = "memory_capacity"
+			if rejected {
+				attempt.FailureKind = "response_format"
+			}
 			if stage == "translate" && len(unit.Output) == 0 && documentNoGeneratedOutput(result) {
 				unit.Attempts = append(unit.Attempts, attempt.Measurement)
 				unit.Error = requestErr.Error()
 				changed := []workflows.DocumentUnit{*unit}
 				shrink := len(indices) > 1
-				if !shrink {
+				if !shrink && (!rejected || len(documentWireEntries(request)) > 1) {
 					if other, ok := splitDocumentUnit(&units[index]); ok {
 						other.Ordinal = len(units)
 						units[index].RetryBase = len(units[index].Attempts)
 						other.RetryBase = len(other.Attempts)
 						units = append(units, other)
+						run.Document.Total = len(units)
 						changed = []workflows.DocumentUnit{units[index], other}
 						shrink = true
 					}

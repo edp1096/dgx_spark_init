@@ -66,6 +66,7 @@ func (c Catalog) ResolveComponent(bundleID, componentID string) (Component, bool
 		if id == componentID {
 			base, exists := c.Component(id)
 			component := bundle.Bindings[id].Apply(base).qwenQADModel().runtimeMemoryEstimate()
+			component.Name = component.qwenEXL3Label(component.Name)
 			component.ModelPresentation = modelPresentation(component)
 			return component, exists
 		}
@@ -215,6 +216,11 @@ func componentDefaults(component Component) Component {
 // residency in observedBundleBudget; these values are not measured occupancy.
 // MTP=0 uses native GDN and omits draft weights/KV.
 func (c Component) runtimeMemoryEstimate() Component {
+	// The 1214 text-only TP2 run released about 109 GiB on the head.
+	// Adjust only the stock budget. Keep custom limits and the worker independent.
+	if c.Controller == "ds41-cluster" && c.Model == "DeepSeek-V4.1-Flash-TF" && c.RuntimeOptions["DSV41_VISION"] == "0" && (c.RuntimeOptions["MODEL_VARIANT"] == "official" || c.RuntimeOptions["MODEL_VARIANT"] == "") && c.MemoryGiB == 112 {
+		c.MemoryGiB = 110
+	}
 	if c.ComposeAsset == "compose.flash-next.yaml" && (c.Model == QwenQADOfficial || c.Model == QwenQADAbliterated || c.Model == QwenQADHuihuiLIL) {
 		floor := 100.0
 		// Keep the conservative Huihui loading fallback until a complete cold

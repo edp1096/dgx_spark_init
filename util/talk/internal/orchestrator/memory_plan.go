@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 )
 
@@ -102,6 +103,19 @@ func isCUDAComponent(component Component) bool {
 	return component.ComposeAsset == "compose.extra-embedding.yaml" || component.Role == "llm" || component.Role == "image" || component.Role == "asr" || component.Role == "tts"
 }
 
+// The 270M text-only EmbeddingGemma worker loads lazily. A GB10 with a
+// warm NG6 table loaded it at 1.22 GiB free and 43 GiB available. Keep the
+// existing immediate-free check for other CUDA starts, including mixed sets.
+func (p *memoryPlan) addCUDAStart(x Component) {
+	if !isCUDAComponent(x) {
+		return
+	}
+	p.embeddingOnly = (!p.RequiresCUDAStart || p.embeddingOnly) &&
+		x.ComposeAsset == "compose.extra-embedding.yaml" && x.Model == "google/embeddinggemma-2" &&
+		x.Controller == "compose" && x.startupMemoryGiB() <= 4 && x.MemoryGiB <= 4
+	p.RequiresCUDAStart = true
+}
+
 func (c *Controller) bundleMemoryPlan(ctx context.Context, bundle Bundle) memoryPlan {
 	bundle = c.Catalog().StartBundleMembers(bundle)
 	desired := make(map[string]struct{}, len(bundle.Components))
@@ -180,13 +194,13 @@ func (c *Controller) bundleMemoryPlan(ctx context.Context, bundle Bundle) memory
 				needsStart = true
 				startup.add(component, 0)
 				plan.FreedGiB += gpuMemory + containerHostResidentMemoryGiB(ctx, component.Container)
-				plan.RequiresCUDAStart = plan.RequiresCUDAStart || isCUDAComponent(component)
+				plan.addCUDAStart(component)
 				continue
 			}
 			if !running {
 				needsStart = true
 				startup.add(component, 0)
-				plan.RequiresCUDAStart = plan.RequiresCUDAStart || isCUDAComponent(component)
+				plan.addCUDAStart(component)
 				continue
 			}
 			healthy := !c.componentNeedsStart(ctx, component)
@@ -194,7 +208,7 @@ func (c *Controller) bundleMemoryPlan(ctx context.Context, bundle Bundle) memory
 				needsStart = true
 				// Restarting releases the current allocation before rebuilding it.
 				startup.add(component, gpuMemory+containerHostResidentMemoryGiB(ctx, component.Container))
-				plan.RequiresCUDAStart = plan.RequiresCUDAStart || isCUDAComponent(component)
+				plan.addCUDAStart(component)
 				continue
 			}
 			resident := gpuMemory
@@ -288,13 +302,20 @@ func validateMemoryHeadroom(memory SystemMemory, plan memoryPlan, reserveGiB flo
 	projected := memory.AvailableGiB + plan.FreedGiB - plan.NeededGiB
 	if projected < reserveGiB {
 		return fmt.Errorf(
-			"통합메모리 부족 예상: 시스템 가용 %.1f GiB, 반환 예정 %.1f GiB, 추가 예상 %.1f GiB, 기동 후 약 %.1f GiB (최소 여유 %.1f GiB)",
-			memory.AvailableGiB, plan.FreedGiB, plan.NeededGiB, projected, reserveGiB,
+			"통합메모리 부족 예상: 시스템 가용 %.1f GiB, 반환 예정 %.1f GiB, 추가 예상 %.1f GiB, 기동 후 약 %.3f GiB (최소 여유 %.3f GiB, 약 %.0f MiB 부족)",
+			memory.AvailableGiB, plan.FreedGiB, plan.NeededGiB, projected, reserveGiB, math.Ceil((reserveGiB-projected)*1024),
 		)
 	}
 	if plan.RequiresCUDAStart {
 		immediate := memory.FreeGiB + plan.FreedGiB
 		minimum := max(immediateFreeReserve(reserveGiB), plan.MinimumCUDAFreeGiB)
+		// Only this small, lazy worker can rely on cold file pages for its
+		// bootstrap. Also retain a full CUDA floor after the predicted load.
+		// Do not add the same pages to the available or released budget.
+		if plan.embeddingOnly && minimum <= minimumCUDAImmediateFreeGiB &&
+			projected >= minimumCUDAImmediateFreeGiB && immediate+memory.cleanInactiveFileGiB >= minimum {
+			return nil
+		}
 		if immediate < minimum {
 			return &cudaStartMemoryError{fmt.Sprintf(
 				"CUDA 기동용 즉시 여유 메모리 부족: 현재 %.1f GiB, 반환 예정 포함 %.1f GiB (최소 %.1f GiB, 시스템 가용 %.1f GiB)",

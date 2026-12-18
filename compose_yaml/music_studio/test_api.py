@@ -10,13 +10,38 @@ import api
 class WorkerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         api.busy = api.quiescing = False
-        api.backend = "ace"
+        api.backend = "ace-music"
         self.payload = api.Generation(prompt="gentle solo piano")
 
-    def test_only_ace_models_are_advertised_and_accepted(self):
-        self.assertEqual(api.Generation.model_json_schema()["properties"]["model"]["enum"], ["ace-turbo", "ace-xl"])
-        for model in ["ace-turbo", "ace-xl"]:
-            self.assertEqual(api.Generation(model=model, prompt="solo piano").model, model)
+    def test_only_flash_is_advertised(self):
+        self.assertEqual(api.Generation.model_json_schema()["properties"]["model"]["const"], self.payload.model)
+        self.assertEqual(self.payload.model, "ace-music-v1-flash")
+        self.assertEqual(self.payload.lyrics, "")
+        self.assertIsNone(self.payload.language)
+        for n in (1, 30, 120):
+            api.Generation(prompt="piano", duration_seconds=n)
+        for opts in ({"model":"old"}, {"duration_seconds":0}, {"duration_seconds":121}, {"language":"ABC"},
+                     {"lyrics":"a"*4091, "prompt":"abcdef"}, {"bpm":301}, {"inference_steps":8}):
+            with self.subTest(args=list(opts.keys())), self.assertRaises(ValidationError):
+                api.Generation(**{"prompt":"piano",**opts})
+
+    def test_explicit_lyrics_preserved(self):
+        data=api.Generation(prompt="piano", lyrics="[Verse]\n손을 잡아", language="ko")
+        self.assertEqual(data.language,"ko")
+        self.assertIn("손을 잡아",data.lyrics)
+        self.assertIsNone(api.Generation(prompt="piano", lyrics="  ", language="ko").language)
+
+    async def test_quality_failure_propagates_retry_marker(self):
+        async def spawn(*args, **kwargs):
+            kwargs["stdout"].write(b"MusicQualityError: premature end\n")
+            kwargs["stdout"].flush()
+            return SimpleNamespace(returncode=1)
+        with patch.object(api.asyncio, "create_subprocess_exec", spawn):
+            with self.assertRaises(HTTPException) as error:
+                await api.generate(self.payload, None)
+        self.assertEqual(error.exception.status_code, 502)
+        self.assertEqual(error.exception.detail, "MUSIC_QUALITY_REJECTED premature end")
+        self.assertFalse(api.busy)
 
     async def test_cancel_kills_child_before_releasing_busy_flag(self):
         process = SimpleNamespace(returncode=None, pid=12345)

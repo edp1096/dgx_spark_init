@@ -100,7 +100,7 @@
   {/if}
 
   {#if selectedBundle?.disabled_support?.includes('extra-fish') && selectedBundle?.disabled_support?.includes('extra-music-ace')}
-    <small class="runtime-workload-note">메모리 확보를 위해 Fish 음성·ACE-Step 음악 생성 제외</small>
+    <small class="runtime-workload-note">메모리 확보를 위해 Fish 음성·음악 생성 제외</small>
   {/if}
   <div class="runtime-components" role="group" aria-label="모델">
     {#each displayedModels as component (component.id)}

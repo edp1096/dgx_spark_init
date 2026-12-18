@@ -14,7 +14,7 @@ func TestHuihuiModelMigrationPreservesCustomSettings(t *testing.T) {
 			x.Name = "My Qwen"
 			x.Endpoint = "http://custom:8000"
 		}
-		if x.ID == "flash-next-tp2" {
+		if x.ID == "flash-next-fp4-local" {
 			x.Model = "my/custom-model"
 		}
 	}
@@ -31,7 +31,7 @@ func TestHuihuiModelMigrationPreservesCustomSettings(t *testing.T) {
 	if x.Model != "local-inference-lab/Qwen3.8-Flash-Next-NVFP4" || x.Name != "My Qwen" || x.Endpoint != "http://custom:8000" {
 		t.Fatalf("migration changed custom settings: %+v", x)
 	}
-	y, _ := c.Runtime.Catalog.Component("flash-next-tp2")
+	y, _ := c.Runtime.Catalog.Component("flash-next-fp4-local")
 	if y.Model != "my/custom-model" {
 		t.Fatal("custom model overwritten")
 	}

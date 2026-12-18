@@ -260,6 +260,18 @@
     "target": "extra-shorts/pipeline.py"
   },
   {
+    "source": "compose_yaml/extra_shorts_service/visual_cuts.py",
+    "target": "extra-shorts/visual_cuts.py"
+  },
+  {
+    "source": "compose_yaml/extra_shorts_service/narrators.py",
+    "target": "extra-shorts/narrators.py"
+  },
+  {
+    "source": "compose_yaml/extra_shorts_service/quote_script.py",
+    "target": "extra-shorts/quote_script.py"
+  },
+  {
     "source": "compose_yaml/fish_drama3/reference-uncle-fu.wav",
     "target": "extra-fish/reference-uncle-fu.wav"
   },

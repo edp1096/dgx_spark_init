@@ -40,9 +40,15 @@ COPY --from=build /tensorfold/src/tensorfold /opt/tensorfold/python/tensorfold
 RUN ln -s /opt/tensorfold/native/bin/tensorfold-native /usr/local/bin/tensorfold-native && \
     pip install --no-cache-dir "huggingface_hub==2.2.0" "safetensors==0.8.0" "jinja2==3.1.6" "Pillow==12.3.0" && \
     pip install --no-cache-dir --no-deps "transformers==5.19.0" "tokenizers==0.23.3" "av==19.0.1"
+# The native bridge prepends /opt/tf-structure to sys.path. Keep its ARM64
+# XGrammar wheel separate from the SGLang installation in the base image.
+RUN printf '%s\n' 'xgrammar==0.2.8 --hash=sha256:97732b6e5f11f21fd98a6cd9525241fc5f9d92f415329200a9adf8fc7453d8ec' > /tmp/grammar.txt \
+ && python3 -m pip install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: \
+      --require-hashes --target /opt/tf-structure -r /tmp/grammar.txt \
+ && rm /tmp/grammar.txt
 COPY tf_structure.py structure_bridge.cc /opt/tf-structure/
 RUN g++ -O2 -shared -fPIC /opt/tf-structure/structure_bridge.cc $(python3-config --includes --embed --ldflags) -ldl -o /opt/tf-structure/libtf_structure.so && \
-    python3 -c 'import importlib.metadata; assert importlib.metadata.version("xgrammar") == "0.2.1"'
+    PYTHONPATH=/opt/tf-structure python3 -c 'from importlib.metadata import version; assert version("xgrammar") == "0.2.8"'
 ENV TENSORFOLD_STRUCTURE_BRIDGE=/opt/tf-structure/libtf_structure.so TENSORFOLD_STRUCTURE_MODEL=/model
 ARG PATCHES_HASH
 LABEL tf.patches=${PATCHES_HASH} tf.kernels=present

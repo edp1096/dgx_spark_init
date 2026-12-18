@@ -53,5 +53,7 @@ func (c *Controller) checkLocalComponentStart(ctx context.Context, target Compon
 }
 
 func componentStartMemoryPlan(target Component, currentGPU float64) memoryPlan {
-	return memoryPlan{NeededGiB: target.startupMemoryGiB(), FreedGiB: currentGPU, RequiresCUDAStart: isCUDAComponent(target)}
+	plan := memoryPlan{NeededGiB: target.startupMemoryGiB(), FreedGiB: currentGPU}
+	plan.addCUDAStart(target)
+	return plan
 }

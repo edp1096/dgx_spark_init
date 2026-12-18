@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
     pkg-config g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/shorts
 COPY requirements.txt package.json package-lock.json ./
-RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt \
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --timeout 180 --retries 6 --no-cache-dir -r requirements.txt \
     && npm ci --omit=dev --no-audit --no-fund
 ENV PATH=/opt/venv/bin:/opt/shorts/node_modules/.bin:$PATH
 COPY . /opt/shorts

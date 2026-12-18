@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from spec import Scene
-from voice_catalog import VoiceID, get_voice
+from spec import Plan, Scene, saved_music_plan
+from quote_script import Quotation
+from voice_catalog import BUILTIN_IDS, VoiceID, get_voice
 
 ROOT = Path(os.environ.get("SHORTS_DATA_DIR", "/data"))
 
@@ -19,7 +20,9 @@ class Project(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     brief: str = Field(default="", max_length=12000)
     scenes: list[Scene] = Field(default_factory=list, max_length=16)
-    bgm: bool = False
+    bgm: bool = True
+    narration_enabled: bool = True
+    verified_quotes: list[Quotation] = Field(default_factory=list, max_length=16)
     duration_seconds: int = Field(default=0, ge=0, le=120)
     source_job_id: str = Field(default="", pattern=r"^(?:[a-f0-9]{32})?$")
     template_id: str = Field(default="", pattern=r"^(?:[a-f0-9]{32})?$")
@@ -30,11 +33,15 @@ class Project(BaseModel):
     voice_preset: VoiceID | None = None
     voice_revision: int | None = Field(default=None, ge=1)
     voice_only: bool = False
+    narrators: list[VoiceID] = Field(default_factory=list, max_length=4)
 
     @model_validator(mode="after")
     def bounded_narration(self):
+        if self.narration_enabled and self.narrators and (len(self.narrators) < 2 or len(set(self.narrators)) != len(self.narrators)
+                               or any(v not in BUILTIN_IDS for v in self.narrators)):
+            raise ValueError("여러 화자를 지정할 때는 서로 다른 기본 음성 2~4개가 필요합니다")
         if sum(len(scene.narration) for scene in self.scenes) > 1800:
-            raise ValueError("전체 내레이션은 1800자 이하여야 합니다")
+            raise ValueError("전체 대본은 1800자 이하여야 합니다")
         return self
 
 
@@ -54,16 +61,36 @@ def initialize() -> None:
 
 
 def create(project: Project) -> dict:
-    if project.source_job_id and get(project.source_job_id)["session_id"] != project.session_id:
-        raise ValueError("다른 대화의 제작물을 재사용할 수 없습니다")
-    if project.voice_preset is None and not project.source_job_id and project.plan is None:
-        project = project.model_copy(update={"voice_preset": selected_voice(project.session_id)})
-    if project.plan is not None and project.voice_preset is None:
-        planned = project.plan.get('voice', {})
-        project = project.model_copy(update={'voice_preset':planned.get('preset', 'sohee'),'voice_revision':planned.get('reference_revision')})
-    if project.voice_preset is not None:
-        selected = get_voice(project.voice_preset, project.session_id, project.voice_revision)
-        project = project.model_copy(update={"voice_revision": selected['revision']})
+    if project.source_job_id:
+        parent = get(project.source_job_id)
+        if parent["session_id"] != project.session_id:
+            raise ValueError("다른 대화의 제작물을 재사용할 수 없습니다")
+        if "narration_enabled" not in project.model_fields_set:
+            project = project.model_copy(update={"narration_enabled": parent["project"].get("narration_enabled", True)})
+        if "bgm" not in project.model_fields_set:
+            source = ROOT/project.source_job_id/"storyboard.json"
+            if source.is_file():
+                enabled = json.loads(source.read_text()).get("music", {}).get("kind", "none") != "none"
+            else:
+                enabled = parent["project"].get("bgm", True)
+            project = project.model_copy(update={"bgm": enabled})
+    if project.plan is not None:
+        # A revision may carry an unchanged storyboard from a previous release.
+        plan = saved_music_plan(project.plan) if project.source_job_id else project.plan
+        project = project.model_copy(update={"plan": Plan.for_project(plan, project.narration_enabled)})
+    if not project.narration_enabled:
+        project = project.model_copy(update={"narrators": [], "voice_preset": None, "voice_revision": None, "voice_only": False})
+    else:
+        if project.narrators:
+            project = project.model_copy(update={"voice_preset":project.narrators[0], "voice_revision":1})
+        if project.voice_preset is None and not project.source_job_id and project.plan is None:
+            project = project.model_copy(update={"voice_preset": selected_voice(project.session_id)})
+        if project.plan is not None and project.voice_preset is None:
+            planned = project.plan.get('voice', {})
+            project = project.model_copy(update={'voice_preset':planned.get('preset', 'sohee'),'voice_revision':planned.get('reference_revision')})
+        if project.voice_preset is not None:
+            selected = get_voice(project.voice_preset, project.session_id, project.voice_revision)
+            project = project.model_copy(update={"voice_revision": selected['revision']})
     job_id = uuid.uuid4().hex
     timestamp = time.time()
     with connect() as connection:
@@ -80,6 +107,8 @@ def get(job_id: str) -> dict:
         raise KeyError(job_id)
     result = dict(row)
     result["project"] = json.loads(result.pop("request"))
+    if result["project"].get("verified_quotes"):
+        result["verified_quotes"] = result["project"]["verified_quotes"]
     result["output_ready"] = result["status"] == "completed" and (ROOT / job_id / "final.mp4").is_file()
     report = ROOT / job_id / "quality.json"
     if report.exists() and result["status"] in ("completed", "preview_ready"):

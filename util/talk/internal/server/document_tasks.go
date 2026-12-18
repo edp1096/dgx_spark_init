@@ -307,7 +307,7 @@ func (s *Server) documentAction(ctx context.Context, session string, a documentS
 		if run.DocumentFinished() {
 			return run, fmt.Errorf("document task already finished; review warnings or use a specific repair action")
 		}
-		budgetReached := run.Document.ElapsedSeconds >= run.Document.MaxSeconds || run.Document.Calls >= run.Document.MaxCalls || run.Document.OutputTokens >= run.Document.MaxOutputTokens
+		budgetReached := documentBudgetReached(run.Document)
 		if budgetReached && !a.ExtendBudget {
 			return run, fmt.Errorf("task budget reached; resume with extend_budget=true to authorize another bounded processing period")
 		}

@@ -7,31 +7,42 @@ from pathlib import Path
 import signal
 import tempfile
 import time
+from contextlib import suppress
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 import uvicorn
 
-app = FastAPI()
+app = FastAPI(title="ACE Music", description="[ACE Music](https://acemusic.ai)")
 busy = False
 quiescing = False
 last_used = time.monotonic()
-backend = "ace"
+backend = "ace-music"
 
 
 class Generation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    model: Literal["ace-turbo", "ace-xl"] = "ace-turbo"
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+    model: Literal["ace-music-v1-flash"] = "ace-music-v1-flash"
     prompt: str = Field(min_length=5, max_length=2000)
-    duration_seconds: int = Field(default=30, ge=10, le=120)
+    duration_seconds: int = Field(default=30, ge=1, le=120)
     seed: int = Field(default=42, ge=0, le=2147483647)
     bpm: int | None = Field(default=None, ge=30, le=300)
+    lyrics: str = Field(default="", max_length=4091)
+    language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
+
+    @model_validator(mode="after")
+    def validate_text(self):
+        if len(self.prompt) + len(self.lyrics) > 4096:
+            raise ValueError("Description and lyrics must fit 4096 characters")
+        if not self.lyrics:
+            self.language = None
+        return self
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "backend": backend, "busy": busy}
+    return {"status": "ok", "backend": backend, "model": "ace-music-v1-flash", "busy": busy}
 
 
 @app.get("/v1/runtime/memory")
@@ -78,17 +89,22 @@ async def generate(payload: Generation, request: Request):
                         pass
                 if process.returncode != 0:
                     error = (folder / "generate.log").read_text(errors="replace")[-6000:]
+                    last = error.rstrip().splitlines()[-1] if error.strip() else ""
+                    if last.startswith("MusicQualityError: "):
+                        raise HTTPException(502, "MUSIC_QUALITY_REJECTED " + last.partition(": ")[2][:200])
                     raise HTTPException(502, "Music generation failed: " + error)
             metadata = json.loads((folder / "music.json").read_text())
             return {"audio": base64.b64encode((folder / "music.wav").read_bytes()).decode(),
                     "mime_type": "audio/wav", "metadata": metadata}
     finally:
         if process is not None and process.returncode is None:
-            os.killpg(process.pid, signal.SIGTERM)
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGTERM)
             try:
                 await asyncio.wait_for(process.wait(), timeout=10)
             except TimeoutError:
-                os.killpg(process.pid, signal.SIGKILL)
+                with suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
                 await process.wait()
         busy = False
         last_used = time.monotonic()

@@ -33,6 +33,11 @@ model:
   reasoning_effort: medium
   # Gemma 4 Thinking이 켜졌을 때의 최대 생각 토큰. 0은 제한하지 않습니다.
   thinking_budget: 0
+  # TensorFold DeepSeek 대화에만 적용합니다. off, retry(반복 복구 시), always 중 선택합니다.
+  deepseek_penalties:
+    mode: "off"
+    repetition_penalty: 1
+    frequency_penalty: 0
   # 모든 대화에 공통 적용할 지침입니다. 비워두면 사용하지 않습니다.
   system_prompt: ""
   # 설정 화면에서 관리하는 시스템 프롬프트 프리셋입니다.

@@ -6,11 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
+
 	"sparktalk/internal/config"
 	"sparktalk/internal/llm"
 	"sparktalk/internal/skills"
 	"sparktalk/internal/workflows"
-	"strings"
 )
 
 type workflowStageKey struct{}
@@ -43,6 +44,61 @@ func workflowMarker(messages []llm.Message) (string, string) {
 	}
 	return "", text
 }
+
+// Use the same workflow list for budgeting, the tool schema, and admission.
+// Manual skill selections and explicitly routed workflows bypass automatic selection.
+func (r *completionToolRegistry) addWorkflowStart(s *Server, enabled bool, messages []llm.Message) (map[string]bool, error) {
+	if !enabled || s == nil || s.db == nil || len(requestedSkills(messages)) != 0 {
+		return nil, nil
+	}
+	if marker, _ := workflowMarker(messages); marker != "" {
+		return nil, nil
+	}
+	items, err := s.allWorkflows()
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]bool)
+	var available []workflows.Definition
+	for _, item := range items {
+		if r.workflowAvailable(item) {
+			available = append(available, item)
+			names[item.Name] = true
+		}
+	}
+	if len(available) > 0 {
+		r.definitions = append(r.definitions, workflowStartTool(available))
+	}
+	return names, nil
+}
+
+func (r *completionToolRegistry) workflowAvailable(item workflows.Definition) bool {
+	if !item.Enabled {
+		return false
+	}
+	for _, step := range item.Steps {
+		if step.VerifyTool != "" && r.handlers[step.VerifyTool] == nil {
+			return false
+		}
+		for _, name := range step.Skills {
+			if _, ok := r.skills[name]; !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// addWorkflowStart appends the optional schema last. Once work has started,
+// drop that schema before trimming evidence or refusing an oversized request.
+func workflowStartOverBudget(ctx context.Context, input []llm.Message, tools []llm.Tool) bool {
+	if len(tools) == 0 || tools[len(tools)-1].Function.Name != "workflow_start" {
+		return false
+	}
+	run, ok := ctx.Value(contextRunKey{}).(*contextRun)
+	return ok && run.state.Managed && estimateModelInput(input, tools, run.cfg.ImageTokens) > run.state.InputBudget
+}
+
 func workflowStartTool(items []workflows.Definition) llm.Tool {
 	names := []string{}
 	hints := []string{}

@@ -4,6 +4,16 @@ RUN git init /opt/tensorfold && git -C /opt/tensorfold remote add origin https:/
  && git -C /opt/tensorfold fetch --depth 1 origin ${TENSORFOLD_REVISION} \
  && git -C /opt/tensorfold checkout --detach FETCH_HEAD \
  && test "$(git -C /opt/tensorfold rev-parse HEAD)" = "${TENSORFOLD_REVISION}"
-COPY launch.py prepare_vision.py compact_experts.py parallel_group.py /opt/sparktalk-qwen-exl3/
-ENV PYTHONPATH=/opt/tensorfold/src PYTHONUNBUFFERED=1 MAX_JOBS=1 TORCH_CUDA_ARCH_LIST=12.1
+# TensorFold's grammar extra needs >=0.2.8. Keep SGLang's 0.2.1 installation
+# intact and use the pinned CPython 3.12 ARM64 wheel only in this runtime.
+RUN printf '%s\n' 'xgrammar==0.2.8 --hash=sha256:97732b6e5f11f21fd98a6cd9525241fc5f9d92f415329200a9adf8fc7453d8ec' > /tmp/grammar.txt \
+ && python3 -m pip install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: \
+      --require-hashes --target /opt/tensorfold-deps -r /tmp/grammar.txt \
+ && rm /tmp/grammar.txt
+ENV PYTHONPATH=/opt/tensorfold-deps:/opt/tensorfold/src PYTHONUNBUFFERED=1 MAX_JOBS=1 TORCH_CUDA_ARCH_LIST=12.1
+COPY grammar-window.patch /tmp/grammar-window.patch
+RUN git -C /opt/tensorfold apply /tmp/grammar-window.patch \
+ && python3 -c 'from importlib.metadata import version; assert version("xgrammar") == "0.2.8"' \
+ && rm /tmp/grammar-window.patch
+COPY launch.py prepare_vision.py compact_experts.py parallel_group.py paired_experts.py paired_experts.cu hc_f16.py ngram_gather.py qwen268.py projection.py /opt/sparktalk-qwen-exl3/
 ENTRYPOINT ["python3", "-u", "/opt/sparktalk-qwen-exl3/launch.py"]

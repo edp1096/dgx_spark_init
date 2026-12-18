@@ -236,7 +236,12 @@ func NormalizeReasoningEffort(modelType, effort string) string {
 	}
 }
 
-func (c *Client) Models(ctx context.Context) ([]string, error) {
+type servedModel struct {
+	ID           string          `json:"id"`
+	Capabilities json.RawMessage `json:"capabilities"`
+}
+
+func (c *Client) servedModels(ctx context.Context) ([]servedModel, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+"/v1/models", nil)
 	if err != nil {
 		return nil, err
@@ -251,15 +256,21 @@ func (c *Client) Models(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("models: HTTP %d", resp.StatusCode)
 	}
 	var payload struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
+		Data []servedModel `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
 		return nil, err
 	}
-	models := make([]string, 0, len(payload.Data))
-	for _, item := range payload.Data {
+	return payload.Data, nil
+}
+
+func (c *Client) Models(ctx context.Context) ([]string, error) {
+	data, err := c.servedModels(ctx)
+	if err != nil {
+		return nil, err
+	}
+	models := make([]string, 0, len(data))
+	for _, item := range data {
 		if item.ID != "" {
 			models = append(models, item.ID)
 		}
@@ -281,6 +292,15 @@ func (c *Client) Model(ctx context.Context) (string, error) {
 	return models[0], nil
 }
 
+func (c *Client) IsDeepSeekV4() bool { return c.modelType == "deepseek-v4" }
+
+func (c *Client) IsTensorFoldDeepSeek(model string) bool {
+	if model == "" {
+		model = c.model
+	}
+	return c.IsDeepSeekV4() && model == "DeepSeek-V4.1-Flash-TF"
+}
+
 func (c *Client) Stream(ctx context.Context, messages []Message, model, reasoningEffort string, tools []Tool, emit func(kind, text string) error) (StreamResult, error) {
 	if model == "" {
 		var err error
@@ -294,6 +314,12 @@ func (c *Client) Stream(ctx context.Context, messages []Message, model, reasonin
 		"model": modelidentity.CanonicalID(model), "messages": messages, "stream": true, "temperature": 0.7,
 		"separate_reasoning": true, "stream_reasoning": true,
 		"stream_options": map[string]bool{"include_usage": true},
+	}
+	tokens, _ := ctx.Value(tokenObserverKey{}).(func([]uint32) error)
+	if tokens != nil && c.IsTensorFoldDeepSeek(model) {
+		payload["stream_options"] = map[string]any{"include_usage": true, "tensorfold_token_stream_version": 1}
+	} else {
+		tokens = nil
 	}
 	if c.modelType == "gemma4" || c.modelType == "gemma4-vllm" {
 		payload["temperature"] = 1.0
@@ -398,6 +424,8 @@ func (c *Client) Stream(ctx context.Context, messages []Message, model, reasonin
 			continue
 		}
 		var chunk struct {
+			Object     string             `json:"object"`
+			TokenIDs   []uint32           `json:"token_ids"`
 			Error      json.RawMessage    `json:"error"`
 			Usage      Usage              `json:"usage"`
 			Metrics    *responseMetrics   `json:"metrics"`
@@ -426,6 +454,11 @@ func (c *Client) Stream(ctx context.Context, messages []Message, model, reasonin
 		}
 		if len(chunk.Error) > 0 && string(chunk.Error) != "null" {
 			return StreamResult{Content: answer.String(), Reasoning: reasoning.String(), Usage: usage}, fmt.Errorf("모델 서버가 생성을 중단했습니다: %s", chunk.Error)
+		}
+		if tokens != nil && chunk.Object == "tensorfold.token.chunk" && len(toolOrder) == 0 {
+			if err := tokens(chunk.TokenIDs); err != nil {
+				return StreamResult{Content: answer.String(), Reasoning: reasoning.String(), Usage: usage}, err
+			}
 		}
 		if chunk.Usage.TotalTokens > 0 || chunk.Usage.PromptTokens > 0 || chunk.Usage.CompletionTokens > 0 {
 			usage = chunk.Usage

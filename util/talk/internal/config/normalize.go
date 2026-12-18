@@ -94,44 +94,6 @@ func (c *Config) Normalize() {
 		}
 		c.Runtime.BuiltinRevision = 2
 	}
-	if c.Runtime.BuiltinRevision < 3 {
-		if defaults, err := orchestrator.LoadCatalog(); err == nil {
-			hasComponent, hasBundle := false, false
-			for _, item := range c.Runtime.Catalog.Components {
-				if item.ID == "flash-next-tp2" {
-					hasComponent = true
-				}
-			}
-			for _, item := range c.Runtime.Catalog.Bundles {
-				if item.ID == "flash-next-tp2" {
-					hasBundle = true
-				}
-			}
-
-			// Do not invent hosts in a custom catalog or override an existing Qwen TP2 definition.
-			_, head := c.Runtime.Catalog.Hosts["local"]
-			_, worker := c.Runtime.Catalog.Hosts["worker"]
-			if !hasComponent && head && worker {
-				item, _ := defaults.Component("flash-next-tp2")
-				c.Runtime.Catalog.Components = append(c.Runtime.Catalog.Components, item)
-			}
-			if !hasBundle && head && worker {
-				item, _ := defaults.Bundle("flash-next-tp2")
-				available := make(map[string]bool)
-				for _, component := range c.Runtime.Catalog.Components {
-					available[component.ID] = true
-				}
-				complete := true
-				for _, id := range item.Components {
-					complete = complete && available[id]
-				}
-				if complete {
-					c.Runtime.Catalog.Bundles = append(c.Runtime.Catalog.Bundles, item)
-				}
-			}
-		}
-		c.Runtime.BuiltinRevision = 3
-	}
 	if c.Runtime.BuiltinRevision < 4 {
 		c.migrateQwenHuihuiModel()
 		c.Runtime.BuiltinRevision = 4
@@ -389,6 +351,12 @@ func (c *Config) Normalize() {
 		c.Model.ModelType = "generic"
 	}
 	c.Model.ReasoningEffort = strings.TrimSpace(c.Model.ReasoningEffort)
+	if p := &c.Model.DeepSeekPenalties; p.Mode == "" {
+		p.Mode = "off"
+		if p.Repetition == 0 {
+			p.Repetition = 1
+		}
+	}
 	if c.Model.ThinkingBudget < 0 {
 		c.Model.ThinkingBudget = 0
 	}

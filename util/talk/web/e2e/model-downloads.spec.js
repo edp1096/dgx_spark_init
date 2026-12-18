@@ -8,7 +8,9 @@ test('stores download credentials separately and exposes embedded model preparat
   await page.getByRole('button', { name: '모델 준비', exact: true }).click();
   await selectOption(page.getByRole('combobox', { name: '모델', exact: true }), 'ds41');
   await selectOption(page.getByRole('combobox', { name: '가중치', exact: true }), 'abliterated');
-  await expect(page.getByRole('link', { name: /drowzeys\/keys-DeepSeek/ })).toHaveAttribute('href', 'https://huggingface.co/drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated');
+  const yaqa = '74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA';
+  await expect(page.getByRole('link', { name: yaqa + ' ↗', exact: true })).toHaveAttribute('href', 'https://huggingface.co/' + yaqa);
+  await expect(page.getByRole('link', { name: yaqa + '-ablit ↗', exact: true })).toHaveAttribute('href', 'https://huggingface.co/' + yaqa + '-ablit');
   await selectOption(page.getByRole('combobox', { name: '모델', exact: true }), 'glm53');
   await selectOption(page.getByRole('combobox', { name: '가중치', exact: true }), 'abliterated');
   await expect(page.getByRole('link', { name: /edp1096\/Huihui-GLM/ })).toBeVisible();

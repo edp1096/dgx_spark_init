@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import store
 import voice_catalog
-from spec import Plan
+from spec import Plan, saved_music_plan
 
 
 def execute(session_id, action, voice_id='', job_id=''):
@@ -30,8 +30,9 @@ def execute(session_id, action, voice_id='', job_id=''):
     if old['status'] not in ('completed', 'preview_ready'):
         raise ValueError('완성되거나 미리보기가 준비된 영상에만 음성을 적용할 수 있습니다')
     root = store.ROOT / job_id
-    plan = json.loads((root / 'storyboard.json').read_text())
-    plan['voice']['preset'] = voice_id
+    plan = saved_music_plan(json.loads((root / 'storyboard.json').read_text()))
+    plan['narration_enabled'] = True
+    plan.setdefault('voice', {})['preset'] = voice_id
     plan['voice']['reference_revision'] = item['revision']
     # Keep words and visuals fixed. If speech cannot fit, report it rather than
     # quietly rewriting the user's video during a voice-only change.
@@ -41,6 +42,6 @@ def execute(session_id, action, voice_id='', job_id=''):
     plan = Plan.model_validate(plan).model_dump()
     data = deepcopy(old['project'])
     data.update(source_job_id=job_id, scenes=[], plan=plan, voice_preset=voice_id, voice_revision=item['revision'],
-                design_mode='preserve', preview_only=False, voice_only=True,
+                design_mode='preserve', preview_only=False, voice_only=True, narration_enabled=True, narrators=[],
                 brief=f"Change narration voice to {voice_id}. Preserve words, images, music and visual design.")
     return store.create(store.Project.model_validate(data))

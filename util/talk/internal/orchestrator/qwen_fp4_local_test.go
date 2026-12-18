@@ -73,7 +73,7 @@ func TestFP4LocalEmbeddedComposeUsesQualifiedRoPE(t *testing.T) {
 	if _, present := env["TF_B12X_BRIDGE"]; present {
 		t.Fatal("unqualified hybrid is enabled")
 	}
-	if s["image"] != "local/sparktalk-qwen38-fp4-tensorfold:db281878-ko2" || s["pull_policy"] != "never" {
+	if s["image"] != "local/sparktalk-qwen38-fp4-tensorfold:db281878-ko2-xgr028" || s["pull_policy"] != "never" {
 		t.Fatal("wrong runtime image")
 	}
 	if s["network_mode"] != "bridge" {

@@ -2,8 +2,10 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
+	"time"
 )
 
 type temperatureKey struct{}
@@ -65,6 +67,17 @@ func WithSamplingDefaults(ctx context.Context, p SamplingParameters) context.Con
 func applyRequestSamplingParameters(ctx context.Context, payload map[string]any) error {
 	p, ok := ctx.Value(samplingParametersKey{}).(SamplingParameters)
 	if !ok {
+		if v, set := ctx.Value(chatPenaltiesKey{}).(chatPenalties); set {
+			if r := float32(v.repetition); !(r > 0 && r <= math.MaxFloat32 && v.frequency >= -2 && v.frequency <= 2) {
+				return fmt.Errorf("invalid chat penalties")
+			}
+			if v.repetition != 1 {
+				payload["repetition_penalty"] = v.repetition
+			}
+			if v.frequency != 0 {
+				payload["frequency_penalty"] = v.frequency
+			}
+		}
 		return nil
 	}
 	if err := p.Validate(); err != nil {
@@ -76,4 +89,42 @@ func applyRequestSamplingParameters(ctx context.Context, payload map[string]any)
 		payload["seed"] = *p.Seed
 	}
 	return nil
+}
+
+// The stock and patched engines can serve the same model ID on the same port.
+// Query once per affected turn. Never cache across a runtime switch.
+func (c *Client) SupportsDeepSeekPenalties(ctx context.Context, model string, repetition, frequency float64) bool {
+	if model == "" {
+		model = c.model
+	}
+	if !c.IsTensorFoldDeepSeek(model) {
+		return false
+	}
+	probe, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	models, err := c.servedModels(probe)
+	if err != nil {
+		return false
+	}
+	for _, item := range models {
+		if item.ID != model {
+			continue
+		}
+		var flags struct {
+			Repetition bool `json:"repetition_penalty"`
+			Additive   bool `json:"penalties"`
+		}
+		return json.Unmarshal(item.Capabilities, &flags) == nil &&
+			(repetition == 1 || flags.Repetition) && (frequency == 0 || flags.Additive)
+	}
+	return false
+}
+
+type chatPenaltiesKey struct{}
+type chatPenalties struct{ repetition, frequency float64 }
+
+// WithChatPenalties leaves explicit sampling profiles, seed, temperature and
+// server-side top-p/top-k defaults alone.
+func WithChatPenalties(ctx context.Context, repetition, frequency float64) context.Context {
+	return context.WithValue(ctx, chatPenaltiesKey{}, chatPenalties{repetition, frequency})
 }

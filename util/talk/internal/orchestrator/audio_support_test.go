@@ -15,7 +15,7 @@ func TestExcludedAudioCannotStartThroughSharedServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	for _, bundle := range []string{"flash-next-fp4-local", "flash-next-tp2", "glm53-worker-extra", "ds41"} {
+	for _, bundle := range []string{"flash-next-fp4-local", "glm53-worker-extra", "ds41"} {
 		b, _ := cat.Bundle(bundle)
 		b.StartSupport = true
 		b.Components = append(append([]string(nil), b.Components...), "extra-fish", "extra-music-ace")

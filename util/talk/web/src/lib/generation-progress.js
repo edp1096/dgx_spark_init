@@ -1,5 +1,5 @@
 export function isGenerationTool(tool) {
-  return ['video_generate', 'image_generate', 'flux2_generate', 'shorts_generate', 'shorts_manage', 'shorts_project', 'shorts_voices', 'clip_produce', 'clip_manage', 'voice_tools'].includes(tool?.name);
+  return ['video_generate', 'music_generate', 'image_generate', 'flux2_generate', 'shorts_generate', 'shorts_manage', 'shorts_project', 'shorts_voices', 'clip_produce', 'clip_manage', 'voice_tools'].includes(tool?.name);
 }
 
 const stages = {queued:'생성 작업 대기', preparing:'생성 서비스 준비', encode:'프롬프트 인코딩', release_encoder:'인코더 메모리 정리', sample:'샘플링', release_sample_workspace:'샘플링 메모리 정리', decode_video:'영상 디코딩', release_video_vae:'디코더 메모리 정리', decode_audio:'음성 디코딩', release_audio_vae:'음성 디코더 메모리 정리', save:'생성 파일 저장', attaching:'대화에 저장', attached:'대화 저장 완료'};
@@ -7,6 +7,7 @@ const duration = seconds => { const n=Math.max(0,Math.round(seconds || 0));retur
 
 export function generationProgressLabel(tool) {
   const p=tool?.progress;
+  if (tool?.name === 'music_generate' && !p) return '음악 생성 중…';
   if (tool?.name?.startsWith('shorts_') && !p) return '쇼츠 작업 확인 중…';
   if (tool?.name?.startsWith('clip_') && !p) return '사진 영상 제작 준비 중…';
   if (tool?.name === 'voice_tools' && !p) return '음성 작업 확인 중…';

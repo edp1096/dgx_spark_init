@@ -12,36 +12,24 @@ import (
 	"testing"
 )
 
-func TestQwenTP2BundleAndEmbeddedRuntime(t *testing.T) {
+func TestQwenTP2PresetRetiredAndCustomRuntimeAvailable(t *testing.T) {
 	cat, err := LoadCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := "edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4"
-	for _, id := range []string{"flash-next-tp2"} {
-		component, _ := cat.Component(id)
-		bundle, _ := cat.Bundle(id)
-		if component.Model != model || bundle.ModelID != model {
-			t.Fatalf("stale %s model identity", id)
-		}
+	if _, ok := cat.Component("flash-next-tp2"); ok {
+		t.Fatal("retired TP2 component returned")
+	}
+	if _, ok := cat.Bundle("flash-next-tp2"); ok {
+		t.Fatal("retired TP2 bundle returned")
 	}
 	tp1, err := assets.ReadFile("assets/compose.flash-next.yaml")
 	if err != nil || !strings.Contains(string(tp1), "/hf/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd") {
 		t.Fatalf("stale TP1 model path: %v", err)
 	}
-	b, ok := cat.Bundle("flash-next-tp2")
-	if !ok || b.ContextTokens != 1048576 {
-		t.Fatal("1M bundle missing")
-	}
-	c, _ := cat.Component("flash-next-tp2")
+	c := Component{ID: "custom-qwen", Controller: "qwen38-cluster", Host: "local", WorkerHost: "worker", Port: 8012, Container: "sglang-qwen38-fn-tp2-0", WorkerContainer: "sglang-qwen38-fn-tp2-1", RuntimeOptions: map[string]string{"MAX_MODEL_LEN": "1048576"}}
 	if !c.isCluster() || recipeID(c) != "qwen38-tp2" {
 		t.Fatal("cluster controller missing")
-	}
-	for _, id := range []string{"flux2", "nemotron-asr", "qwen3-tts"} {
-		item, ok := cat.ResolveComponent(b.ID, id)
-		if !ok || !item.StartAfterLLM {
-			t.Fatalf("%s must start after LLM", id)
-		}
 	}
 	data, err := assets.ReadFile("assets/recipes/qwen38-tp2.tar.gz")
 	if err != nil {

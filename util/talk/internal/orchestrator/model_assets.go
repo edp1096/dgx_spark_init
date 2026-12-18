@@ -46,8 +46,8 @@ func componentModelAssets(c Component) []modelAsset {
 
 	case "compose.qwen38fn_exl3_q4.yaml":
 		return []modelAsset{{Repo: "alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6", Revision: "e884d3e5e38d53e3b50a59e02d1b7a4cb1e5d75e", Path: "/hf/hub/models--alesha-pro--Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6/snapshots/e884d3e5e38d53e3b50a59e02d1b7a4cb1e5d75e", HubCache: true}}
-	case "compose.qwen38fn_exl3.yaml":
-		return []modelAsset{{Repo: "alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-3bit-hq_h6_ng6", Revision: "3b585c458f9fcf3322e76cff2c635c2cb81c5869", Path: "/hf/hub/models--alesha-pro--Huihui-Qwen3.8-Flash-Next-abliterated-exl3-3bit-hq_h6_ng6/snapshots/3b585c458f9fcf3322e76cff2c635c2cb81c5869", HubCache: true}}
+	case qwenEXL3Compose:
+		return qwenEXL3Assets(c.qwenEXL3Variant())
 	case "compose.qwim-mmh3.yaml":
 		assets := componentModelAssets(Component{ComposeAsset: "compose.qwen-image21.yaml"})
 		return append(assets,

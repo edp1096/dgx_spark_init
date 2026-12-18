@@ -21,7 +21,7 @@ func (s *Server) registerShortsVoices(reg *completionToolRegistry) {
 		return
 	}
 	reg.prompts = append(reg.prompts, `For narration voice questions always call shorts_voices list for the current actual catalog. Never invent voices or use the cloud Fish library as the installed catalog. list shows all installed voices with saved Fish audio previews; preview plays one voice. select sets a conversation default for future new videos; apply changes an existing video's narration voice in a new version while preserving its words, images, music and visual design. Use apply only when the user asks to change an existing video. A list/preview request must never generate or revise a video. Use the exact voice_id from the catalog; preview/apply can omit voice_id to use the saved conversation selection. New shorts_generate accepts voice_preset to enforce an explicit choice. Builtins use synthetic Qwen references; custom voices use user-provided references. No per-user weight training.`)
-	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_voices", Description: "List all installed video narration voices with names and playable Fish samples; preview one, select a conversation default, or apply a voice to an existing video as a new version. Does not train models. Omit job_id for the latest video when applying.", Parameters: json.RawMessage(`{"type":"object","properties":{"action":{"type":"string","enum":["list","preview","select","apply"]},"voice_id":{"type":"string","description":"Catalog ID; omit for preview/apply to use the selected conversation voice."},"job_id":{"type":"string"}},"required":["action"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, _ []llm.Message, emit eventEmitter) (registeredToolResult, error) {
+	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_voices", Description: "List all installed video narration voices with names and playable Fish samples; preview one, select a conversation default, or apply a voice to an existing video as a new version. Does not train models. Omit job_id for the latest video when applying.", Parameters: json.RawMessage(`{"type":"object","properties":{"action":{"type":"string","enum":["list","preview","select","apply"]},"voice_id":{"type":"string","description":"Catalog ID; omit for preview/apply to use the selected conversation voice."},"job_id":{"type":"string"}},"required":["action"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, messages []llm.Message, emit eventEmitter) (registeredToolResult, error) {
 		var a struct {
 			Action  string `json:"action"`
 			VoiceID string `json:"voice_id"`
@@ -34,6 +34,9 @@ func (s *Server) registerShortsVoices(reg *completionToolRegistry) {
 			return registeredToolResult{}, err
 		}
 		if a.Action == "apply" {
+			if pref := shortsNarrationPreference(s.shortsUserRequest(ctx, reg.sessionID, messages)); pref != nil && !*pref {
+				return registeredToolResult{}, fmt.Errorf("내레이션을 뺄 때는 shorts_project revise를 사용하세요")
+			}
 			job, err := s.conversationShortsJob(ctx, reg.sessionID, a.JobID)
 			if err != nil {
 				return registeredToolResult{}, err

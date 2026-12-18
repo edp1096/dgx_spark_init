@@ -9,7 +9,63 @@ from spec import Captions, Headline
 
 
 class BrowserContractTests(unittest.TestCase):
+    def test_opening_repair_uses_current_media_and_measured_text_once(self):
+        from PIL import Image
+        from pipeline import audit_artwork
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            spec = {"width":720, "height":1280, "title":"제목", "duration":4,
+                    "headline_rules":Headline(text="도입 제목").model_dump(),
+                    "caption_rules":Captions().model_dump(), "assets":[],
+                    "scenes":[{"start":0,"duration":4,"kind":"image","asset":"source.png","title":"설명",
+                               "voice_duration":0,"voice_start":0,"segments":[]}],
+                    "captions":[{"id":"caption-0-0","text":"첫 번째 자막","start":0,"duration":4}]}
+            original = {"css":"#project-title{position:absolute;left:60px;top:120px;width:520px;font-size:68px}"
+                              ".caption{position:absolute;left:58px;top:850px;width:604px;font-size:44px}"
+                              ".visual{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"}
+            Image.new("RGB", (640, 360), "navy").save(folder/"source.png")
+            _, audit = audit_artwork(folder, spec, original)
+            self.assertTrue(audit["passed"], audit["issues"])
+            feedback = [{"code":"visual_review", "issues":["Opening headline has poor contrast."]}]
+            fixed = authoring.repair_opening(spec, original, audit, feedback)
+            self.assertIsNotNone(fixed)
+            self.assertIsNone(authoring.repair_opening(spec, fixed, audit, feedback))
+            self.assertIsNone(authoring.repair_opening(spec, original, audit, [{"code":"visual_review","issues":["Wrong scene"]}]))
+            _, rechecked = audit_artwork(folder, spec, fixed)
+            self.assertTrue(rechecked["passed"], rechecked["issues"])
+            self.assertEqual(rechecked["samples"][0]["styles"][0]["id"], "caption-0-0")
+            first = (folder/"opening-backdrop.jpg").read_bytes()
+            Image.new("RGB", (640, 360), "gold").save(folder/"source.png")
+            authoring.compile_composition(folder, spec, fixed)
+            self.assertNotEqual(first, (folder/"opening-backdrop.jpg").read_bytes())
+
+    def test_repair_only_measured_position_errors_and_audit_again(self):
+        with tempfile.TemporaryDirectory() as directory:
+            from pipeline import audit_artwork
+            folder = Path(directory)
+            spec = {"width":720, "height":1280, "title":"제목", "duration":4,
+                    "headline_rules":Headline(text="세 가지 말").model_dump(),
+                    "caption_rules":Captions().model_dump(), "assets":[],
+                    "scenes":[{"start":0,"duration":4,"kind":"typography","title":"설명",
+                               "voice_duration":0,"voice_start":0,"segments":[]}],
+                    "captions":[{"id":"caption-0-0","text":"본문 자막입니다","start":0,"duration":4}]}
+            original = {"css":"#project-title{position:absolute;left:79px;top:960px;width:562px;font-size:72px}"
+                              ".caption{position:absolute;left:58px;bottom:240px;width:604px;font-size:42px}",
+                        "javascript":"tl.fromTo('#project-title',{opacity:.8},{opacity:1,duration:.1},0);"}
+            _, audit = audit_artwork(folder, spec, original)
+            self.assertEqual({i["code"] for i in audit["issues"]},
+                             {"headline_caption_overlap","headline_outside_safe_area","caption_outside_safe_area"})
+            fixed = authoring.repair_text_position(spec, original, audit)
+            self.assertEqual(original["javascript"], fixed["javascript"])
+            self.assertTrue(fixed["css"].startswith(original["css"]))
+            _, rechecked = audit_artwork(folder, spec, fixed)
+            self.assertTrue(rechecked["passed"], rechecked["issues"])
+            self.assertIsNone(authoring.repair_text_position(spec, fixed, rechecked))
+            audit["issues"].append({"code":"caption_hidden"})
+            self.assertIsNone(authoring.repair_text_position(spec, original, audit))
+
     def test_headline_size_overlap_and_display_interval_are_measured(self):
+        from pipeline import review_frames
         with tempfile.TemporaryDirectory() as directory:
             folder=Path(directory)
             spec={'title':'편안한 60대','duration':6,'headline_rules':Headline(text='편안한\n60대').model_dump(),
@@ -24,6 +80,7 @@ class BrowserContractTests(unittest.TestCase):
                 else:
                     self.assertTrue(result['passed'],result['issues'])
                     self.assertTrue(any(p['time']<1 for p in result['previews']))
+                    self.assertEqual([frame['time'] for frame in review_frames(result)], [2.1, 3])
                     self.assertTrue(all(not s['headline'] for s in result['samples'] if s['time']>=3.5))
 
     def test_opening_title_exit_fade_is_not_a_hidden_headline(self):

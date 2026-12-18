@@ -19,7 +19,7 @@ services:
       stack:
         soft: 67108864
         hard: 67108864
-    image: local/sparktalk-qwen38-fp4-tensorfold:db281878-ko2
+    image: local/sparktalk-qwen38-fp4-tensorfold:db281878-ko2-xgr028
     container_name: sparktalk-qwen38-fp4-local
     ports:
     - ${SPARKTALK_BIND_ADDR:-0.0.0.0}:${SPARKTALK_PORT:-18004}:8000

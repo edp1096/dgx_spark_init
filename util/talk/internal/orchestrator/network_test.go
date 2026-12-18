@@ -146,3 +146,32 @@ func TestPlanUnaddressedRails(t *testing.T) {
 		t.Fatal("must avoid LAN subnet")
 	}
 }
+
+func TestMapNetworkKeepsDS41BudgetDynamic(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range cat.Components {
+		if cat.Components[i].ID == "ds41" {
+			cat.Components[i].RuntimeOptions["DSV41_VISION"] = "0"
+		}
+	}
+	mapped, err := MapNetwork(cat, fixtureNode("head", "192.168.100.61", "10.200.0.1"), fixtureNode("worker", "192.168.100.60", "10.200.0.2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := mapped.Bundle("ds41")
+	if b.Bindings["ds41"].MemoryGiB != nil {
+		t.Fatal("text estimate persisted as an override")
+	}
+	c, _ := mapped.ResolveComponent("ds41", "ds41")
+	if c.MemoryGiB != 110 {
+		t.Fatal(c.MemoryGiB)
+	}
+	c.RuntimeOptions["DSV41_VISION"] = "1"
+	c, _ = mapped.ResolveComponent("ds41", "ds41")
+	if c.MemoryGiB != 112 || c.WorkerMemoryGiB != 112 {
+		t.Fatal(c.MemoryGiB, c.WorkerMemoryGiB)
+	}
+}

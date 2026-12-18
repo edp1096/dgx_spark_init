@@ -30,7 +30,15 @@ Private keys and state backups remain separate from the executable and source.
 
 `모델 세트 중지`는 모델과 Talk가 관리하는 공유 Extra 서비스도 함께 종료합니다. 세트가 중지된 동안 Shorts 상태 조회로 작업 서비스가 자동 재기동되지 않습니다.
 
-FP4 Local과 TP2 세트(Flash Next·GLM·DeepSeek)는 Fish 음성 합성 및 ACE-Step 음악 생성을 제외합니다. `disabled_support` 정책은 공유 서비스 노출, 도구 등록, 직접 생성 요청과 세트 기동에 함께 적용되며, 기존 저장 설정에도 반영됩니다. FP4의 1M 문맥·KV·프롬프트 캐시 설정은 유지합니다.
+쇼츠를 지원하는 모델 세트에서 새 내레이션 쇼츠를 만들면 [ACE Music](https://acemusic.ai) v1 Flash 연주곡을 기본으로 넣고 내레이션이 나올 때 음악을 낮춥니다. “배경음악 없이” 또는 “BGM 꺼”라고 요청하면 음악을 생성하지 않습니다. 장면 길이가 원본 영상보다 길면 새 컷을 추가합니다. 기본 화자는 한 명이며, 여러 명을 지정하면 장면별로 번갈아 낭독합니다. 합성 후에는 참조 음성과 장면별 화자를 대조합니다.
+
+“바다를 주제로 내레이션 없이 자막과 음악만으로 30초 쇼츠 만들어 줘”라고 하면 음성 합성과 화자 검사를 건너뜁니다. 장면 길이와 글자 수에 맞춰 자막을 표시하고 Flash 연주곡을 넣습니다. “무음으로 자막만 넣어 줘”라고 하면 음악도 생성하지 않습니다. 수정본은 별도 요청이 없으면 이전 내레이션 설정을 유지합니다. 직접 요청할 때는 `narration_enabled`와 `bgm`을 각각 지정할 수 있습니다.
+
+독립 음악 도구 `music_generate`의 기본값도 연주곡입니다. 보컬곡은 가사 `lyrics`와 필요에 따라 언어 `language`를 함께 지정합니다. 예를 들어 `ko`는 한국어입니다. [음악 생성 설정과 가중치 이용 조건](../../compose_yaml/music_studio/README.md)을 참고하세요.
+
+웹 검색을 켠 상태에서 “성철스님 어록으로 쇼츠 만들어라”처럼 요청하면 원문과 발화 문맥을 확인해 인용문을 고릅니다. 출처 링크는 Talk의 영상 첨부 메시지에만 표시합니다. 영상의 제목, 자막, 내레이션에서는 출처를 생략하고 길이를 맞출 때 인용문을 유지합니다. 확인할 수 있는 자료가 없으면 제작 전에 이유를 알립니다. 발화 문맥은 모델이 판단하므로 공개 전에는 대화의 링크에서 원문을 확인할 수 있습니다.
+
+FP4 Local과 TP2 세트(Flash Next·GLM·DeepSeek)는 Fish 음성 합성 및 ACE Music 음악 생성을 제외합니다. `disabled_support` 정책은 공유 서비스 노출, 도구 등록, 직접 생성 요청과 세트 기동에 함께 적용되며, 기존 저장 설정에도 반영됩니다. FP4의 1M 문맥·KV·프롬프트 캐시 설정은 유지합니다.
 
 1. **설정 → 시스템 → 모델 준비**에서 사용할 모델을 선택하고 **전체 준비**를 실행합니다.
 2. 준비가 끝나면 상단 모델 메뉴에서 세트를 선택해 시작합니다.
@@ -43,7 +51,11 @@ FP4 Local과 TP2 세트(Flash Next·GLM·DeepSeek)는 Fish 음성 합성 및 ACE
 `Qwen 3.8 Flash-Next FP4-Local`은 로컬에서 제작한 Huihui v2 체크포인트를 사용합니다.
 [Compose 구성과 준비 조건](../../compose_yaml/qwen38_fn_fp4_local_tsfold/README.md)을 참고하세요.
 
-The Qwen FP4-Local and EXL3 3bit TensorFold deployments use Talk-owned embedded Compose files and build contexts. The recipes under `compose_yaml` are independent standalone deployments; Talk neither copies them during packaging nor reads them at runtime.
+Qwen FP4-Local과 EXL3는 Talk에 내장된 Compose 설정과 빌드 파일을 사용합니다. `compose_yaml` 아래의 독립 실행용 파일은 앱에 복사하지 않으며 실행 중에도 읽지 않습니다.
+
+Qwen EXL3는 기본 3.05bpw 외에 **2.68bpw · NG6 · Ablit 1.0**을 지원합니다. **설정 → 시스템 → AI 세트 → Qwen EXL3 → 실행·포트 상세 설정**에서 MTP 2.5비트 또는 4비트를 고를 수 있습니다. 기존 NG6 파일을 재사용하며 4비트 선택 시 기존 3.05bpw의 마지막 파일에서 MTP 텐서만 읽습니다. [실측 결과](docs/qwen38-sc268.md)와 [검증 방법](experiments/qwen38-sc268/README.md)을 참고하세요.
+
+GB10에서 2.68bpw와 MTP 2.5비트를 함께 선택하면 긴 입력에 32행 EXL3 커널과 NG6 병렬 조회를 사용합니다. 도구를 호출한 뒤에는 같은 입력 앞부분을 재사용합니다. [프리필 실측과 적용 범위](docs/qwen38-prefill.md)에서 확인할 수 있습니다. [FP4 Local과 2.68bpw 응답 시간 비교](docs/qwen38-fp4-vs-sc268.md)에서는 첫 글자와 전체 완료 시간을 따로 측정했습니다.
 
 - **라이브러리**: 기억·문서 지식·스킬·작업 절차를 관리합니다.
 - **도구 메뉴**: 웹검색·음성대기·대화별 SSH 허용을 설정합니다.

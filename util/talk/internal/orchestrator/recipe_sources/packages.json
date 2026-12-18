@@ -32,7 +32,8 @@
       "prepare.sh",
       "launch.sh",
       "profile.env",
-      "pfdense-table.json",
+      "paths.sh",
+      "seccomp-io-uring.json",
       "README.md",
       "UPSTREAM_LICENSE",
       "UPSTREAM_NOTICE"

@@ -14,10 +14,16 @@ export function modelDisplayName(modelID, catalog, preferredBundle = '') {
 
 export function modelWeightOptions(component) { return component?.model_presentation?.weights || []; }
 
+export function modelRecipeName(component) {
+ if (component.compose_asset === 'compose.qwen38fn_exl3.yaml' && component.name === 'Qwen 3.8 Flash-Next EXL3 3bit') return 'Qwen 3.8 Flash-Next EXL3';
+ return component.name;
+}
+
 export function selectedModelWeight(component) {
  const weights = modelWeightOptions(component);
+ const matching = weights.filter(w => w.model_id && w.model_id === component?.model);
  return weights.find(w => w.id === component?.runtime_options?.MODEL_VARIANT)
-  || weights.find(w => w.model_id && w.model_id === component?.model)
+  || (matching.length === 1 && matching[0])
   || weights.find(w => w.id === component?.model_presentation?.selected_variant)
   || weights[0];
 }

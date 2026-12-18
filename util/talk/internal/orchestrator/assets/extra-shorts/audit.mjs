@@ -2,7 +2,8 @@
 import puppeteer from 'puppeteer-core';
 import sharp from 'sharp';
 import {createServer} from 'node:http';
-import {readFile,writeFile} from 'node:fs/promises';
+import {readFile,writeFile,stat} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 
 const folder=resolve(process.argv[2]);
@@ -14,7 +15,29 @@ const server=createServer(async(req,res)=>{
     const path=resolve(folder,'.'+(pathname==='/'?'/index.html':pathname));
     if(!path.startsWith(folder+sep)){res.writeHead(403).end();return;}
     const mime={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp4':'video/mp4','.wav':'audio/wav','.woff2':'font/woff2'}[extname(path)]||'application/octet-stream';
-    res.setHeader('Content-Type',mime);res.end(await readFile(path));
+    res.setHeader('Content-Type',mime);
+    if(extname(path)==='.mp4'){
+      // Chromium disables video seeking without byte ranges. Do not buffer
+      // every complete movie when a reviewer needs just one frame.
+      const {size}=await stat(path);
+      res.setHeader('Accept-Ranges','bytes');
+      const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'');
+      const start=range?Number(range[1]):0;
+      const end=range?.[2]?Math.min(Number(range[2]),size-1):size-1;
+      if(start>end||!Number.isSafeInteger(start)){
+        res.writeHead(416,{'Content-Range':'bytes */'+size}).end();return;
+      }
+      if(range){
+        res.statusCode=206;
+        res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+size);
+      }
+      res.setHeader('Content-Length',end-start+1);
+      const stream=createReadStream(path,{start,end});
+      res.on('close',()=>stream.destroy());
+      stream.on('error',()=>res.destroy());
+      stream.pipe(res);return;
+    }
+    res.end(await readFile(path));
   }catch{res.writeHead(404).end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -39,19 +62,56 @@ try{
   const headlineEnd=spec.headline_rules?.mode==='opening'?Math.min(spec.duration,spec.headline_rules.duration_seconds):spec.duration;
   const openingMoment=spec.headline_rules&&spec.headline_rules.mode!=='none'?Number(Math.min(.8,headlineEnd*.4).toFixed(3)):null;
   const headlineTimes=openingMoment===null?[]:[openingMoment,Number((headlineEnd*.6).toFixed(3)),Number(Math.max(.05,headlineEnd-Math.min(.5,headlineEnd*.2)-.05).toFixed(3)),Number(Math.min(spec.duration-.05,headlineEnd+.2).toFixed(3))];
-  const sampleTimes=[...new Set([...headlineTimes,...spec.scenes.map(s=>Number((s.start+s.duration*.5).toFixed(3))),...spec.captions.map(c=>Number((c.start+c.duration*.5).toFixed(3)))])].sort((a,b)=>a-b);
+  const steadyTitle=spec.headline_rules?.mode==='opening'?headlineTimes[1]:null;
+  // A shot midpoint can be the very first frame of the next caption.
+  // Sample inside the same shot, beyond the allowed .15 second entrance.
+  const shotSample=(start,duration)=>{
+    let time=start+duration/2;
+    if(spec.narration_enabled===false&&spec.captions.some(c=>Math.abs(c.start-time)<.17)){
+      time+=Math.min(.21,duration*.35);
+    }
+    return Number(time.toFixed(3));
+  };
+  const shotTimes=spec.scenes.flatMap(s=>s.cuts?.length
+    ? s.cuts.map(c=>shotSample(s.start+c.start_frame/24,c.frames/24))
+    : [shotSample(s.start,s.duration)]);
+  const captionTimes=spec.captions.flatMap(c=>{
+    const mid=c.start+c.duration*.5;
+    const times=spec.narration_enabled===false?[c.start+.2,mid,c.start+c.duration-.2]:[mid];
+    return times.map(t=>Number(t.toFixed(3)));
+  });
+  const sampleTimes=[...new Set([...headlineTimes,...shotTimes,...captionTimes])].sort((a,b)=>a-b);
   let previewIndex=0;
   for(const time of sampleTimes){
-    const result=await page.evaluate(async(time)=>{
+    const sceneMoment=shotTimes.includes(time);
+    const capture=sceneMoment||time===openingMoment||time===steadyTitle;
+    const result=await page.evaluate(async(time,capture)=>{
       const spec=window.__shorts_spec,tl=window.__timelines.shorts;
+      const findings=[],styles=[];let headline=null;
       for(const el of document.querySelectorAll('[data-start]')){
         const start=Number(el.dataset.start),length=Number(el.dataset.duration);el.style.visibility=time>=start&&time<start+length?'visible':'hidden';
-        if(el.tagName==='VIDEO'&&time>=start&&time<start+length&&Number.isFinite(el.duration))el.currentTime=Math.min(el.duration-.04,Math.max(0,time-start));
+        if(capture&&el.tagName==='VIDEO'&&time>=start&&time<start+length){
+          const target=Math.min(length-.01,Math.max(0,time-start));
+          await new Promise(resolve=>{
+            const finish=()=>{
+              clearTimeout(timer);
+              el.removeEventListener('seeked',finish);
+              el.removeEventListener('error',finish);
+              resolve();
+            };
+            const timer=setTimeout(finish,2500);
+            el.addEventListener('seeked',finish);
+            el.addEventListener('error',finish);
+            el.currentTime=target;
+          });
+          if(el.error||el.seeking||el.readyState<2||Math.abs(el.currentTime-target)>.06){
+            findings.push({code:'video_seek_failed',id:el.id,target,actual:el.currentTime,error:el.error?.code});
+          }
+        }
       }
       tl.seek(time,false);
       for(const animation of window.__hfLottie||[]){if(animation.isLoaded)animation.goToAndStop((time*animation.frameRate)%animation.totalFrames,true);}
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      const findings=[],styles=[];let headline=null;
       for(const caption of spec.captions){
         if(time<caption.start||time>=caption.start+caption.duration)continue;
         const el=document.getElementById(caption.id);
@@ -60,7 +120,8 @@ try{
         const rows=[...el.querySelectorAll(':scope > .line')],textCSS=getComputedStyle(rows[0]||el);
         const fontSize=Math.min(...(rows.length?rows:[el]).map(row=>parseFloat(getComputedStyle(row).fontSize)));
         const rowCount=rows.reduce((sum,row)=>{const style=getComputedStyle(row);return sum+Math.max(1,Math.round(row.scrollHeight/(parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2)));},0);
-        if(css.display==='none'||css.visibility==='hidden'||Number(css.opacity)<.05||box.width<20||box.height<20)findings.push({code:'caption_hidden',id:caption.id,opacity:css.opacity,visibility:css.visibility});
+        const transition=spec.narration_enabled===false&&(time-caption.start<.16||caption.start+caption.duration-time<.16);
+        if(css.display==='none'||css.visibility==='hidden'||(!transition&&Number(css.opacity)<.05)||box.width<20||box.height<20)findings.push({code:'caption_hidden',id:caption.id,time,opacity:css.opacity,visibility:css.visibility});
         if(Math.abs(time-(caption.start+caption.duration*.5))<.01&&Number(css.opacity)<.8)findings.push({code:'caption_faded_at_midpoint',id:caption.id,opacity:css.opacity});
         if(box.left<720*rules.safe_x-3||box.right>720*(1-rules.safe_x)+3||box.top<1280*rules.safe_top-3||box.bottom>1280*rules.safe_bottom+3)findings.push({code:'caption_outside_safe_area',id:caption.id,bounds:{x:box.x,y:box.y,w:box.width,h:box.height}});
         if(fontSize<rules.min_font_px)findings.push({code:'caption_too_small',id:caption.id,font:fontSize});
@@ -104,12 +165,12 @@ try{
         else if(asset.kind==='lottie'&&!el.querySelector('svg path,svg rect,svg ellipse,svg image'))findings.push({code:'lottie_empty',asset_id:asset.id});
       }
       return {time,findings,styles,headline};
-    },time);
+    },time,capture);
     issues.push(...result.findings);samples.push(result);
-    const sceneMoment=time===openingMoment||spec.scenes.some(s=>Math.abs(time-(s.start+s.duration*.5))<.002);
-    if(sceneMoment){
+    if(capture){
       const name=`preview-${previewIndex++}.png`;
-      const screenshot=await page.screenshot({path:resolve(folder,name)});previews.push({file:name,time});
+      const screenshot=await page.screenshot({path:resolve(folder,name)});
+      previews.push({file:name,time,scene:sceneMoment,steady_title:time===steadyTitle});
       const baseline=await sharp(screenshot).removeAlpha().raw().toBuffer();
       for(let i=0;i<spec.assets.length;i++){
         const asset=spec.assets[i];

@@ -1,7 +1,24 @@
 import { appendToolOutput, finishTool, markToolExecution, requestToolApproval, resolveToolApproval, startTool } from './tool-trace.js';
 
 export function createStreamHandlers(message, publish) {
+  // One checkpoint per model request, also when replaying a resumed SSE stream.
+  let checkpoint;
   return {
+    generationBegin({ retry }) {
+      checkpoint = { content: message.content, reasoning: message.reasoning_content };
+      if (retry) {
+        message.activity = 'reasoning';
+        message.response_status = { stage: 'repetition_retry', label: '반복 감지 · 도구 재실행 없이 답변 다시 생성 중' };
+        publish();
+      }
+    },
+    generationDiscard() {
+      if (!checkpoint) return;
+      message.content = checkpoint.content;
+      message.reasoning_content = checkpoint.reasoning;
+      checkpoint = null;
+      publish();
+    },
     responseStatus(data) {
       message.response_status = data;
       publish();

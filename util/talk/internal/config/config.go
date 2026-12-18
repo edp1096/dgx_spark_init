@@ -94,7 +94,15 @@ type ServerConfig struct {
 	Database   string `yaml:"database" json:"database"`
 }
 
+// DeepSeekPenalties applies only to ordinary TensorFold DeepSeek chat turns.
+type DeepSeekPenalties struct {
+	Mode       string  `yaml:"mode" json:"mode"`
+	Repetition float64 `yaml:"repetition_penalty" json:"repetition_penalty"`
+	Frequency  float64 `yaml:"frequency_penalty" json:"frequency_penalty"`
+}
+
 type ModelConfig struct {
+	DeepSeekPenalties   DeepSeekPenalties `yaml:"deepseek_penalties" json:"deepseek_penalties"`
 	VideoInputs         map[string]string `yaml:"video_inputs,omitempty" json:"video_inputs,omitempty"`
 	Endpoint            string            `yaml:"endpoint" json:"endpoint"`
 	DefaultModel        string            `yaml:"default_model" json:"default_model"`
@@ -448,6 +456,16 @@ func (c Config) Validate() error {
 	if c.Runtime.MemoryReserveGiB < 1 || c.Runtime.MemoryReserveGiB > 64 {
 		return errors.New("runtime.memory_reserve_gib must be between 1 and 64")
 	}
+	p := c.Model.DeepSeekPenalties
+	if p.Mode != "off" && p.Mode != "retry" && p.Mode != "always" {
+		return errors.New("model.deepseek_penalties.mode must be off, retry or always")
+	}
+	if r := float32(p.Repetition); !(r > 0 && r <= math.MaxFloat32) {
+		return errors.New("model.deepseek_penalties.repetition_penalty must be a finite positive float32")
+	}
+	if !(p.Frequency >= -2 && p.Frequency <= 2) {
+		return errors.New("model.deepseek_penalties.frequency_penalty must be between -2 and 2")
+	}
 	if c.Model.Endpoint == "" {
 		return errors.New("model.endpoint is required")
 	}
@@ -586,6 +604,16 @@ func (c Config) Validate() error {
 func (c Config) Public() PublicConfig {
 	public := PublicConfig{Attachments: c.Attachments.Normalized(), Version: c.Version, Server: c.Server, Runtime: c.Runtime, Model: c.Model, ASR: c.ASR, TTS: c.TTS, Context: c.Context, Memory: c.Memory, Embedding: c.Embedding, Tools: c.Tools, Image: c.Image, Extra: c.Extra, Appearance: c.Appearance, APIKeySet: c.Model.APIKey != ""}
 	public.Model.APIKey = ""
+	// A local model pack may have changed since the catalog was generated.
+	// Keep the persisted recipe and the shared runtime catalog untouched.
+	if public.Runtime.Mode == "managed" && public.Runtime.Catalog != nil {
+		catalog := *public.Runtime.Catalog
+		catalog.Components = append([]orchestrator.Component(nil), catalog.Components...)
+		for i, component := range catalog.Components {
+			catalog.Components[i] = component.WithInstalledOverlay(catalog.Hosts[component.Host], public.Runtime.ModelCache)
+		}
+		public.Runtime.Catalog = &catalog
+	}
 	return public
 }
 

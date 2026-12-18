@@ -9,7 +9,39 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestQwenPrefillSourceOnlyChangesWhenUpdated(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "paired_experts.cu")
+	expected, err := assets.ReadFile("assets/qwen38fn_exl3/paired_experts.cu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func() {
+		t.Helper()
+		if err := materializeBuildAssets(context.Background(), Host{}, "qwen38fn_exl3", dir); err != nil {
+			t.Fatal(err)
+		}
+		if current, err := os.ReadFile(target); err != nil || !bytes.Equal(current, expected) {
+			t.Fatal("CUDA source does not match the embedded kernel", err)
+		}
+	}
+	save()
+	stamp := time.Unix(1700000000, 0)
+	if err := os.Chtimes(target, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	save()
+	if info, err := os.Stat(target); err != nil || !info.ModTime().Equal(stamp) {
+		t.Fatal("unchanged kernel would cause a rebuild", err)
+	}
+	if err := os.WriteFile(target, []byte("previous version"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	save()
+}
 
 func TestIndependentModelBuildContextsAreOwnedByTalk(t *testing.T) {
 	manifest, err := os.ReadFile("runtime_sources.json")

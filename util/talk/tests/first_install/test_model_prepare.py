@@ -68,6 +68,37 @@ class PreparationTests(unittest.TestCase):
             p.write_bytes(b'error page');self.assertFalse(mod.complete(root,item))
             p.write_bytes(b'GGUFdata');self.assertTrue(mod.complete(root,item))
 
+    def test_hub_subset_reuses_table_and_repairs_only_the_truncated_shard(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            checkpoint(root)
+            table = root / 'ngram_embedding.safetensors'
+            table.write_bytes((root / 'model.safetensors').read_bytes())
+            (root / 'model.safetensors').write_bytes(b'truncated')
+            item = {'repo': 'test/donor', 'revision': 'e' * 40, 'path': str(root),
+                    'hub_cache': True, 'files': [table.name, 'model.safetensors']}
+            calls = []
+
+            def download(**kwargs):
+                calls.append(kwargs)
+                (root / kwargs['filename']).write_bytes(table.read_bytes())
+
+            api = SimpleNamespace(snapshot_download=lambda **kw: self.fail('full repo download'),
+                                  hf_hub_download=download)
+            with patch.dict('sys.modules', {'huggingface_hub': api}):
+                self.assertFalse(mod.complete(root, item))
+                mod.prepare(item, '')
+                mod.prepare(item, '')
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0]['filename'], 'model.safetensors')
+                self.assertEqual(calls[0]['cache_dir'], '/hf/hub')
+                self.assertNotIn('local_dir', calls[0])
+                self.assertTrue(calls[0]['force_download'])
+                self.assertTrue(mod.complete(root, item))
+                with self.assertRaises(ValueError):
+                    mod.prepare({**item, 'files': ['../bad']}, '')
+                self.assertEqual(len(calls), 1)
+
     def test_nested_fp4_local_shards_and_release_manifest(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);checkpoint(root)

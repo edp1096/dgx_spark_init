@@ -59,3 +59,13 @@ test('selecting another external model type changes only the request profile', (
   assert.equal(settings.model.model_type, 'generic');
   assert.equal(settings.model.default_model, 'custom');
 });
+
+test('DeepSeek sampling settings persist across model changes and default to neutral', () => {
+  const settings = normalizePublicSettings({ model: {} });
+  assert.deepEqual(settings.model.deepseek_penalties, { mode: 'off', repetition_penalty: 1, frequency_penalty: 0 });
+  const custom = { mode: 'retry', repetition_penalty: 1.03, frequency_penalty: 0.08 };
+  settings.model.deepseek_penalties = { ...custom };
+  applyExternalModelType(settings, 'glm5.3');
+  applyExternalModelType(settings, 'deepseek-v4');
+  assert.deepEqual(normalizePublicSettings(settings).model.deepseek_penalties, custom);
+});

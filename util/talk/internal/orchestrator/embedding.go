@@ -33,6 +33,12 @@ func (c *Controller) stopUnselectedEmbedding(ctx context.Context, b Bundle) erro
 	return nil
 }
 
+func embeddingLoadPlan(x Component) memoryPlan {
+	plan := memoryPlan{NeededGiB: x.MemoryGiB, MinimumCUDAFreeGiB: managedColdCUDAFreeGiB(x)}
+	plan.addCUDAStart(x)
+	return plan
+}
+
 // HTTP health is available before the lazy CUDA model has been loaded. A
 // resident set is ready only after an actual finite embedding is returned.
 func (c *Controller) prepareResidentEmbedding(parent context.Context, x Component) error {
@@ -48,11 +54,7 @@ func (c *Controller) prepareResidentEmbedding(parent context.Context, x Componen
 	if err := c.reclaimEmbeddingFileCache(ctx, x); err != nil {
 		return err
 	}
-	memory := readSystemMemory()
-	if c.memoryProbe != nil {
-		memory = c.memoryProbe()
-	}
-	if err := validateMemoryHeadroom(memory, memoryPlan{NeededGiB: x.MemoryGiB, RequiresCUDAStart: true, MinimumCUDAFreeGiB: 4}, 1.5); err != nil {
+	if err := validateMemoryHeadroom(c.startupMemory(), embeddingLoadPlan(x), minimumCUDAImmediateFreeGiB); err != nil {
 		return err
 	}
 	c.updateOperation(x.ID, progressInfo{Key: "embedding:load", Phase: "의미 검색 모델 GPU 적재"})

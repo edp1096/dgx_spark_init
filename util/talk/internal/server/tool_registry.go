@@ -18,6 +18,7 @@ import (
 )
 
 const webToolSystemPrompt = "Use web_search and web_fetch to verify factual information you do not know, are unsure about, or that may have changed, before answering whenever web access is available and the user has not asked you to avoid searching. " +
+	"Make the fewest calls needed. Batch independent lookups together. For a brief update, start with one search per distinct topic, then inspect the most relevant sources together. Stop once you can answer. Repeat a search only to fill a specific gap. Avoid expanding a brief request into detailed research. " +
 	"Prioritize searching over guessing; use reliable sources and inspect relevant pages to resolve the uncertainty. " +
 	"If searching is unavailable, fails, or does not resolve the uncertainty, state what remains unknown rather than inventing an answer. " +
 	"Do not search unnecessarily when the answer is already supported by the conversation, provided material, or reliable stable knowledge. " +
@@ -140,7 +141,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 		for _, definition := range webtools.Definitions() {
 			if definition.Function.Name == "web_fetch" && server != nil && server.db != nil && sessionID != "" {
 				registry.register(webSourceDefinition(), func(ctx context.Context, call llm.ToolCall, _ []llm.Message, _ eventEmitter) (registeredToolResult, error) {
-					result, err := server.executeSourceFetch(ctx, sessionID, call)
+					result, err := server.executeSourceFetch(ctx, sessionID, call, timeout, runner.Resource)
 					return registeredToolResult{Result: result}, err
 				})
 			} else {
@@ -156,9 +157,12 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 
 	if server != nil {
 		serverCfg, _ := server.snapshot()
-		server.registerVideoTool(ctx, &registry, serverCfg, mediaSink)
-		server.registerShortsTool(&registry)
-		server.registerClipProduction(ctx, &registry)
+		skipVisual := ctx.Value(skipVisualGenerationKey{}) == true
+		if !skipVisual {
+			server.registerVideoTool(ctx, &registry, serverCfg, mediaSink)
+			server.registerShortsTool(&registry)
+			server.registerClipProduction(ctx, &registry)
+		}
 		if serverCfg.Extra.DocumentsEnabled && server.media != nil {
 			registry.register(documentToolDefinition(), func(ctx context.Context, call llm.ToolCall, _ []llm.Message, _ eventEmitter) (registeredToolResult, error) {
 				return server.executeDocumentGenerateForSession(ctx, sessionID, call)
@@ -277,7 +281,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 			activeToolsets["media"] = true
 		}
 
-		if mediaSink != nil && serverCfg.Image.Enabled {
+		if !skipVisual && mediaSink != nil && serverCfg.Image.Enabled {
 			imageCfg := serverCfg.Image
 			if imageCfg.Mode == "extended" {
 				registry.register(imageCapabilitiesToolDefinition(), func(ctx context.Context, _ llm.ToolCall, _ []llm.Message, _ eventEmitter) (registeredToolResult, error) {

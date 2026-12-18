@@ -8,7 +8,7 @@ import (
 func TestQADMigrationIsTP1OnlyAndPreservesCustomization(t *testing.T) {
 	const old = "edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4"
 	const next = "local-inference-lab/Qwen3.8-Flash-Next-NVFP4"
-	for _, active := range []string{"flash-next", "flash-next-tp2"} {
+	for _, active := range []string{"flash-next", "flash-next-fp4-local"} {
 		t.Run(active, func(t *testing.T) {
 			c := Config{}
 			c.Normalize()
@@ -28,7 +28,7 @@ func TestQADMigrationIsTP1OnlyAndPreservesCustomization(t *testing.T) {
 					x.ModelID, x.ContextTokens = old, 32768
 				}
 			}
-			before, _ := c.Runtime.Catalog.Component("flash-next-tp2")
+			before, _ := c.Runtime.Catalog.Component("flash-next-fp4-local")
 			c.Normalize()
 			c.Normalize()
 			x, _ := c.Runtime.Catalog.Component("flash-next")
@@ -39,11 +39,11 @@ func TestQADMigrationIsTP1OnlyAndPreservesCustomization(t *testing.T) {
 			if b.ModelID != next || b.ContextTokens != 32768 {
 				t.Fatalf("bundle customization lost: %+v", b)
 			}
-			after, _ := c.Runtime.Catalog.Component("flash-next-tp2")
+			after, _ := c.Runtime.Catalog.Component("flash-next-fp4-local")
 			if !reflect.DeepEqual(before, after) {
-				t.Fatal("TP2 changed")
+				t.Fatal("FP4-Local changed")
 			}
-			want := old
+			want := before.Model
 			if active == "flash-next" {
 				want = next
 			}
@@ -78,7 +78,7 @@ func TestQADContext1MMigrationKeepsDeferredServices(t *testing.T) {
 			b.Components = []string{"flash-next", "nemotron-asr", "qwen3-tts", "extra-media", "extra-ssh", "extra-collector"}
 		}
 	}
-	before, _ := c.Runtime.Catalog.Bundle("flash-next-tp2")
+	before, _ := c.Runtime.Catalog.Bundle("flash-next-fp4-local")
 	c.Normalize()
 	c.Normalize()
 	b, _ := c.Runtime.Catalog.Bundle("flash-next")
@@ -98,8 +98,8 @@ func TestQADContext1MMigrationKeepsDeferredServices(t *testing.T) {
 			t.Fatal(id)
 		}
 	}
-	after, _ := c.Runtime.Catalog.Bundle("flash-next-tp2")
+	after, _ := c.Runtime.Catalog.Bundle("flash-next-fp4-local")
 	if !reflect.DeepEqual(before, after) {
-		t.Fatal("TP2 changed")
+		t.Fatal("FP4-Local changed")
 	}
 }

@@ -46,6 +46,8 @@ export async function consumeSSE(response, handlers) {
       if (event === 'session_title') handlers.sessionTitle?.(data);
       if (event === 'session_folder') handlers.sessionFolder?.(data);
       if (event === 'steering_applied') handlers.steeringApplied?.(data);
+      if (event === 'generation_begin') handlers.generationBegin?.(data);
+      if (event === 'generation_discard') handlers.generationDiscard?.();
       if (event === 'delta') handlers.delta?.(data.delta || '');
       if (event === 'reasoning') handlers.reasoning?.(data.delta || '');
       if (event === 'tool_start') handlers.toolStart?.(data);

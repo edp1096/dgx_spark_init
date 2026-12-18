@@ -1,3 +1,5 @@
+import { normalizeReasoningEffort } from './model-capabilities.js';
+
 export function normalizeAvailableModels(models) {
   if (!Array.isArray(models)) return [];
   return [...new Set(models
@@ -15,4 +17,13 @@ export function resolveAvailableModel(models, preferred = '', fallback = '') {
   if (preferred && available.includes(preferred)) return preferred;
   if (fallback && available.includes(fallback)) return fallback;
   return available[0];
+}
+
+// Completing an asynchronous history load must not undo a newer model or
+// effort selection.
+export function restoreSessionSelection({ models, session, settings, modelType, current, baseline }) {
+  if (current.model !== baseline.model || current.effort !== baseline.effort) return current;
+  const model = resolveAvailableModel(models, session?.model, settings?.model?.default_model || current.model);
+  const saved = session?.model === model ? session?.reasoning_effort : undefined;
+  return { model, effort: saved ? normalizeReasoningEffort(modelType, saved) : current.effort };
 }

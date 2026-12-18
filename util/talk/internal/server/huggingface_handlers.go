@@ -100,7 +100,8 @@ func (s *Server) modelPreparation(w http.ResponseWriter, r *http.Request) {
 	if req.Action == "" {
 		req.Action = "model"
 	}
-	if (req.Action != "model" && req.Action != "setup") || (req.Variant != "official" && req.Variant != "abliterated" && req.Variant != "huihui_lil") {
+	// Validate each weight choice against the selected component's own catalog below.
+	if (req.Action != "model" && req.Action != "setup") || req.Variant == "" {
 		http.Error(w, "invalid preparation options", 400)
 		return
 	}

@@ -17,10 +17,10 @@ func shortsIntentCandidate(text string) bool {
 	for _, word := range []string{"만들", "제작", "생성", "적용", "바꿔", "변경", "create", "make", "apply", "change"} {
 		action = action || strings.Contains(text, word)
 	}
-	narrated := strings.Contains(text, "쇼츠") || strings.Contains(text, "shorts") || strings.Contains(text, "내레이션") || strings.Contains(text, "narration")
+	short := strings.Contains(text, "쇼츠") || strings.Contains(text, "shorts") || strings.Contains(text, "나레이션") || strings.Contains(text, "내레이션") || strings.Contains(text, "narration")
 	voice := strings.Contains(text, "음성") || strings.Contains(text, "목소리") || strings.Contains(text, "voice")
 	video := strings.Contains(text, "영상") || strings.Contains(text, "video")
-	return action && (narrated || (voice && video))
+	return action && (short || (video && (voice || shortsNarrationPreference(text) != nil)))
 }
 
 func (s *Server) routeShortsIntent(ctx context.Context, session string, messages []llm.Message, client *llm.Client, model string) (*llm.ToolCall, error) {
@@ -49,28 +49,31 @@ func (s *Server) routeShortsIntent(ctx context.Context, session string, messages
 	// Resolve live job IDs and voice choices, never assistant claims or recalled conversations.
 	data := map[string]any{"latest_user_request": request, "recent_dialogue": recent}
 	voices := map[string]bool{}
-	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	raw, code, _ := s.shortsCall(readCtx, "POST", "/v1/voices", map[string]string{"session_id": session, "action": "list"})
-	cancel()
-	if code == 200 {
-		var v struct {
-			Voices []struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
-			} `json:"voices"`
-			Selected string `json:"selected_voice"`
-		}
-		if json.Unmarshal(raw, &v) == nil {
-			data["voices"] = v.Voices
-			data["selected_voice"] = v.Selected
-			for _, x := range v.Voices {
-				voices[x.ID] = true
+	narration := shortsNarrationPreference(request)
+	if narration == nil || *narration {
+		readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		raw, code, _ := s.shortsCall(readCtx, "POST", "/v1/voices", map[string]string{"session_id": session, "action": "list"})
+		cancel()
+		if code == 200 {
+			var v struct {
+				Voices []struct {
+					ID   string `json:"id"`
+					Name string `json:"name"`
+				} `json:"voices"`
+				Selected string `json:"selected_voice"`
+			}
+			if json.Unmarshal(raw, &v) == nil {
+				data["voices"] = v.Voices
+				data["selected_voice"] = v.Selected
+				for _, x := range v.Voices {
+					voices[x.ID] = true
+				}
 			}
 		}
 	}
 	jobs := map[string]bool{}
-	readCtx, cancel = context.WithTimeout(ctx, 3*time.Second)
-	raw, code, _ = s.shortsCall(readCtx, "GET", "/v1/projects?session_id="+url.QueryEscape(session), nil)
+	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	raw, code, _ := s.shortsCall(readCtx, "GET", "/v1/projects?session_id="+url.QueryEscape(session), nil)
 	cancel()
 	if code == 200 {
 		var values []shortsJob
@@ -83,7 +86,7 @@ func (s *Server) routeShortsIntent(ctx context.Context, session string, messages
 			data["actual_jobs"] = recent
 		}
 	}
-	prompt := `You are the narrated-video execution intent router. Return ONLY JSON with action, title, brief, duration_seconds, bgm, voice_id, job_id, evidence. Actions: none, create, apply_voice. Use create only when the latest user actually requests a NEW narrated short/multi-scene video. For create, write a concise nonempty title even if the user did not specify one. Preserve all creative constraints in brief; include the entire current request. A prior assistant saying 'finished' is not proof of execution. Use apply_voice only when the user asks to change the voice of an EXISTING video while keeping its content/design. Use none for voice list/preview/default-selection questions, information/how-to/planning/capability questions, requests NOT to create a video, video status/cancel/retry, image-only work, photo animation, visual redesign, or unrelated/ambiguous requests. Voice listing or choosing a future default does not authorize video creation. Resolve this voice/그 음성 from the recent preview or selection dialogue. Previewing a voice does not change the saved default: when the user says selected default, use selected_voice; when referring to the just-previewed voice, use that voice ID. voice_id must be an installed ID, or empty to use the saved selection. job_id must be an actual supplied job ID or empty for latest; never invent one. bgm is true only if the user requests background music, otherwise false. duration_seconds is the explicitly requested duration (15..120) or 60 for a new short if unspecified. evidence must be a verbatim quote from latest_user_request authorizing the action. Empty evidence for none. Do not generate a conversational completion claim.`
+	prompt := `You are the narrated-video execution intent router. Return ONLY JSON with action, title, brief, duration_seconds, bgm, voice_id, job_id, evidence. Actions: none, create, apply_voice. Use create only when the latest user actually requests a NEW short/multi-scene video, including one with captions and music but NO narration (나레이션 없이, 자막과 음악만). For these, leave voice_id empty. Editing or removing narration from an existing short is NOT a new video. Return none for these editing requests so shorts_project revise can handle them. For create, write a concise nonempty title even if the user did not specify one. Preserve all creative constraints in brief; include the entire current request. A prior assistant saying 'finished' is not proof of execution. Use apply_voice only when the user asks to change the voice of an EXISTING video while keeping its content/design. Use none for voice list/preview/default-selection questions, information/how-to/planning/capability questions, requests NOT to create a video, video status/cancel/retry, image-only work, photo animation, visual redesign, or unrelated/ambiguous requests. Voice listing or choosing a future default does not authorize video creation. Resolve this voice/그 음성 from the recent preview or selection dialogue. Previewing a voice does not change the saved default: when the user says selected default, use selected_voice; when referring to the just-previewed voice, use that voice ID. voice_id must be an installed ID, or empty to use the saved selection. job_id must be an actual supplied job ID or empty for latest; never invent one. bgm defaults to true for new shorts. Set false only for explicit requests to omit music or use narration alone. duration_seconds is the explicitly requested duration (15..120) or 60 for a new short if unspecified. evidence must be a verbatim quote from latest_user_request authorizing the action. Empty evidence for none. Do not generate a conversational completion claim.`
 	result, err := client.Stream(llm.WithOutputLimit(ctx, 1400), []llm.Message{{Role: "system", Content: prompt}, {Role: "user", Content: shortsIntentJSON(data)}}, model, "none", nil, func(string, string) error { return nil })
 	if err != nil {
 		return nil, err
@@ -113,6 +116,12 @@ func (s *Server) routeShortsIntent(ctx context.Context, session string, messages
 	if strings.TrimSpace(decision.Evidence) == "" || !strings.Contains(request, decision.Evidence) {
 		return nil, fmt.Errorf("실제 요청과 영상 제작 동작이 맞지 않습니다")
 	}
+	if narration != nil && !*narration {
+		if decision.Action == "apply_voice" {
+			return nil, nil
+		}
+		decision.VoiceID = ""
+	}
 	if decision.VoiceID != "" && !voices[decision.VoiceID] {
 		return nil, fmt.Errorf("등록되지 않은 음성입니다")
 	}
@@ -121,7 +130,7 @@ func (s *Server) routeShortsIntent(ctx context.Context, session string, messages
 	switch decision.Action {
 	case "create":
 		if strings.TrimSpace(decision.Title) == "" {
-			decision.Title = "내레이션 영상"
+			decision.Title = "쇼츠 영상"
 		}
 		if decision.Duration < 15 || decision.Duration > 120 || strings.TrimSpace(decision.Title) == "" {
 			return nil, fmt.Errorf("잘못된 영상 제작 조건입니다: duration=%d title=%q", decision.Duration, decision.Title)
@@ -132,7 +141,11 @@ func (s *Server) routeShortsIntent(ctx context.Context, session string, messages
 			return nil, fmt.Errorf("제작 지시가 너무 깁니다")
 		}
 		call.Function.Name = "shorts_generate"
-		arguments = map[string]any{"title": decision.Title, "brief": brief, "duration_seconds": decision.Duration, "voice_preset": decision.VoiceID, "bgm": decision.BGM}
+		args := map[string]any{"title": decision.Title, "brief": brief, "duration_seconds": decision.Duration, "voice_preset": decision.VoiceID, "bgm": shortsMusicEnabled(request)}
+		if narration != nil {
+			args["narration_enabled"] = *narration
+		}
+		arguments = args
 	case "apply_voice":
 		if decision.JobID != "" && !jobs[decision.JobID] {
 			return nil, fmt.Errorf("이 대화의 영상 작업이 아닙니다")

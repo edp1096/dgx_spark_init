@@ -3,9 +3,11 @@ import hashlib
 import html
 from html.parser import HTMLParser
 import json
+import math
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import uuid
 
 from spec import Artwork, Captions
@@ -15,7 +17,7 @@ CONTRACT = """You author the visual template, not a fixed-theme selector.
 Canvas: 720x1280 at 24fps. The renderer provides these content elements:
 #shorts (root), #project-title (.project-title), #visual-N (.visual, image/video/div),
 #scene-title-N (.scene-title), #caption-N-J (.caption, children .line and optional em),
-#decoration-N (.decoration containing an imported Lottie or SVG), #voice-N (audio).
+#decoration-N (.decoration containing an imported Lottie or SVG), #voice-N (audio for spoken scenes only).
 Every element's data-start/data-duration is already verified. Never change/remove
 media, audio, clip timing, captions or narration. CSS controls all layout, typography,
 colors, shadows, borders, background and visibility of optional scene headings.
@@ -67,6 +69,78 @@ def split_caption(text, width, lines):
     return ["\n".join(rows[i:i+lines]) for i in range(0, len(rows), lines)]
 
 
+def _frame_budget(total, weights, minimums):
+    """Apportion whole frames by weight, reserving enough time for each page."""
+    if total < sum(minimums):
+        raise ValueError(f"자막을 읽기에 시간이 부족합니다. {total/24:.2f}초에 최소 {sum(minimums)/24:.2f}초가 필요합니다. "
+                         "장면 수 또는 일반 문구를 줄이고 고정 인용문은 보존하세요.")
+    result = [0] * len(weights)
+    remaining = list(range(len(weights)))
+    while remaining:
+        weight = sum(weights[i] for i in remaining)
+        low = [i for i in remaining if total * weights[i] < weight * minimums[i]]
+        if not low:
+            for i in remaining:
+                result[i] = math.floor(total * weights[i] / weight)
+            extra = total - sum(result[i] for i in remaining)
+            order = sorted(remaining, key=lambda i: total * weights[i] / weight - result[i], reverse=True)
+            for i in order[:extra]:
+                result[i] += 1
+            break
+        for i in low:
+            result[i] = minimums[i]
+            total -= result[i]
+            remaining.remove(i)
+    return result
+
+
+def caption_scenes(plan, target):
+    """Schedule on-screen text directly on the 24 fps clock, without an audio track."""
+    rules = Captions.model_validate(plan["captions"])
+    scenes = plan["scenes"]
+    total = round((target or 60) * 24)
+    pages, weights, minimums = [], [], []
+    for scene in scenes:
+        cards = []
+        # An authored newline is a line break. Blank lines and sentence
+        # boundaries can move to the next card without splitting short phrases.
+        for part in re.split(r"\n\s*\n|(?<=[.!?。！？])\s+", scene["narration"].strip()):
+            rows = [row for line in part.splitlines() for row in split_caption(line, rules.max_chars_per_line, 1)]
+            cards.extend("\n".join(rows[i:i+rules.max_lines]) for i in range(0, len(rows), rules.max_lines))
+        # Keep every card for at least 1.25 seconds and at most 10 non-space
+        # characters per second. Empty opening/closing shots get their own time.
+        sizes = [len("".join(card.split())) for card in cards]
+        limits = [max(30, math.ceil(size * 24 / 10)) for size in sizes]
+        pages.append((cards, sizes, limits))
+        weights.append(sum(max(5, size) for size in sizes) or 6)
+        minimums.append(sum(limits) or 24)
+    if not any(cards for cards, _, _ in pages):
+        raise ValueError("화면에 표시할 자막 문구가 필요합니다")
+    # Explicit scene lengths are respected when they fit. Spread unassigned
+    # time among untimed scenes by text length; scale overbooked plans to fit.
+    requested = [s.get("duration_seconds", 0) * 24 for s in scenes]
+    untimed = [i for i, value in enumerate(requested) if not value]
+    if untimed:
+        free = max(total - sum(requested), sum(minimums[i] for i in untimed))
+        weight = sum(weights[i] for i in untimed)
+        for i in untimed:
+            requested[i] = free * weights[i] / weight
+    counts = _frame_budget(total, requested, minimums)
+    timeline, cursor, durations = [], 0, []
+    for scene, count, (cards, sizes, limits) in zip(scenes, counts, pages, strict=True):
+        segments, offset = [], 0
+        frames = _frame_budget(count, [max(5, size) for size in sizes], limits)
+        for text, length in zip(cards, frames, strict=True):
+            segments.append({"start": offset/24, "end": (offset+length)/24, "text": text})
+            offset += length
+            durations.append(length)
+        timeline.append({**scene, "start": cursor/24, "duration": count/24,
+                         "voice_start": cursor/24, "voice_duration": 0, "segments": segments})
+        cursor += count
+    return timeline, cursor/24, {"status": "fit", "basis": "caption_reading_time", "duration_seconds": cursor/24,
+                                "caption_count": len(durations), "shortest_caption_seconds": min(durations)/24}
+
+
 def caption_timeline(timeline, settings):
     settings = Captions.model_validate(settings)
     if not settings.enabled:
@@ -74,17 +148,19 @@ def caption_timeline(timeline, settings):
     result = []
     for index, scene in enumerate(timeline):
         number = 0
+        lead = settings.lead_seconds if scene.get("voice_duration", 1) > 0 else 0
         for segment in scene["segments"]:
-            pieces = split_caption(segment["text"], settings.max_chars_per_line, settings.max_lines)
+            pieces = ([segment["text"]] if scene.get("voice_duration") == 0 else
+                      split_caption(segment["text"], settings.max_chars_per_line, settings.max_lines))
             weights = [max(1, len(re.sub(r"\s", "", text))) for text in pieces]
             total = sum(weights)
             start = scene["voice_start"] + segment["start"]
             span = segment["end"] - segment["start"]
             cursor = 0
             for text, weight in zip(pieces, weights):
-                begin = max(scene["start"], start + span * cursor / total - settings.lead_seconds)
+                begin = max(scene["start"], start + span * cursor / total - lead)
                 cursor += weight
-                end = start + span * cursor / total - (settings.lead_seconds if cursor < total else 0)
+                end = start + span * cursor / total - (lead if cursor < total else 0)
                 result.append({"id": f"caption-{index}-{number}", "text": text, "start": begin,
                                "duration": max(.08, end-begin), "scene": index,
                                "emphasis": next((word for word in scene.get("emphasis", []) if word in text), "")})
@@ -96,6 +172,7 @@ def caption_timeline(timeline, settings):
 
 def specification(plan, timeline, duration, assets):
     return {"width": 720, "height": 1280, "fps": 24, "duration": duration,
+            "narration_enabled": plan.get("narration_enabled", True),
             "title": plan["title"], "design_brief": plan["design_brief"],
             "headline_rules": plan.get("headline") if plan.get("version",2)>=3 else None,
             "caption_rules": plan["captions"], "caption_safe_pixels": {"left":720*plan["captions"]["safe_x"],"right":720*(1-plan["captions"]["safe_x"]),"top":1280*plan["captions"]["safe_top"],"bottom":1280*plan["captions"]["safe_bottom"]}, "scenes": timeline,
@@ -150,7 +227,123 @@ def _caption_html(caption, highlights):
     return "".join('<span class="line">'+line+"</span>" for line in escaped.split("\n"))
 
 
+def repair_text_position(spec, artwork, audit):
+    """Reposition only failed text boxes. The result still requires a fresh browser audit."""
+    codes = {issue["code"] for issue in audit.get("issues", [])}
+    if not codes or not codes <= {"caption_outside_safe_area", "headline_outside_safe_area", "headline_caption_overlap"}:
+        return None
+    samples = audit.get("samples", [])
+    width, height = spec["width"], spec["height"]
+    css = []
+
+    def place(selector, boxes, left, right, top, bottom, *, center_y=False):
+        # Keep the author's text, font, emphasis, opacity, and child animation.
+        # Pin the failed outer box so GSAP offsets cannot move it off canvas again.
+        x0, x1 = math.ceil(left), math.floor(right)
+        y0, y1 = math.ceil(top), math.floor(bottom)
+        w = min(math.ceil(max(b["width"] for b in boxes)), x1 - x0)
+        h = math.ceil(max(b["height"] for b in boxes))
+        if w <= 0 or h > y1 - y0:
+            return None
+        x = max(x0, min(round(boxes[0]["x"]), x1 - w))
+        y = (y0 + y1 - h)//2 if center_y else max(y0, min(round(boxes[0]["y"]), y1 - h))
+        css.append(f"{selector}{{position:absolute!important;inset:{y}px auto auto {x}px!important;"
+                   f"margin:0!important;width:{w}px!important;box-sizing:border-box!important;"
+                   "transform:none!important;translate:none!important}")
+        return y
+
+    captions = {}
+    for sample in samples:
+        for box in sample["styles"]:
+            captions.setdefault(box["id"], []).append(box)
+    rules = spec["caption_rules"]
+    affected = {issue["id"] for issue in audit["issues"] if issue["code"] == "caption_outside_safe_area"}
+    tops = {}
+    for key, boxes in captions.items():
+        if key not in affected:
+            tops[key] = min(b["y"] for b in boxes)
+            continue
+        if not re.fullmatch(r"caption-\d+-\d+", key):
+            return None
+        tops[key] = place("#"+key, boxes, width*rules["safe_x"], width*(1-rules["safe_x"]),
+                          height*rules["safe_top"], height*rules["safe_bottom"])
+        if tops[key] is None:
+            return None
+    titles = [s["headline"] for s in samples if s.get("headline")]
+    if titles:
+        rules = spec["headline_rules"]
+        bottom = min([height*rules["safe_bottom"]] +
+                     [tops[b["id"]] - 24 for s in samples if s.get("headline") for b in s["styles"]])
+        collision = "headline_caption_overlap" in codes or any(b["y"] + b["height"] > bottom for b in titles)
+        if "headline_outside_safe_area" in codes or collision:
+            if place("#project-title", titles, width*rules["safe_left"], width*rules["safe_right"],
+                     height*rules["safe_top"], bottom, center_y=collision) is None:
+                return None
+    if not css:
+        return None
+    return {**artwork, "css": artwork["css"] + "\n/* Measured text positions */\n" + "\n".join(css)}
+
+
+OPENING_REPAIR = "/* Opening media separation */"
+
+
+def repair_opening(spec, artwork, audit, feedback):
+    """Try one measured alternative when visual review flags the opening over media."""
+    if not artwork or OPENING_REPAIR in artwork.get("css", "") or not audit or not audit.get("passed"):
+        return None
+    issues = " ".join(str(issue) for item in feedback if item.get("code") == "visual_review"
+                      for issue in item.get("issues", [])).lower()
+    if not re.search(r"opening|first (?:frame|scene)|hook|오프닝|첫 (?:장면|화면)", issues):
+        return None
+    if not re.search(r"overlap|cover|obscur|contrast|shadow|legib|겹|가리|대비|가독", issues):
+        return None
+    if spec["scenes"][0]["kind"] not in ("video", "image"):
+        return None
+    seen = [s for s in audit["samples"] if s["time"] < spec["scenes"][0]["duration"]]
+    titles = [s["headline"] for s in seen if s.get("headline")]
+    captions = [c for s in seen for c in s["styles"]]
+    if not titles or not captions:
+        return None
+    top = math.ceil(max(h["y"] + h["height"] for h in titles)) + 36
+    height = math.floor(min(c["y"] for c in captions)) - 36 - top
+    if height < spec["width"] * .5:
+        return None
+    css = f"""
+{OPENING_REPAIR}
+#opening-backdrop{{position:absolute;inset:0;z-index:0;
+ background:linear-gradient(180deg,rgba(0,0,0,.65),rgba(0,0,0,.12) 45%,rgba(0,0,0,.46)),url('opening-backdrop.jpg') center/cover}}
+#visual-0{{position:absolute!important;inset:{top-68}px 0 auto!important;z-index:1;
+ width:100%!important;height:{height+136}px!important;object-fit:cover!important;
+ object-position:center!important;transform:none!important;
+ mask-image:linear-gradient(180deg,transparent,#000 13%,#000 86%,transparent)}}
+#project-title .headline-line{{text-shadow:0 2px 4px #000,0 4px 16px #000!important;
+ -webkit-text-stroke:1px rgba(0,0,0,.6);paint-order:stroke fill}}
+"""
+    if len(artwork["css"]) + len(css) > 30000:
+        return None
+    return {**artwork, "css": artwork["css"] + css}
+
+
+def opening_backdrop(folder, scene):
+    # Regenerate from the current media on template reuse or a voice revision.
+    # Bind the overlay to this scene's duration without a second video decoder.
+    source = (folder/scene["asset"]).resolve()
+    if not source.is_relative_to(folder.resolve()) or not source.is_file():
+        raise ValueError("도입 장면의 배경 소재를 찾지 못했습니다.")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(source), "-frames:v", "1",
+                    "-vf", "scale=90:160:force_original_aspect_ratio=increase,crop=90:160,gblur=sigma=9",
+                    "-threads", "1", str(folder/"opening-backdrop.jpg")], timeout=30, check=True)
+    return (f'<div id="opening-backdrop" class="clip" data-start="0" '
+            f'data-duration="{scene["duration"]}" data-track-index="9"></div>')
+
+
 def compile_composition(folder, spec, artwork):
+    # The host already constructs this timeline. Some caption designs repeat
+    # the exact one-line boilerplate. Strip only that redundant declaration.
+    if spec.get("narration_enabled") is False and isinstance(artwork, dict) and isinstance(artwork.get("javascript"), str):
+        js = re.sub(r"^\s*(?:const|let|var)\s+tl\s*=\s*gsap\.timeline\(\s*(?:\{\s*paused\s*:\s*true\s*\})?\s*\)\s*;\s*",
+                    "", artwork["javascript"], count=1)
+        artwork = {**artwork, "javascript": js}
     artwork = validate_artwork(artwork)
     highlight_errors = []
     for caption in spec["captions"]:
@@ -193,6 +386,8 @@ def compile_composition(folder, spec, artwork):
         reset += '@font-face{font-family:"'+family+'";src:local("'+family+'");font-weight:normal}@font-face{font-family:"'+family+'";src:local("'+family+' Bold");font-weight:bold}'
     csp = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
     overlays = artwork["overlays_html"].replace("{{project_title}}", html.escape(spec["title"]))
+    if OPENING_REPAIR in artwork["css"] and spec["scenes"][0]["kind"] in ("image", "video"):
+        overlays += opening_backdrop(folder, spec["scenes"][0])
     headline = spec.get("headline_rules")
     title_duration = spec["duration"]
     title_text = html.escape(spec["title"])

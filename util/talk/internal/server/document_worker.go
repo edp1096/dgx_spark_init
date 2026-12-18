@@ -77,6 +77,10 @@ func (s *Server) runDocument(ctx context.Context, run workflows.Run) {
 			}
 		}
 	}
+	if err := s.boundDocumentCheckpoints(&run, &units); err != nil {
+		fail("failed", err)
+		return
+	}
 	run.Document.Error = ""
 	run.Steps[0].Status = "running"
 	run.Document.Phase = "process"
@@ -343,7 +347,8 @@ func (s *Server) runDocument(ctx context.Context, run workflows.Run) {
 					continue
 				}
 			}
-			if errors.Is(err, llm.ErrOutputLimit) || isContextOverflow(err) || errors.Is(err, errDocumentValidation) && len(unit.Attempts)-unit.RetryBase >= 2 {
+			rejected := run.Document.Kind == "translate" && documentNoGeneratedOutput(result) && documentGrammarError(err)
+			if rejected && len(documentWireEntries(requestUnit)) > 1 || errors.Is(err, llm.ErrOutputLimit) || isContextOverflow(err) || errors.Is(err, errDocumentValidation) && len(unit.Attempts)-unit.RetryBase >= 2 {
 				if other, ok := splitDocumentUnit(unit); ok {
 					unit.RetryBase = len(unit.Attempts)
 					other.Ordinal = len(units)
@@ -356,7 +361,7 @@ func (s *Server) runDocument(ctx context.Context, run workflows.Run) {
 					continue
 				}
 			}
-			if len(unit.Attempts)-unit.RetryBase >= 3 {
+			if rejected || len(unit.Attempts)-unit.RetryBase >= 3 {
 				unit.Status = "needs_review"
 			}
 			if e = s.db.SaveDocumentProgress(&run, *unit); e != nil {
@@ -368,7 +373,7 @@ func (s *Server) runDocument(ctx context.Context, run workflows.Run) {
 				return
 			}
 			attempts := len(unit.Attempts) - unit.RetryBase
-			if attempts >= 3 {
+			if rejected || attempts >= 3 {
 				status := "needs_review"
 				if documentModelUnavailable(err) {
 					status = "waiting_model"

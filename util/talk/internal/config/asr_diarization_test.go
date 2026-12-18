@@ -22,18 +22,18 @@ func TestExistingQADSetDefersASRAfterUpgrade(t *testing.T) {
 			delete(b.Bindings, "nemotron-asr")
 		}
 	}
-	before, _ := c.Runtime.Catalog.Bundle("flash-next-tp2")
+	before, _ := c.Runtime.Catalog.Bundle("flash-next-fp4-local")
 	c.Normalize()
 	c.Normalize()
 	x, _ := c.Runtime.Catalog.ResolveComponent("flash-next", "nemotron-asr")
 	if !x.StartAfterLLM || x.StartupMemoryGiB != 3.5 || x.MemoryGiB != 6 {
 		t.Fatalf("upgrade incomplete: %+v", x)
 	}
-	after, _ := c.Runtime.Catalog.Bundle("flash-next-tp2")
+	after, _ := c.Runtime.Catalog.Bundle("flash-next-fp4-local")
 	// Shared service estimate changes its aggregate, but bindings/membership stay intact.
 	before.MemoryGiB = after.MemoryGiB
 	if !reflect.DeepEqual(before, after) {
-		t.Fatal("TP2 profile changed")
+		t.Fatal("FP4-Local profile changed")
 	}
 }
 func TestASRBudgetPreservesCustomEstimateAndExplicitOrder(t *testing.T) {

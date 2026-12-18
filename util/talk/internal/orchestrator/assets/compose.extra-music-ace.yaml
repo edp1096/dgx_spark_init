@@ -5,13 +5,13 @@ services:
             dockerfile: Dockerfile.ace
         container_name: sparktalk-music-ace
         environment:
-            ACESTEP_CHECKPOINTS_DIR: /models/ace
+            ACEMUSIC_COMPILE: "0"
             HF_HUB_OFFLINE: "1"
-            MUSIC_BACKEND: ace
+            MUSIC_BACKEND: ace-music
             MUSIC_PORT: "8727"
             TRANSFORMERS_OFFLINE: "1"
         gpus: all
-        image: sparktalk-music-ace:0.1.1
+        image: sparktalk-music-ace:1.0.0
         init: true
         ipc: host
         mem_limit: 32g
@@ -20,4 +20,4 @@ services:
         pull_policy: never
         restart: "no"
         volumes:
-            - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/music-studio:/models:ro
+            - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/music-studio/ace-music-v1-flash:/models/ace-music-v1-flash:ro

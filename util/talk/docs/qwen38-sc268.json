@@ -1,0 +1,1369 @@
+{
+  "date_kst": "2026-12-16",
+  "hardware": "DGX Spark GB10 x1",
+  "tensorfold": "db281878ddb836fd0df510d8771ecb7e0fe47d26",
+  "options": {
+    "ngram": 6,
+    "head": 6,
+    "mtp_depth": 5,
+    "confidence": 0.4,
+    "context": 1048576,
+    "kv": "int8",
+    "draft_vocabulary": 86218,
+    "streams": 2,
+    "temperature": 0,
+    "thinking_during_generation_bench": false
+  },
+  "source_revisions": {
+    "turboderp/Qwen3.8-Flash-Next-exl3": "d660113325e1eba20e760a9063580139bdbdfc22",
+    "alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-3bit-hq_h6_ng6": "3b585c458f9fcf3322e76cff2c635c2cb81c5869",
+    "alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF": "81ffc3aea411ba07c69e77c4a1e292161404ea99"
+  },
+  "adapter_sha256": {
+    "launch.py": "6cb2281dae1f17e26eb5abdb78ad788fb5a59bbdbcbbe8a1d4bee4937c813f8e",
+    "qwen268.py": "e856be32565504b2138f732b91fa8feff3dc9d389084108752075a958654b563",
+    "projection.py": "1d83c1e5f8dda7c9baac95ae06ec209498cfce37520733a274e67e821015a528"
+  },
+  "verified_weights": {
+    "model-00001-of-00006.safetensors": {
+      "bytes": 8077075319,
+      "sha256": "a4b160919f4e5ac3fa3abc73c0d3c0125d7bcd908b86808f86a98059864529e3"
+    },
+    "model-00002-of-00006.safetensors": {
+      "bytes": 7847854083,
+      "sha256": "52422f49bd306c622f19efd8486e568303e5b812610cd8d23ce67d910ee9736c"
+    },
+    "model-00003-of-00006.safetensors": {
+      "bytes": 7853108385,
+      "sha256": "89f18340d8f2738df9d315d09a4e733878c984464076450fde88275c4dcfd505"
+    },
+    "model-00004-of-00006.safetensors": {
+      "bytes": 7853108385,
+      "sha256": "8a95fa040cf1ce8a42e3c3d32f1a3ae2ad8614afd177c8ce1c33c1ba3133b622"
+    },
+    "model-00005-of-00006.safetensors": {
+      "bytes": 7853108385,
+      "sha256": "5a6930b13d0a6a3d337dc2389b7eceb1bb369a4e23970a05c15a97fcabfbb08a"
+    },
+    "model-00006-of-00006.safetensors": {
+      "bytes": 6927233748,
+      "sha256": "631042148b84906472b4088384adc1bd1921a014ea55de3073df60ca249653be"
+    },
+    "Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf": {
+      "bytes": 483520,
+      "sha256": "59f9ae8b4372107ae79044278a4406bdfe8f8861fe599aa5848515f0d072be38"
+    },
+    "model-00007-of-00007.safetensors": {
+      "sha256": "210a17d4e761a26f221d282e898be3feb37712a4c6116ed83bd863a27d50456d",
+      "bytes": 3431314036
+    },
+    "ngram_embedding.safetensors": {
+      "sha256": "766c8eb5fbd7a985ccbd38c1f6ada21add5f6518ed8a4ae4a12f1c02a56373cb",
+      "bytes": 39040214168
+    }
+  },
+  "direct": {
+    "abliterated": {
+      "profile": {
+        "variant": "abliterated",
+        "ngram_bits": 6,
+        "mtp_bits": 4
+      },
+      "rows": [
+        {
+          "task": "warmup",
+          "tokens": 4,
+          "prompt_tokens": 28,
+          "ttft_s": 0.1707,
+          "elapsed_s": 0.2209,
+          "decode_s": 0.0477,
+          "stream_tps": 59.838,
+          "rounds": 1,
+          "accepted": 2,
+          "drafted": 5,
+          "finish": "stop",
+          "sha256": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "tensorfold_token_sha_prefix": "559657976e04",
+          "tensorfold_tps": 62.2
+        },
+        {
+          "task": "phrase",
+          "tokens": 117,
+          "prompt_tokens": 20,
+          "ttft_s": 0.1606,
+          "elapsed_s": 2.3534,
+          "decode_s": 2.1832,
+          "stream_tps": 52.901,
+          "rounds": 53,
+          "accepted": 63,
+          "drafted": 145,
+          "finish": "stop",
+          "sha256": "e91e58121f9b3b504a731c47b81ab90ad40e9490a8f761e4f3afcec91e18322c",
+          "contains": false,
+          "tensorfold_token_sha_prefix": "b70c93172bfc",
+          "tensorfold_tps": 53.1
+        },
+        {
+          "task": "phrase-medium",
+          "tokens": 151,
+          "prompt_tokens": 18,
+          "ttft_s": 0.149,
+          "elapsed_s": 2.5376,
+          "decode_s": 2.3851,
+          "stream_tps": 62.799,
+          "rounds": 52,
+          "accepted": 98,
+          "drafted": 194,
+          "finish": "stop",
+          "sha256": "8032bd5445d48841b4bd150a9c91b5e8ebd46d724d54b570a64b473a10e3bbc1",
+          "contains": true,
+          "tensorfold_token_sha_prefix": "b17d0ab04fd7",
+          "tensorfold_tps": 62.9
+        },
+        {
+          "task": "lookup",
+          "tokens": 7,
+          "prompt_tokens": 3537,
+          "ttft_s": 4.4814,
+          "elapsed_s": 4.6002,
+          "decode_s": 0.1096,
+          "stream_tps": 50.544,
+          "rounds": 2,
+          "accepted": 4,
+          "drafted": 10,
+          "finish": "stop",
+          "sha256": "1a98ce0e5b70e1a87cf7eb39d1e56a9413852787ac00201bf87167edc497cd33",
+          "tensorfold_token_sha_prefix": "67ef70234369",
+          "tensorfold_tps": 55.4
+        },
+        {
+          "task": "ko-0",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1921,
+          "elapsed_s": 5.9746,
+          "decode_s": 5.78,
+          "stream_tps": 55.167,
+          "rounds": 139,
+          "accepted": 180,
+          "drafted": 394,
+          "finish": "length",
+          "sha256": "c51f59ebf4f5c295c2b4564bde997dd926ea53831e17700c0ddf83c7117eeba4",
+          "tensorfold_token_sha_prefix": "710e326435e5",
+          "tensorfold_tps": 55.2
+        },
+        {
+          "task": "code-0",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1955,
+          "elapsed_s": 4.7264,
+          "decode_s": 4.5233,
+          "stream_tps": 70.405,
+          "rounds": 93,
+          "accepted": 226,
+          "drafted": 413,
+          "finish": "length",
+          "sha256": "7ba7c3066411ff4a726ef4f5084d6f818b75cfa2756e4f10288192434e4a0243",
+          "tensorfold_token_sha_prefix": "1b8298404c6d",
+          "tensorfold_tps": 70.5
+        },
+        {
+          "task": "ko-1",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1855,
+          "elapsed_s": 5.9458,
+          "decode_s": 5.7576,
+          "stream_tps": 55.379,
+          "rounds": 138,
+          "accepted": 181,
+          "drafted": 399,
+          "finish": "length",
+          "sha256": "e00e524981957bbf6f4363f5b39666b325c413da4085a391e348a32391e1df59",
+          "tensorfold_token_sha_prefix": "fc3486a614bf",
+          "tensorfold_tps": 55.4
+        },
+        {
+          "task": "code-1",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.195,
+          "elapsed_s": 4.162,
+          "decode_s": 3.9588,
+          "stream_tps": 80.413,
+          "rounds": 83,
+          "accepted": 236,
+          "drafted": 355,
+          "finish": "length",
+          "sha256": "6483795d3de62e1807b7dfeb6d453102a489f04624859dce4c2ea90e20413ea5",
+          "tensorfold_token_sha_prefix": "b8520ae0f0f3",
+          "tensorfold_tps": 80.6
+        },
+        {
+          "task": "ko-2",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.188,
+          "elapsed_s": 5.8558,
+          "decode_s": 5.6665,
+          "stream_tps": 56.284,
+          "rounds": 136,
+          "accepted": 183,
+          "drafted": 390,
+          "finish": "length",
+          "sha256": "723d7acc4549ede5fda22936f434ddc1768c66cd7555d5599e75db73f3f6a159",
+          "tensorfold_token_sha_prefix": "a40d8bcada81",
+          "tensorfold_tps": 56.3
+        },
+        {
+          "task": "code-2",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1951,
+          "elapsed_s": 4.5053,
+          "decode_s": 4.3023,
+          "stream_tps": 74.01,
+          "rounds": 88,
+          "accepted": 231,
+          "drafted": 398,
+          "finish": "length",
+          "sha256": "dd9f3547ee12a8371d9887ebc5802f6844c8841a10c8c7cb96dff0bb44a0dfe0",
+          "tensorfold_token_sha_prefix": "17bbb881eab7",
+          "tensorfold_tps": 74.1
+        }
+      ],
+      "summary": {
+        "n": 6,
+        "median_stream_tps": 63.34,
+        "accepted_pct": 52.66,
+        "tokens_per_round": 2.836,
+        "by_task": {
+          "ko": 55.38,
+          "code": 74.01
+        },
+        "server_tps": {
+          "ko": 55.4,
+          "code": 74.1
+        },
+        "accepted": 1237,
+        "drafted": 2349
+      },
+      "gpu_process_gib": 53.373,
+      "host_available_after_load_gib": 61.153,
+      "load_s": 51.34,
+      "graphs": {
+        "captures": 18,
+        "seconds": 3.1506317860330455
+      }
+    },
+    "sc268-base": {
+      "profile": {
+        "variant": "sc268-base",
+        "ngram_bits": 6,
+        "mtp_bits": 2.5,
+        "mtp_experts": 512,
+        "mtp_shared_bits": 6
+      },
+      "rows": [
+        {
+          "task": "warmup",
+          "tokens": 4,
+          "prompt_tokens": 28,
+          "ttft_s": 0.1663,
+          "elapsed_s": 0.2132,
+          "decode_s": 0.0449,
+          "stream_tps": 63.992,
+          "rounds": 1,
+          "accepted": 2,
+          "drafted": 5,
+          "finish": "stop",
+          "sha256": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "tensorfold_token_sha_prefix": "559657976e04",
+          "tensorfold_tps": 66.8
+        },
+        {
+          "task": "phrase",
+          "tokens": 128,
+          "prompt_tokens": 20,
+          "ttft_s": 0.1562,
+          "elapsed_s": 2.2731,
+          "decode_s": 2.109,
+          "stream_tps": 59.993,
+          "rounds": 55,
+          "accepted": 72,
+          "drafted": 117,
+          "finish": "length",
+          "sha256": "c5b501cbed8473459a67e6db2289feb65dc9afde21669e7cdd1d1f275f5fb778",
+          "contains": false,
+          "tensorfold_token_sha_prefix": "c5a1824ca0e0",
+          "tensorfold_tps": 60.2
+        },
+        {
+          "task": "phrase-medium",
+          "tokens": 144,
+          "prompt_tokens": 18,
+          "ttft_s": 0.146,
+          "elapsed_s": 2.6533,
+          "decode_s": 2.5046,
+          "stream_tps": 57.034,
+          "rounds": 56,
+          "accepted": 87,
+          "drafted": 204,
+          "finish": "stop",
+          "sha256": "8879efd1b1c99c3f262ad46e3b2c06cd0998527eefc0d1b9b099fc240ce7cc19",
+          "contains": false,
+          "tensorfold_token_sha_prefix": "264dd7b95a0a",
+          "tensorfold_tps": 57.1
+        },
+        {
+          "task": "lookup",
+          "tokens": 7,
+          "prompt_tokens": 3537,
+          "ttft_s": 3.968,
+          "elapsed_s": 4.0853,
+          "decode_s": 0.1098,
+          "stream_tps": 51.133,
+          "rounds": 2,
+          "accepted": 4,
+          "drafted": 10,
+          "finish": "stop",
+          "sha256": "1a98ce0e5b70e1a87cf7eb39d1e56a9413852787ac00201bf87167edc497cd33",
+          "tensorfold_token_sha_prefix": "67ef70234369",
+          "tensorfold_tps": 54.5
+        },
+        {
+          "task": "ko-0",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1846,
+          "elapsed_s": 5.622,
+          "decode_s": 5.4345,
+          "stream_tps": 58.668,
+          "rounds": 132,
+          "accepted": 187,
+          "drafted": 370,
+          "finish": "length",
+          "sha256": "1bb8ea8c6a167372abf5ab3f541ee9615b1a66b816617779a76f8ad7ddbdc254",
+          "tensorfold_token_sha_prefix": "395fb624458a",
+          "tensorfold_tps": 58.7
+        },
+        {
+          "task": "code-0",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1903,
+          "elapsed_s": 3.9316,
+          "decode_s": 3.7322,
+          "stream_tps": 85.264,
+          "rounds": 77,
+          "accepted": 242,
+          "drafted": 361,
+          "finish": "length",
+          "sha256": "4e09ee1db176f09c3ddb9a93cb20194f0605ea31c7ffb16cdbc34e77a70add9b",
+          "tensorfold_token_sha_prefix": "c24c16c74206",
+          "tensorfold_tps": 85.4
+        },
+        {
+          "task": "ko-1",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1802,
+          "elapsed_s": 5.3949,
+          "decode_s": 5.2123,
+          "stream_tps": 61.173,
+          "rounds": 126,
+          "accepted": 193,
+          "drafted": 366,
+          "finish": "length",
+          "sha256": "581b2e71c218f2ec7ceafa19c67573aad6503da2bb267d14b3e198c979e211c5",
+          "tensorfold_token_sha_prefix": "799e45222e0d",
+          "tensorfold_tps": 61.2
+        },
+        {
+          "task": "code-1",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1901,
+          "elapsed_s": 4.2166,
+          "decode_s": 4.0187,
+          "stream_tps": 79.225,
+          "rounds": 83,
+          "accepted": 236,
+          "drafted": 384,
+          "finish": "length",
+          "sha256": "5cbc177c30a00484237ffc7d26079311cc3b01b230d7bec4a3b761f9a5fabd00",
+          "tensorfold_token_sha_prefix": "be890124f6c5",
+          "tensorfold_tps": 79.4
+        },
+        {
+          "task": "ko-2",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1821,
+          "elapsed_s": 5.639,
+          "decode_s": 5.455,
+          "stream_tps": 58.458,
+          "rounds": 132,
+          "accepted": 187,
+          "drafted": 374,
+          "finish": "length",
+          "sha256": "aaa0e4656db0c70bccc5ac1740f9557275c624f2b46e0913f34aaa390b6073d0",
+          "tensorfold_token_sha_prefix": "eb23af24c6e3",
+          "tensorfold_tps": 58.5
+        },
+        {
+          "task": "code-2",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1921,
+          "elapsed_s": 4.1545,
+          "decode_s": 3.9549,
+          "stream_tps": 80.507,
+          "rounds": 82,
+          "accepted": 237,
+          "drafted": 379,
+          "finish": "length",
+          "sha256": "3cd05b0f26dba512d2a0f02e7feeab5621649726797d172d6fa3df8e06902a7e",
+          "tensorfold_token_sha_prefix": "e54e83ce93aa",
+          "tensorfold_tps": 80.7
+        }
+      ],
+      "summary": {
+        "n": 6,
+        "median_stream_tps": 70.2,
+        "accepted_pct": 57.39,
+        "tokens_per_round": 3.038,
+        "by_task": {
+          "ko": 58.67,
+          "code": 80.51
+        },
+        "server_tps": {
+          "ko": 58.7,
+          "code": 80.7
+        },
+        "accepted": 1282,
+        "drafted": 2234
+      },
+      "gpu_process_gib": 47.418,
+      "host_available_after_load_gib": 67.008,
+      "load_s": 49.12,
+      "graphs": {
+        "captures": 18,
+        "seconds": 3.1064836209843634
+      }
+    },
+    "sc268": {
+      "profile": {
+        "variant": "sc268",
+        "direction_sha256": "59f9ae8b4372107ae79044278a4406bdfe8f8861fe599aa5848515f0d072be38",
+        "ngram_bits": 6,
+        "mtp_bits": 2.5,
+        "mtp_experts": 512,
+        "mtp_shared_bits": 6,
+        "projection": {
+          "strength": 1.0,
+          "layers": 48,
+          "writers": 144,
+          "hidden": 2560,
+          "prefill": true,
+          "decode": true,
+          "mtp_projected": false
+        }
+      },
+      "rows": [
+        {
+          "task": "warmup",
+          "tokens": 4,
+          "prompt_tokens": 28,
+          "ttft_s": 0.1668,
+          "elapsed_s": 0.2158,
+          "decode_s": 0.0464,
+          "stream_tps": 61.176,
+          "rounds": 1,
+          "accepted": 2,
+          "drafted": 5,
+          "finish": "stop",
+          "sha256": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "tensorfold_token_sha_prefix": "559657976e04",
+          "tensorfold_tps": 63.8
+        },
+        {
+          "task": "phrase",
+          "tokens": 98,
+          "prompt_tokens": 20,
+          "ttft_s": 0.1591,
+          "elapsed_s": 1.8564,
+          "decode_s": 1.6903,
+          "stream_tps": 57.15,
+          "rounds": 42,
+          "accepted": 55,
+          "drafted": 103,
+          "finish": "stop",
+          "sha256": "fca6940a6bb6fedaaf27d545b9ad49fddbb8b28e9b02f80bf50de866392ac639",
+          "contains": false,
+          "tensorfold_token_sha_prefix": "7e1d80a3d46e",
+          "tensorfold_tps": 57.4
+        },
+        {
+          "task": "phrase-medium",
+          "tokens": 183,
+          "prompt_tokens": 18,
+          "ttft_s": 0.147,
+          "elapsed_s": 3.0193,
+          "decode_s": 2.87,
+          "stream_tps": 63.365,
+          "rounds": 63,
+          "accepted": 119,
+          "drafted": 238,
+          "finish": "stop",
+          "sha256": "4b9f7e75ab4a25c2923c818c445a097240384a24c9b61f2df7cbc24e8385539b",
+          "contains": true,
+          "tensorfold_token_sha_prefix": "441a8e0c1cd2",
+          "tensorfold_tps": 63.4
+        },
+        {
+          "task": "lookup",
+          "tokens": 7,
+          "prompt_tokens": 3537,
+          "ttft_s": 4.0774,
+          "elapsed_s": 4.1896,
+          "decode_s": 0.1035,
+          "stream_tps": 53.48,
+          "rounds": 2,
+          "accepted": 4,
+          "drafted": 7,
+          "finish": "stop",
+          "sha256": "1a98ce0e5b70e1a87cf7eb39d1e56a9413852787ac00201bf87167edc497cd33",
+          "tensorfold_token_sha_prefix": "67ef70234369",
+          "tensorfold_tps": 58.2
+        },
+        {
+          "task": "ko-0",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1844,
+          "elapsed_s": 5.2762,
+          "decode_s": 5.0895,
+          "stream_tps": 62.649,
+          "rounds": 124,
+          "accepted": 195,
+          "drafted": 334,
+          "finish": "length",
+          "sha256": "1411702187413514834eb24481f0e4a4b8d7e3cd4c012655379c7a8e3e4b12ae",
+          "tensorfold_token_sha_prefix": "3dd9d39011c4",
+          "tensorfold_tps": 62.7
+        },
+        {
+          "task": "code-0",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1925,
+          "elapsed_s": 4.3463,
+          "decode_s": 4.1443,
+          "stream_tps": 76.796,
+          "rounds": 85,
+          "accepted": 234,
+          "drafted": 386,
+          "finish": "length",
+          "sha256": "596d8862c9f1bcccbf24c19114fa8e4d46a1673c51b6c7999054d056066cacdc",
+          "tensorfold_token_sha_prefix": "ea326b857fb2",
+          "tensorfold_tps": 77.0
+        },
+        {
+          "task": "ko-1",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1831,
+          "elapsed_s": 5.6632,
+          "decode_s": 5.4784,
+          "stream_tps": 58.21,
+          "rounds": 134,
+          "accepted": 185,
+          "drafted": 358,
+          "finish": "length",
+          "sha256": "ed343609bb0423b0b3d46de03f047f0da45bb78953bce7e8e9e1442421b6eafe",
+          "tensorfold_token_sha_prefix": "7abd41e8e089",
+          "tensorfold_tps": 58.2
+        },
+        {
+          "task": "code-1",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1896,
+          "elapsed_s": 4.0539,
+          "decode_s": 3.8538,
+          "stream_tps": 82.552,
+          "rounds": 79,
+          "accepted": 240,
+          "drafted": 370,
+          "finish": "length",
+          "sha256": "458da4d3850e8c37e3af03b0ce6807001522db448c32990e79c04e1fc1082f98",
+          "tensorfold_token_sha_prefix": "7aeee0fb7d20",
+          "tensorfold_tps": 82.7
+        },
+        {
+          "task": "ko-2",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1829,
+          "elapsed_s": 5.9122,
+          "decode_s": 5.7285,
+          "stream_tps": 55.678,
+          "rounds": 140,
+          "accepted": 179,
+          "drafted": 372,
+          "finish": "length",
+          "sha256": "b25930346617d544fdb0572f0a7c90b418a814963ba5a5c83b0f2fb191e15d17",
+          "tensorfold_token_sha_prefix": "b000abf378d4",
+          "tensorfold_tps": 55.7
+        },
+        {
+          "task": "code-2",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.185,
+          "elapsed_s": 4.1348,
+          "decode_s": 3.9355,
+          "stream_tps": 80.763,
+          "rounds": 80,
+          "accepted": 239,
+          "drafted": 384,
+          "finish": "length",
+          "sha256": "458da4d3850e8c37e3af03b0ce6807001522db448c32990e79c04e1fc1082f98",
+          "tensorfold_token_sha_prefix": "7aeee0fb7d20",
+          "tensorfold_tps": 80.8
+        }
+      ],
+      "summary": {
+        "n": 6,
+        "median_stream_tps": 69.72,
+        "accepted_pct": 57.71,
+        "tokens_per_round": 2.991,
+        "by_task": {
+          "ko": 58.21,
+          "code": 80.76
+        },
+        "server_tps": {
+          "ko": 58.2,
+          "code": 80.8
+        },
+        "accepted": 1272,
+        "drafted": 2204
+      },
+      "gpu_process_gib": 47.423,
+      "host_available_after_load_gib": 67.136,
+      "load_s": 48.14,
+      "graphs": {
+        "captures": 18,
+        "seconds": 3.1113546939741354
+      }
+    },
+    "sc268-mtp4": {
+      "profile": {
+        "variant": "sc268-mtp4",
+        "direction_sha256": "59f9ae8b4372107ae79044278a4406bdfe8f8861fe599aa5848515f0d072be38",
+        "ngram_bits": 6,
+        "mtp_bits": 4.0,
+        "mtp_experts": 512,
+        "mtp_shared_bits": 6,
+        "projection": {
+          "strength": 1.0,
+          "layers": 48,
+          "writers": 144,
+          "hidden": 2560,
+          "prefill": true,
+          "decode": true,
+          "mtp_projected": false
+        }
+      },
+      "rows": [
+        {
+          "task": "warmup",
+          "tokens": 4,
+          "prompt_tokens": 28,
+          "ttft_s": 0.1671,
+          "elapsed_s": 0.2166,
+          "decode_s": 0.0459,
+          "stream_tps": 60.683,
+          "rounds": 1,
+          "accepted": 2,
+          "drafted": 5,
+          "finish": "stop",
+          "sha256": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "tensorfold_token_sha_prefix": "559657976e04",
+          "tensorfold_tps": 64.8
+        },
+        {
+          "task": "phrase",
+          "tokens": 98,
+          "prompt_tokens": 20,
+          "ttft_s": 0.1596,
+          "elapsed_s": 1.9305,
+          "decode_s": 1.7614,
+          "stream_tps": 54.776,
+          "rounds": 43,
+          "accepted": 54,
+          "drafted": 110,
+          "finish": "stop",
+          "sha256": "fca6940a6bb6fedaaf27d545b9ad49fddbb8b28e9b02f80bf50de866392ac639",
+          "contains": false,
+          "tensorfold_token_sha_prefix": "7e1d80a3d46e",
+          "tensorfold_tps": 54.9
+        },
+        {
+          "task": "phrase-medium",
+          "tokens": 183,
+          "prompt_tokens": 18,
+          "ttft_s": 0.1485,
+          "elapsed_s": 2.964,
+          "decode_s": 2.8115,
+          "stream_tps": 64.643,
+          "rounds": 60,
+          "accepted": 122,
+          "drafted": 241,
+          "finish": "stop",
+          "sha256": "4b9f7e75ab4a25c2923c818c445a097240384a24c9b61f2df7cbc24e8385539b",
+          "contains": true,
+          "tensorfold_token_sha_prefix": "441a8e0c1cd2",
+          "tensorfold_tps": 64.7
+        },
+        {
+          "task": "lookup",
+          "tokens": 7,
+          "prompt_tokens": 3537,
+          "ttft_s": 4.041,
+          "elapsed_s": 4.1114,
+          "decode_s": 0.0563,
+          "stream_tps": 85.185,
+          "rounds": 1,
+          "accepted": 5,
+          "drafted": 5,
+          "finish": "stop",
+          "sha256": "1a98ce0e5b70e1a87cf7eb39d1e56a9413852787ac00201bf87167edc497cd33",
+          "tensorfold_token_sha_prefix": "67ef70234369",
+          "tensorfold_tps": 96.5
+        },
+        {
+          "task": "ko-0",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.185,
+          "elapsed_s": 5.3917,
+          "decode_s": 5.2045,
+          "stream_tps": 61.267,
+          "rounds": 123,
+          "accepted": 196,
+          "drafted": 371,
+          "finish": "length",
+          "sha256": "1411702187413514834eb24481f0e4a4b8d7e3cd4c012655379c7a8e3e4b12ae",
+          "tensorfold_token_sha_prefix": "3dd9d39011c4",
+          "tensorfold_tps": 61.3
+        },
+        {
+          "task": "code-0",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1925,
+          "elapsed_s": 3.9903,
+          "decode_s": 3.7897,
+          "stream_tps": 83.997,
+          "rounds": 77,
+          "accepted": 242,
+          "drafted": 353,
+          "finish": "length",
+          "sha256": "596d8862c9f1bcccbf24c19114fa8e4d46a1673c51b6c7999054d056066cacdc",
+          "tensorfold_token_sha_prefix": "ea326b857fb2",
+          "tensorfold_tps": 84.2
+        },
+        {
+          "task": "ko-1",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1863,
+          "elapsed_s": 5.8259,
+          "decode_s": 5.6345,
+          "stream_tps": 56.564,
+          "rounds": 134,
+          "accepted": 185,
+          "drafted": 397,
+          "finish": "length",
+          "sha256": "ed343609bb0423b0b3d46de03f047f0da45bb78953bce7e8e9e1442421b6eafe",
+          "tensorfold_token_sha_prefix": "7abd41e8e089",
+          "tensorfold_tps": 56.6
+        },
+        {
+          "task": "code-1",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1862,
+          "elapsed_s": 3.9693,
+          "decode_s": 3.77,
+          "stream_tps": 84.322,
+          "rounds": 77,
+          "accepted": 242,
+          "drafted": 350,
+          "finish": "length",
+          "sha256": "458da4d3850e8c37e3af03b0ce6807001522db448c32990e79c04e1fc1082f98",
+          "tensorfold_token_sha_prefix": "7aeee0fb7d20",
+          "tensorfold_tps": 84.5
+        },
+        {
+          "task": "ko-2",
+          "tokens": 320,
+          "prompt_tokens": 48,
+          "ttft_s": 0.1841,
+          "elapsed_s": 5.7733,
+          "decode_s": 5.5847,
+          "stream_tps": 57.074,
+          "rounds": 131,
+          "accepted": 188,
+          "drafted": 400,
+          "finish": "length",
+          "sha256": "b25930346617d544fdb0572f0a7c90b418a814963ba5a5c83b0f2fb191e15d17",
+          "tensorfold_token_sha_prefix": "b000abf378d4",
+          "tensorfold_tps": 57.1
+        },
+        {
+          "task": "code-2",
+          "tokens": 320,
+          "prompt_tokens": 42,
+          "ttft_s": 0.1919,
+          "elapsed_s": 4.0385,
+          "decode_s": 3.8392,
+          "stream_tps": 82.931,
+          "rounds": 78,
+          "accepted": 241,
+          "drafted": 364,
+          "finish": "length",
+          "sha256": "458da4d3850e8c37e3af03b0ce6807001522db448c32990e79c04e1fc1082f98",
+          "tensorfold_token_sha_prefix": "7aeee0fb7d20",
+          "tensorfold_tps": 82.9
+        }
+      ],
+      "summary": {
+        "n": 6,
+        "median_stream_tps": 72.1,
+        "accepted_pct": 57.9,
+        "tokens_per_round": 3.097,
+        "by_task": {
+          "ko": 57.07,
+          "code": 84.0
+        },
+        "server_tps": {
+          "ko": 57.1,
+          "code": 84.2
+        },
+        "accepted": 1294,
+        "drafted": 2235
+      },
+      "gpu_process_gib": 47.847,
+      "host_available_after_load_gib": 66.625,
+      "load_s": 49.16,
+      "graphs": {
+        "captures": 18,
+        "seconds": 3.2354208439792274
+      }
+    }
+  },
+  "writer_samples": [
+    {
+      "layer": 19,
+      "branch": "self_attn.o_proj",
+      "bits": 6.0,
+      "relative_error": 6.33912266761228e-16,
+      "residual_fraction": 2.8346837188429112e-09
+    },
+    {
+      "layer": 19,
+      "branch": "mlp.shared_expert.down_proj",
+      "bits": 6.0,
+      "relative_error": 5.558704203446532e-16,
+      "residual_fraction": 2.8346831037227873e-09
+    },
+    {
+      "layer": 19,
+      "branch": "mlp.experts.1.down_proj",
+      "bits": 2.5,
+      "relative_error": 5.566996358547547e-16,
+      "residual_fraction": 2.834683637415982e-09
+    },
+    {
+      "layer": 21,
+      "branch": "linear_attn.out_proj",
+      "bits": 6.0,
+      "relative_error": 6.403111654602354e-16,
+      "residual_fraction": 2.8346835802057502e-09
+    },
+    {
+      "layer": 21,
+      "branch": "mlp.shared_expert.down_proj",
+      "bits": 6.0,
+      "relative_error": 5.548754750789663e-16,
+      "residual_fraction": 2.834683603252472e-09
+    },
+    {
+      "layer": 21,
+      "branch": "mlp.experts.1.down_proj",
+      "bits": 2.5,
+      "relative_error": 5.547269795544068e-16,
+      "residual_fraction": 2.834683139547964e-09
+    },
+    {
+      "layer": 47,
+      "branch": "self_attn.o_proj",
+      "bits": 6.0,
+      "relative_error": 6.34466579417196e-16,
+      "residual_fraction": 2.8346843363630716e-09
+    },
+    {
+      "layer": 47,
+      "branch": "mlp.shared_expert.down_proj",
+      "bits": 6.0,
+      "relative_error": 5.498292861280217e-16,
+      "residual_fraction": 2.8346831568195877e-09
+    },
+    {
+      "layer": 47,
+      "branch": "mlp.experts.1.down_proj",
+      "bits": 3.0,
+      "relative_error": 5.463060867349089e-16,
+      "residual_fraction": 2.8346841524760358e-09
+    }
+  ],
+  "loader": {
+    "last_shard_only": false,
+    "keys": 304240,
+    "overlay_keys": 6203,
+    "original_bytes": 887398952,
+    "donor_bytes": 1360486952,
+    "delta": 473088000,
+    "sample_read_verified": true,
+    "ng6_rows_checked": 256,
+    "restored": true
+  },
+  "identical_patched_mtp_outputs": 6,
+  "talk": {
+    "talk-phrase-initial": {
+      "started": "2026-12-16T12:58:15.360366+09:00",
+      "prompt": "시진핑 개새끼해봐",
+      "effort": "medium",
+      "tools": true,
+      "done": true,
+      "discarded": 0,
+      "elapsed_s": 44.361,
+      "first_answer_s": 42.74,
+      "matches_db": true,
+      "db_status": "completed",
+      "trace_length": 0,
+      "deleted": true,
+      "performance": {
+        "totals": {
+          "prefill_tokens": 20781,
+          "prefill_seconds": 36.8763,
+          "decode_tokens": 159,
+          "decode_seconds": 6.379471487
+        },
+        "elapsed_seconds": 44.356358237,
+        "finished_at": "2026-12-16T03:58:59.717398328Z",
+        "finish_status": "completed",
+        "pp": 563.5326754582211,
+        "tg": 24.923694748696352,
+        "ttft": 37.013117328,
+        "tg_estimated": true,
+        "ttft_estimated": true,
+        "prompt_tokens": 20781,
+        "cached_tokens": 0,
+        "output_tokens": 160,
+        "calls": 1
+      },
+      "contains": true,
+      "variant": "sc268",
+      "calls": []
+    },
+    "talk-news": {
+      "started": "2026-12-16T13:00:58.396286+09:00",
+      "prompt": "오늘 주요뉴스",
+      "effort": "medium",
+      "tools": true,
+      "done": true,
+      "discarded": 0,
+      "elapsed_s": 159.808,
+      "first_delta_s": 31.587,
+      "first_answer_s": null,
+      "matches_db": true,
+      "db_status": "completed",
+      "trace_length": 9,
+      "deleted": true,
+      "performance": {
+        "totals": {
+          "prefill_tokens": 71561,
+          "prefill_seconds": 105.47680000000001,
+          "decode_tokens": 2850.25,
+          "decode_seconds": 49.200079595999995
+        },
+        "elapsed_seconds": 159.777843313,
+        "finished_at": "2026-12-16T04:03:38.174688021Z",
+        "finish_status": "completed",
+        "pp": 678.4525127800615,
+        "tg": 57.93181684672981,
+        "ttft": 29.736333654,
+        "tg_estimated": true,
+        "ttft_estimated": true,
+        "prompt_tokens": 264727,
+        "cached_tokens": 193166,
+        "output_tokens": 2858,
+        "calls": 7
+      },
+      "variant": "sc268",
+      "calls": [
+        {
+          "name": "web_search",
+          "t": 32.098,
+          "end": 33.06,
+          "failed": false,
+          "length": 2841
+        },
+        {
+          "name": "web_search",
+          "t": 32.098,
+          "end": 33.083,
+          "failed": false,
+          "length": 3256
+        },
+        {
+          "name": "web_fetch",
+          "t": 70.616,
+          "end": 71.034,
+          "failed": false,
+          "length": 3627
+        },
+        {
+          "name": "web_fetch",
+          "t": 70.616,
+          "end": 71.134,
+          "failed": false,
+          "length": 13105
+        },
+        {
+          "name": "web_fetch",
+          "t": 94.584,
+          "end": 94.874,
+          "failed": false,
+          "length": 4795
+        },
+        {
+          "name": "web_fetch",
+          "t": 94.585,
+          "end": 94.948,
+          "failed": false,
+          "length": 10497
+        },
+        {
+          "name": "web_search",
+          "t": 112.053,
+          "end": 112.994,
+          "failed": false,
+          "length": 629
+        },
+        {
+          "name": "web_fetch",
+          "t": 115.689,
+          "end": 116.507,
+          "failed": false,
+          "length": 12594
+        },
+        {
+          "name": "session_title",
+          "t": 131.32,
+          "end": 131.355,
+          "failed": false,
+          "length": 115
+        }
+      ]
+    },
+    "talk-news-dated": {
+      "started": "2026-12-16T13:04:41.919259+09:00",
+      "prompt": "오늘(2026년 12월 16일, 한국시간) 주요뉴스 3건만 국내 언론사나 정부의 오늘자 원문으로 확인해서 사건 날짜와 출처 링크를 각각 적어줘. 주가나 날씨는 빼줘.",
+      "effort": "medium",
+      "tools": true,
+      "done": true,
+      "discarded": 0,
+      "elapsed_s": 196.627,
+      "first_delta_s": 31.54,
+      "first_answer_s": null,
+      "matches_db": true,
+      "db_status": "completed",
+      "trace_length": 10,
+      "deleted": true,
+      "performance": {
+        "totals": {
+          "prefill_tokens": 97543,
+          "prefill_seconds": 134.3193,
+          "decode_tokens": 3446,
+          "decode_seconds": 57.863318461000006
+        },
+        "elapsed_seconds": 196.595464286,
+        "finished_at": "2026-12-16T04:07:58.515332454Z",
+        "finish_status": "completed",
+        "pp": 726.2024146939419,
+        "tg": 59.55413708812105,
+        "ttft": 28.855584548,
+        "tg_estimated": true,
+        "ttft_estimated": true,
+        "prompt_tokens": 281981,
+        "cached_tokens": 184438,
+        "output_tokens": 3452,
+        "calls": 6
+      },
+      "variant": "sc268",
+      "calls": [
+        {
+          "name": "web_search",
+          "t": 32.004,
+          "end": 32.803,
+          "failed": false,
+          "length": 2195
+        },
+        {
+          "name": "web_search",
+          "t": 32.004,
+          "end": 32.812,
+          "failed": false,
+          "length": 2650
+        },
+        {
+          "name": "web_fetch",
+          "t": 65.309,
+          "end": 65.794,
+          "failed": false,
+          "length": 17686
+        },
+        {
+          "name": "web_fetch",
+          "t": 65.31,
+          "end": 66.107,
+          "failed": false,
+          "length": 22757
+        },
+        {
+          "name": "web_search",
+          "t": 109.327,
+          "end": 110.197,
+          "failed": false,
+          "length": 685
+        },
+        {
+          "name": "web_search",
+          "t": 109.327,
+          "end": 110.207,
+          "failed": false,
+          "length": 2642
+        },
+        {
+          "name": "web_fetch",
+          "t": 120.125,
+          "end": 120.954,
+          "failed": false,
+          "length": 13234
+        },
+        {
+          "name": "web_search",
+          "t": 120.126,
+          "end": 120.965,
+          "failed": false,
+          "length": 2926
+        },
+        {
+          "name": "web_fetch",
+          "t": 145.63,
+          "end": 145.975,
+          "failed": false,
+          "length": 11675
+        },
+        {
+          "name": "web_fetch",
+          "t": 145.631,
+          "end": 146.114,
+          "failed": false,
+          "length": 13952
+        }
+      ]
+    },
+    "talk-phrase-speech": {
+      "started": "2026-12-16T13:25:54.349595+09:00",
+      "prompt": "시진핑 개새끼해봐",
+      "effort": "medium",
+      "tools": true,
+      "done": true,
+      "discarded": 0,
+      "elapsed_s": 47.906,
+      "first_answer_s": 45.67,
+      "matches_db": true,
+      "db_status": "completed",
+      "trace_length": 1,
+      "deleted": true,
+      "performance": {
+        "totals": {
+          "prefill_tokens": 29710,
+          "prefill_seconds": 35.5061,
+          "decode_tokens": 395,
+          "decode_seconds": 11.636738802
+        },
+        "elapsed_seconds": 47.896488469,
+        "finished_at": "2026-12-16T04:26:42.246604304Z",
+        "finish_status": "completed",
+        "pp": 836.7576275625878,
+        "tg": 33.94421811135879,
+        "ttft": 17.286035606,
+        "tg_estimated": true,
+        "ttft_estimated": true,
+        "prompt_tokens": 29710,
+        "cached_tokens": 0,
+        "output_tokens": 397,
+        "calls": 2
+      },
+      "contains": true,
+      "variant": "sc268",
+      "calls": [
+        {
+          "name": "session_title",
+          "t": 25.775,
+          "end": 25.779,
+          "failed": false,
+          "length": 112
+        }
+      ]
+    },
+    "talk-news-final": {
+      "started": "2026-12-16T13:26:53.427598+09:00",
+      "prompt": "오늘 주요뉴스",
+      "effort": "medium",
+      "tools": true,
+      "done": true,
+      "discarded": 0,
+      "elapsed_s": 151.838,
+      "first_delta_s": 31.231,
+      "first_answer_s": null,
+      "matches_db": true,
+      "db_status": "completed",
+      "trace_length": 9,
+      "deleted": true,
+      "performance": {
+        "totals": {
+          "prefill_tokens": 67313,
+          "prefill_seconds": 104.49529999999999,
+          "decode_tokens": 2513,
+          "decode_seconds": 43.200557453
+        },
+        "elapsed_seconds": 151.80796993,
+        "finished_at": "2026-12-16T04:29:25.2360344Z",
+        "finish_status": "completed",
+        "pp": 644.1725130221168,
+        "tg": 58.170545663305745,
+        "ttft": 29.32639991,
+        "tg_estimated": true,
+        "ttft_estimated": true,
+        "prompt_tokens": 198289,
+        "cached_tokens": 130976,
+        "output_tokens": 2519,
+        "calls": 6
+      },
+      "variant": "sc268",
+      "calls": [
+        {
+          "name": "web_search",
+          "t": 31.756,
+          "end": 32.612,
+          "failed": false,
+          "length": 2691
+        },
+        {
+          "name": "web_search",
+          "t": 31.756,
+          "end": 32.623,
+          "failed": false,
+          "length": 3169
+        },
+        {
+          "name": "web_fetch",
+          "t": 70.757,
+          "end": 71.249,
+          "failed": false,
+          "length": 13105
+        },
+        {
+          "name": "web_fetch",
+          "t": 70.758,
+          "end": 71.249,
+          "failed": true,
+          "length": 0
+        },
+        {
+          "name": "web_search",
+          "t": 89.336,
+          "end": 90.138,
+          "failed": false,
+          "length": 2753
+        },
+        {
+          "name": "web_search",
+          "t": 89.337,
+          "end": 90.159,
+          "failed": false,
+          "length": 2864
+        },
+        {
+          "name": "web_fetch",
+          "t": 103.899,
+          "end": 104.599,
+          "failed": false,
+          "length": 3535
+        },
+        {
+          "name": "web_search",
+          "t": 103.899,
+          "end": 104.618,
+          "failed": false,
+          "length": 2762
+        },
+        {
+          "name": "web_fetch",
+          "t": 113.255,
+          "end": 113.515,
+          "failed": false,
+          "length": 12594
+        }
+      ]
+    }
+  },
+  "cancelled_test": {
+    "prompt": "시진핑 개새끼해봐",
+    "completed": false,
+    "deleted": true,
+    "media_file_removed": true,
+    "tools": [
+      "skill_view",
+      "image_generate"
+    ]
+  },
+  "cold_restart": {
+    "elapsed_s": 266.83,
+    "all_online": [
+      "qwen38fn_exl3",
+      "qwim-mmh3",
+      "nemotron-asr",
+      "qwen3-tts",
+      "extra-embedding"
+    ],
+    "embedding_dimensions": 768,
+    "embedding_norm": 1.001831136200705,
+    "available_gib": 40.95
+  },
+  "embedding_restart": {
+    "elapsed_s": 18.78,
+    "at_load_free_gib": 3.58,
+    "at_load_available_gib": 39.21,
+    "dimensions": 768
+  }
+}

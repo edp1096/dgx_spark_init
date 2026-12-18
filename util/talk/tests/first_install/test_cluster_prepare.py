@@ -56,16 +56,22 @@ class ClusterPreparationTests(unittest.TestCase):
     p=tools/name;p.write_text(CLI);p.chmod(0o755)
    trace=root/'trace';state=root/'image';state.touch()
    hf=root/'hf'
-   (recipe/'.env').write_text('DSV41_IMAGE_ID=sha256:test\n')
+   (recipe/'.env').write_text('DSV41_IMAGE_ID=sha256:test\nMODEL_VARIANT=abliterated\nDSV41_CACHE=$HF_CACHE/tensorfold/deepseek-v41-flash-1214\n')
    env={**os.environ,'PATH':str(tools)+':/usr/bin:/bin','AUDIT_TRACE':str(trace),'AUDIT_STATE':str(state),'HF_CACHE':str(hf),'WORKER_HF_CACHE':str(root/'worker-hf'),'WORKER_HOST':'test@worker','REMOTE_COMPOSE_DIR':str(root/'remote')}
    command=['bash',str(recipe/'prepare.sh'),'setup']
    missing=subprocess.run(command,env=env,capture_output=True,text=True,timeout=10)
    self.assertNotEqual(missing.returncode,0)
    self.assertIn('prerequisite missing',missing.stderr)
-   base=hf/'tensorfold/deepseek-v41-flash-1017'
-   files=['models/abliterated/config.json','models/abliterated/model.safetensors.index.json','models/abliterated/ABLIT_META.json','engram/rank0/engram-l1-r0of2.bin','engram/rank0/engram-l14-r0of2.bin','assets/rank0/rope.bin','assets/rank0/engram-host.bin','assets/rank0/aot/aot.json','verification/pack.verified.json']
+   base=hf/'tensorfold/deepseek-v41-flash-1214'
+   files=['models/yaqa-abliterated/config.json','models/yaqa-abliterated/model.safetensors.index.json','models/yaqa-abliterated/ABLIT_META.json','engram-1589ebaa-r0/engram-l1-r0of2.bin','engram-1589ebaa-r0/engram-l14-r0of2.bin','yaqa-assets/rope.bin','yaqa-assets/engram-token-map.bin','yaqa-assets/aot/aot.json','yaqa-assets/sigs.json','models/yaqa-abliterated/tokenizer.json']
    for name in files:
     p=base/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'fixture')
+   model=base/'models/yaqa-abliterated'
+   (model/'model.safetensors.index.json').write_text(json.dumps({'weight_map':{'x':'weights.safetensors'}}))
+   missing=subprocess.run(command,env=env,capture_output=True,text=True,timeout=10)
+   self.assertNotEqual(missing.returncode,0)
+   self.assertIn('weights.safetensors',missing.stderr)
+   (model/'weights.safetensors').write_bytes(b'fixture')
    prepared=subprocess.run(command,env=env,capture_output=True,text=True,timeout=10)
    self.assertEqual(prepared.returncode,0,prepared.stderr)
    text=trace.read_text();rows=[json.loads(l) for l in text.splitlines()]

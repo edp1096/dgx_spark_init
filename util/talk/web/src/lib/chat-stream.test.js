@@ -93,3 +93,27 @@ test('pre-token status is separate from generated text and performance', async (
   handlers.reasoning('생각 시작');
   assert.equal(message.activity, 'reasoning');
 });
+
+test('repetition retry rolls back only the failed generation during live or resumed streaming', async () => {
+  const message = { content: '', reasoning_content: '', tool_trace: [] };
+  const handlers = createStreamHandlers(message, () => {});
+  const records = [
+    ['generation_begin', { retry: false }],
+    ['reasoning', { delta: '검색 준비' }],
+    ['tool_start', { id: 'one', name: 'web_search' }],
+    ['tool_result', { id: 'one', result: '검색 내용' }],
+    ['generation_begin', { retry: false }],
+    ['reasoning', { delta: '반복된 추론' }],
+    ['delta', { delta: 'ㅋ'.repeat(36) }],
+    ['generation_discard', {}],
+    ['generation_begin', { retry: true }],
+    ['delta', { delta: '최종 답변' }],
+    ['done', {}],
+  ];
+  await consumeSSE(response(records.map(([kind, data]) => `event: ${kind}\ndata: ${JSON.stringify(data)}\n\n`).join('')), handlers);
+  assert.equal(message.content, '최종 답변');
+  assert.equal(message.reasoning_content, '검색 준비');
+  assert.equal(message.response_status.stage, 'repetition_retry');
+  assert.equal(message.tool_trace.length, 1);
+  assert.equal(message.tool_trace[0].result, '검색 내용');
+});

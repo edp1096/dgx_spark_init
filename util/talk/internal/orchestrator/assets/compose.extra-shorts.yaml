@@ -9,7 +9,7 @@ services:
             SHORTS_DATA_DIR: /data
             SHORTS_TALK_ENDPOINT: ${SHORTS_TALK_ENDPOINT:-http://127.0.0.1:8585}
             VOICE_LIBRARY_DIR: /voices
-        image: sparktalk-extra-shorts:0.4.1
+        image: sparktalk-extra-shorts:0.4.12
         init: true
         mem_limit: 6g
         network_mode: host

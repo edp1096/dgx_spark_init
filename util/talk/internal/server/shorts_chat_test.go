@@ -32,7 +32,7 @@ func TestShortsNaturalLanguageRoutingLive(t *testing.T) {
 		{"voice_select", "Installed voice_id: ryan.", "앞으로 만드는 영상의 기본 음성을 Ryan으로 선택해.", "shorts_voices", "select"},
 		{"voice_apply", "The latest video is completed. Installed voice_id: ryan.", "기존 영상에 Ryan 음성을 적용해. 화면은 그대로 둬.", "shorts_voices", "apply"},
 		{"create", "", "캐시 원리를 설명하는 30초짜리 한국어 쇼츠를 만들어줘. 자막과 잔잔한 브금도 넣어.", "shorts_generate", ""},
-		{"music", "", "ACE-Step XL로 잔잔한 피아노 연주곡 30초 만들어줘. 보컬 없이 음악 파일만 줘.", "music_generate", ""},
+		{"music", "", "ACE Music v1 Flash로 잔잔한 피아노 연주곡 30초 만들어줘. 보컬 없이 음악 파일만 줘.", "music_generate", ""},
 		{"status", "A shorts job is running in this conversation.", "지금 쇼츠 얼마나 진행됐어?", "shorts_manage", "status"},
 		{"cancel", "A shorts job is running in this conversation.", "그 쇼츠 제작 중지해.", "shorts_manage", "cancel"},
 		{"retry", "The latest shorts job failed while rendering.", "아까 실패한 쇼츠 다시 시도해.", "shorts_manage", "retry"},

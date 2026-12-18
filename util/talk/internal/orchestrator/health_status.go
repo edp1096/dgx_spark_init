@@ -2,8 +2,10 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +15,47 @@ const healthProbeInterval = 2 * time.Second
 const healthGrace = 45 * time.Second
 const healthFailureThreshold = 3
 
+var errMusicUpgrade = errors.New("실행 중인 음악 서비스가 ACE Music v1 Flash와 일치하지 않습니다. 진행 중인 작업이 끝나면 지원 서비스에서 음악 서비스를 중지하고 새 버전을 설치한 뒤 시작하세요")
+var errShortsUpgrade = errors.New("실행 중인 쇼츠 서비스가 ACE Music v1 Flash를 지원하지 않습니다. 진행 중이거나 대기 중인 작업이 끝나면 지원 서비스에서 쇼츠를 중지하고 새 버전을 설치한 뒤 시작하세요")
+
+func (c *Controller) localFlashMusic(x Component) bool {
+	return x.ID == "extra-music-ace" && x.Controller == "compose" && x.Model == ACEMusicV1Flash && isManagedMusic(x) && c.local(x)
+}
+
+func (c *Controller) localFlashShorts(x Component) bool {
+	return x.ID == "extra-shorts" && x.Controller == "compose" && x.ComposeAsset == "compose.extra-shorts.yaml" && x.Model == "" && c.local(x)
+}
+
+func (c *Controller) localFlashWorker(x Component) bool {
+	return c.localFlashMusic(x) || c.localFlashShorts(x)
+}
+
+func checkFlashWorker(x Component, body io.Reader) error {
+	var state struct {
+		Status     string `json:"status"`
+		Backend    string `json:"backend"`
+		Model      string `json:"model"`
+		MusicModel string `json:"music_model"`
+	}
+	err := json.NewDecoder(io.LimitReader(body, 4096)).Decode(&state)
+	if x.ID == "extra-shorts" {
+		if err != nil || state.MusicModel != ACEMusicV1Flash {
+			return errShortsUpgrade
+		}
+		if state.Status != "ok" {
+			return errors.New("쇼츠 서비스가 준비되지 않았습니다")
+		}
+		return nil
+	}
+	if err != nil || state.Backend != "ace-music" || state.Model != ACEMusicV1Flash {
+		return errMusicUpgrade
+	}
+	if state.Status != "ok" {
+		return errors.New("ACE Music v1 Flash 서비스가 준비되지 않았습니다")
+	}
+	return nil
+}
+
 type containerObservation struct {
 	identity string
 	state    string
@@ -21,13 +64,14 @@ type containerObservation struct {
 }
 
 type healthHistory struct {
-	identity string
-	checked  time.Time
-	lastOK   time.Time
-	latency  time.Duration
-	failures int
-	detail   string
-	capacity *modelCapacityError
+	identity     string
+	checked      time.Time
+	lastOK       time.Time
+	latency      time.Duration
+	failures     int
+	detail       string
+	capacity     *modelCapacityError
+	upgradePhase string
 }
 
 type statusMonitor struct {
@@ -44,6 +88,13 @@ func (h *healthHistory) record(now time.Time, latency time.Duration, err error) 
 	h.checked = now
 	h.latency = latency
 	h.capacity = nil
+	h.upgradePhase = ""
+	switch {
+	case errors.Is(err, errMusicUpgrade):
+		h.upgradePhase = "음악 서비스 업데이트 필요"
+	case errors.Is(err, errShortsUpgrade):
+		h.upgradePhase = "쇼츠 서비스 업데이트 필요"
+	}
 	if err != nil {
 		errors.As(err, &h.capacity)
 	}
@@ -63,7 +114,7 @@ func (h healthHistory) health(now time.Time, instance containerObservation, star
 	if instance.state != "running" && instance.state != "external" {
 		return "offline"
 	}
-	if h.capacity != nil {
+	if h.capacity != nil || h.upgradePhase != "" {
 		return "failed"
 	}
 	if !h.checked.IsZero() && h.failures == 0 {
@@ -136,9 +187,13 @@ func (c *Controller) probeHealth(ctx context.Context, component Component) (time
 		}
 		return time.Since(begin), fmt.Errorf("health connection failed")
 	}
-	resp.Body.Close()
+	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return time.Since(begin), fmt.Errorf("health HTTP %d", resp.StatusCode)
+	}
+	if c.localFlashWorker(component) {
+		err := checkFlashWorker(component, resp.Body)
+		return time.Since(begin), err
 	}
 	return time.Since(begin), c.checkSGLangCapacity(ctx, component)
 }
@@ -220,6 +275,10 @@ func (c *Controller) observedStatus(ctx context.Context, component Component) Co
 	result.HealthLatencyMS = h.latency.Milliseconds()
 	result.HealthFailures = h.failures
 	result.HealthError = h.detail
+	if h.upgradePhase != "" {
+		result.Phase = h.upgradePhase
+		result.Error = h.detail
+	}
 	if h.capacity != nil {
 		result.Phase = fmt.Sprintf("KV %d / %d 토큰", h.capacity.Capacity, h.capacity.Context)
 		result.Error = h.detail
