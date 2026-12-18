@@ -2,7 +2,7 @@
 
 2026년 12월 17일 · DGX Spark GB10 · Linux ARM64
 
-쇼츠는 기본으로 무보컬 배경음악을 만든다. 음악을 끄면 음악 모델 호출을 생략한다. 자막만 있는 영상에도 음악을 넣을 수 있다. 별도 곡은 Talk의 `music_generate`를 사용한다. 가사가 있을 때만 보컬과 악보 생성을 사용한다. [사용법과 설치 조건](../../../compose_yaml/music_studio/README.md)과 [측정값](ace-music-v1-flash-20261217.json)을 함께 제공한다.
+쇼츠는 기본으로 무보컬 배경음악을 만든다. 음악을 끄면 음악 모델 호출을 생략한다. 자막만 있는 영상에도 음악을 넣을 수 있다. 별도 곡은 Talk의 `music_generate`를 사용한다. 가사가 있을 때만 보컬과 악보 생성을 사용한다. [사용법과 설치 조건](../../../compose_yaml/ace_music/README.md)과 [측정값](ace-music-v1-flash-20261217.json)을 함께 제공한다.
 
 ## 먼저 확인할 결과
 

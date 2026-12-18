@@ -6,8 +6,6 @@ ASUS Ascent GX10(DGX Spark) 초기 설정 기록용
 * [Arcane](https://github.com/getarcaneapp/arcane)을 이용하여 최대한 터미널 타이핑 없는 환경 구성.
 
 
-SparkTalk의 배경음악과 보컬곡은 [ACE Music](https://acemusic.ai) v1 Flash로 생성합니다. [음악 기능과 가중치 이용 조건](./compose_yaml/music_studio/README.md)을 확인하세요.
-
 ## 시작
 1. [BEGIN](./memos/0_BEGIN.md) - 초기 설정
 1. [ARCANE](./memos/1_ARCANE.md) - Arcane 설치 및 설정

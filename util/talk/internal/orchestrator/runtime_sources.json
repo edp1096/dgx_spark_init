@@ -276,15 +276,15 @@
     "target": "extra-fish/reference-uncle-fu.wav"
   },
   {
-    "source": "compose_yaml/music_studio/Dockerfile.ace",
+    "source": "compose_yaml/ace_music/Dockerfile.ace",
     "target": "music-studio/Dockerfile.ace"
   },
   {
-    "source": "compose_yaml/music_studio/api.py",
+    "source": "compose_yaml/ace_music/api.py",
     "target": "music-studio/api.py"
   },
   {
-    "source": "compose_yaml/music_studio/generate.py",
+    "source": "compose_yaml/ace_music/generate.py",
     "target": "music-studio/generate.py"
   },
   {
@@ -292,15 +292,15 @@
     "target": "extra-shorts/music.py"
   },
   {
-    "source": "compose_yaml/music_studio/README.md",
+    "source": "compose_yaml/ace_music/README.md",
     "target": "music-studio/README.md"
   },
   {
-    "source": "compose_yaml/music_studio/.dockerignore",
+    "source": "compose_yaml/ace_music/.dockerignore",
     "target": "music-studio/.dockerignore"
   },
   {
-    "source": "compose_yaml/music_studio/models.json",
+    "source": "compose_yaml/ace_music/models.json",
     "target": "music-studio/models.json"
   },
   {

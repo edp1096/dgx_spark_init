@@ -269,7 +269,7 @@ services:
   music-ace:
     image: sparktalk-music-ace:1.0.0
     build:
-      context: ../music_studio
+      context: ../ace_music
       dockerfile: Dockerfile.ace
     container_name: sparktalk-music-ace
     gpus: all

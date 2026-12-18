@@ -1,3 +1,6 @@
+# Preserve the standalone Compose project identity across the directory rename.
+name: music_studio
+
 services:
   runtime:
     image: sparktalk-music-ace:1.0.0
