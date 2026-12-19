@@ -231,13 +231,21 @@ H.264/yuv420p/AAC MP4로 자동 정규화한다. AV1·VP9·고프레임률
 따라서 통합 메모리를 모델 추론과 영상 변환이 동시에 과도하게 점유하지 않는다.
 
 재생목록·라이브·사설망 URL은 받지 않으며 유료·DRM·로그인 전용 콘텐츠를
-우회하지 않는다. 기존 `sparktalk_media_api_ytdlp-data` Docker 볼륨을 명시적으로
-재사용하므로 프로젝트 이름을 바꿔도 yt-dlp override는 유지된다.
+우회하지 않는다.
+### yt-dlp 갱신과 복원
+
+Talk 설정의 **웹·미디어 도구 → yt-dlp 다운로드 엔진**에서 업데이트를 확인하고 설치하거나 이전 버전으로 복원한다. 공개 안정판의 SHA256과 버전을 검증하고 실행 파일을 교체한다. GitHub 토큰이나 컨테이너 재시작 없이 다음 다운로드부터 적용된다.
+
+- 호스트의 `${SPARKTALK_DATA_DIR:-$HOME/.local/share/sparktalk}/extra/media/bin`을 컨테이너의 `/var/lib/sparktalk-extra/media/bin`에 연결한다. 업데이트 파일은 `yt-dlp`, 복원본은 `yt-dlp.previous`다. 호스트의 실행 파일이 우선하며 없을 때 이미지 내장 버전을 사용한다.
+- Talk와 `make up`은 폴더를 만들고 기존 `sparktalk_media_api_ytdlp-data` 볼륨의 실행 파일을 한 번 복사한다. 기존 파일과 볼륨은 보존한다. 독립 Compose를 직접 실행할 때는 같은 사용자와 데이터 경로로 `make media-init`을 먼저 실행한다.
+- 영상 데이터 다운로드에서 HTTP 403이 발생하면 실패한 파일을 정리하고 주소·메타데이터·형식·원음·용량 조건을 다시 확인한 후 한 번만 재시도한다. 그래도 실패하면 Talk가 버전을 확인하고 새 버전이 있을 때 설치 버튼을 보여 준다. 설치 후에는 가져오기를 다시 요청한다.
+
+독립 Compose 관리 명령은 다음과 같다. `make ytdlp-reset`은 호스트 실행 파일을 제거하고 내장 버전으로 돌아간다.
 
 ```bash
+make media-init
 make ytdlp-version
 make ytdlp-update
-make ytdlp-update YTDLP_UPDATE_TO=stable
 make ytdlp-reset
 ```
 
