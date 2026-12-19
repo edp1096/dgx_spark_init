@@ -1,0 +1,38 @@
+--- a/vllm/tokenizers/mistral.py
++++ b/vllm/tokenizers/mistral.py
+@@ -181,7 +181,7 @@
+             parameter="chat_template",
+         )
+ 
+-    if request.reasoning_effort and request.reasoning_effort not in list(
++    if request.reasoning_effort not in (None, "none") and request.reasoning_effort not in list(
+         ReasoningEffort
+     ):
+         raise VLLMValidationError(
+@@ -427,7 +427,12 @@
+ 
+         # Remaining kwargs (e.g. reasoning_effort, response_format) reach
+         # ChatCompletionRequest.from_openai, which drops unknown fields.
+-        return self.transformers_tokenizer.apply_chat_template(
++        # SparkTalk NemoChonk: preserve low settings and close the thought
++        # before generation. Never inject literal text into a user's message.
++        direct = kwargs.get("reasoning_effort") == "none"
++        if direct:
++            kwargs["reasoning_effort"] = "low"
++        rendered = self.transformers_tokenizer.apply_chat_template(
+             conversation=_image_pil_parts_to_urls(messages),
+             tools=tools,
+             continue_final_message=continue_final_message,
+@@ -439,6 +444,12 @@
+             return_dict=False,
+             **kwargs,
+         )
++        if direct and not continue_final_message:
++            # Tekken v15 control IDs in the pinned Nano checkpoint.
++            if not tokenize or not isinstance(rendered, list) or rendered[-1:] not in ([4], [8]):
++                raise ValueError("NemoChonk direct mode requires a complete user or tool turn")
++            rendered.extend([34, 35])
++        return rendered
+ 
+     def decode(
+         self, ids: Sequence[int] | int, skip_special_tokens: bool = False

@@ -12,7 +12,7 @@ export function modelCapabilities(modelType) {
   if (type === 'qwen3.8' || type === 'qwen38fn_exl3') {
     return { family: type, reasoning: 'effort', reasoningLevels: QWEN_REASONING_LEVELS };
   }
-  if (type === 'glm5.3' || type === 'deepseek-v4') {
+  if (type === 'mistral5' || type === 'glm5.3' || type === 'deepseek-v4') {
     return { family: type, reasoning: 'effort', reasoningLevels: GLM53_REASONING_LEVELS };
   }
   return { family: 'generic', reasoning: 'effort', reasoningLevels: GENERIC_REASONING_LEVELS };
@@ -37,6 +37,7 @@ export function normalizeReasoningEffort(modelType, value) {
     if (normalized === 'on' || normalized === 'high') return 'medium';
     return profile.reasoningLevels.includes(normalized) ? normalized : 'medium';
   }
+  if (profile.family === 'mistral5') return profile.reasoningLevels.includes(normalized) ? normalized : 'off';
   if (profile.family === 'glm5.3' || profile.family === 'deepseek-v4') {
     if (THINKING_OFF_VALUES.has(normalized)) return 'off';
     return profile.reasoningLevels.includes(normalized) ? normalized : 'max';

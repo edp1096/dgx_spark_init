@@ -2,7 +2,7 @@ package config
 
 import "sparktalk/internal/orchestrator"
 
-// Add a separate set without replacing the selected QAD/EXL3/RadixArk profile,
+// Add a separate set without replacing the selected QAD/EXL3 profile,
 // its startup selection, or user-edited deployments.
 func (c *Config) addQwenFP4LocalSet() {
 	if c.Runtime.Catalog == nil {
@@ -50,10 +50,6 @@ func (c *Config) addQwenFP4LocalSet() {
 	for i, existing := range c.Runtime.Catalog.Bundles {
 		if existing.ID == "qwen38fn_exl3_q4" {
 			index = i + 1
-		}
-		if existing.ID == "flash-next-radixark" {
-			index = i
-			break
 		}
 	}
 	c.Runtime.Catalog.Bundles = append(c.Runtime.Catalog.Bundles, orchestrator.Bundle{})

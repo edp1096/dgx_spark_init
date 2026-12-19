@@ -1,0 +1,59 @@
+services:
+  runtime:
+    image: local/sparktalk-nemochonk-e32:16916ca8-mtp1-v1
+    build:
+      context: ${SPARKTALK_BUILD_DIR:-.}
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    container_name: sparktalk-nemochonk
+    gpus: all
+    ipc: host
+    network_mode: bridge
+    ulimits:
+      memlock: {soft: -1, hard: -1}
+      stack: {soft: 67108864, hard: 67108864}
+    ports:
+      - "${SPARKTALK_BIND_ADDR:-127.0.0.1}:${SPARKTALK_PORT:-30161}:8000"
+    volumes:
+      - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/mistralai/NemoChonk-Nano-95B-A7B-Preview:/model:ro
+      - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/cache/nemochonk-e32:/cache
+    environment:
+      VLLM_ML5_ONLINE_INT4: "1"
+      VLLM_ML5_INT4_LM_HEAD: "1"
+      VLLM_ML5_INT4_GROUP_SIZE: "32"
+      VLLM_ML5_INT4_MSE_CLIP: "1"
+      VLLM_ML5_KEEP_ATTN: "1"
+      VLLM_ML5_KEEP_LATENT: "1"
+      VLLM_DISABLED_KERNELS: FlashInferCutedslMxfp8LinearKernel,FlashInferCutlassMxfp8LinearKernel,MarlinMxfp8LinearKernel,B12xNvFp4W4A16LinearKernel,FlashInferCuteDslNvFp4W4A16LinearKernel,MarlinNvFp4LinearKernel,MarlinLinearKernel,ConchLinearKernel,CutlassW4A8LinearKernel,MacheteLinearKernel,B12xMxfp8LinearKernel,EmulationMxfp8LinearKernel
+    command:
+      - /model
+      - --served-model-name
+      - nemochonk-nano
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --tokenizer-mode
+      - mistral
+      - --config-format
+      - mistral
+      - --load-format
+      - mistral
+      - --reasoning-parser
+      - mistral
+      - --tool-call-parser
+      - mistral
+      - --enable-auto-tool-choice
+      - --mm-encoder-attn-backend
+      - TORCH_SDPA
+      - --max-model-len
+      - "1048576"
+      - --max-num-seqs
+      - "16"
+      - --max-num-batched-tokens
+      - "8192"
+      - --gpu-memory-utilization
+      - "0.75"
+      - --speculative-config
+      - '{"method":"mtp","num_speculative_tokens":1}'

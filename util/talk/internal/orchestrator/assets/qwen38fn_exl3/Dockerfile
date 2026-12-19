@@ -17,3 +17,9 @@ RUN git -C /opt/tensorfold apply /tmp/grammar-window.patch \
  && rm /tmp/grammar-window.patch
 COPY launch.py prepare_vision.py compact_experts.py parallel_group.py paired_experts.py paired_experts.cu hc_f16.py ngram_gather.py qwen268.py projection.py /opt/sparktalk-qwen-exl3/
 ENTRYPOINT ["python3", "-u", "/opt/sparktalk-qwen-exl3/launch.py"]
+LABEL org.opencontainers.image.source="https://github.com/edp1096/dgx_spark_init" \
+      org.opencontainers.image.url="https://github.com/edp1096/dgx_spark_init/tree/main/util/talk" \
+      org.opencontainers.image.title="SparkTalk Qwen 3.8 Flash-Next EXL3 TensorFold" \
+      org.opencontainers.image.version="db281878-tune1-xgr028" \
+      org.opencontainers.image.revision="db281878ddb836fd0df510d8771ecb7e0fe47d26" \
+      org.opencontainers.image.description="Single DGX Spark TensorFold runtime with vision, xgrammar 0.2.8 and EXL3 adapters. Model weights mounted separately."

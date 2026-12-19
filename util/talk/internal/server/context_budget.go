@@ -112,7 +112,12 @@ func (s *Server) previewContextMessages(ctx context.Context, items []db.Message,
 				incomplete = true
 			}
 		}
-		out = append(out, llm.Message{Role: item.Role, Content: parts, ReasoningContent: savedModelReasoning(ctx, item, cfg)})
+		message := llm.Message{Role: item.Role, Content: parts, ReasoningContent: savedModelReasoning(ctx, item, cfg)}
+		if item.Role == "user" && cfg.Tools.Selection != "" {
+			original := userTurnContent(item)
+			message.UserRequest = &original
+		}
+		out = append(out, message)
 	}
 	return out, incomplete
 }

@@ -244,7 +244,7 @@
       "qualification": "Existing configured local image; this inventory audit does not rerun GPU workloads.",
       "previously_proposed_remote": "ghcr.io/edp1096/sparktalk-qwen38fn-tp2:0.1.0",
       "publication": false,
-      "build_recipe": "compose_yaml/qwen38_fn_sglang/Dockerfile.tp2-first-install",
+      "build_recipe": "compose_yaml/zzz_not_use/qwen38_fn_sglang/Dockerfile.tp2-first-install",
       "upstream_base": "lmsysorg/sglang:qwen38flashnext@sha256:12d3392bdc8be8d35e9a95f191df6aef99c5114bdbefd41bfdc7e760e6d25ec1",
       "rebuild_verified": true,
       "rebuild_audit": "util/talk/docs/ghcr-rebuild-audit-20261008.json",

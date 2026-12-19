@@ -14,9 +14,6 @@ import (
 // HTTP endpoint alone is not proof that the configured context fits.
 func (c *Controller) checkSGLangCapacity(ctx context.Context, component Component) error {
 	label := "QAD"
-	if component.qwenQADVariant() == "radixark" {
-		label = "RadixArk"
-	}
 	if component.ComposeAsset != "compose.flash-next.yaml" {
 		if component.Controller != "glm53-cluster" || component.ProgressKind != "sglang" {
 			return nil

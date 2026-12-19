@@ -17,8 +17,6 @@ import (
 
 func recipeID(c Component) string {
 	switch c.Controller {
-	case "qwen38-cluster":
-		return "qwen38-tp2"
 	case "glm53-cluster":
 		return "glm53"
 	case "glm53-fp4-cluster":
@@ -39,6 +37,17 @@ var recipeOptionNames = map[string]bool{
 }
 
 func validateRecipeOptions(c Component) error {
+	if c.ComposeAsset == "compose.gemma4-26b-a4b.yaml" {
+		for key, v := range c.RuntimeOptions {
+			if key == "MODEL_VARIANT" && v == "abliterated" {
+				continue
+			}
+			if key != "MTP_TOKENS" || (v != "0" && v != "1" && v != "2" && v != "3") {
+				return fmt.Errorf("Gemma 4 26B A4B supports MTP_TOKENS 0, 1, 2 or 3")
+			}
+		}
+		return nil
+	}
 	if c.ComposeAsset == qwenEXL3Compose {
 		for key, value := range c.RuntimeOptions {
 			if key != "MODEL_VARIANT" || len(qwenEXL3Assets(value)) == 0 {
@@ -96,9 +105,6 @@ func validateRecipeOptions(c Component) error {
 		if k == "DRAFT_VOCAB" && ((c.ComposeAsset != "compose.flash-next.yaml") || (v != "off" && v != "ko64k")) {
 			return fmt.Errorf("%s: DRAFT_VOCAB requires a supported model and off or ko64k", c.ID)
 		}
-		if c.Controller == "qwen38-cluster" && ((k == "MAX_MODEL_LEN" && v != "262144" && v != "524288" && v != "1048576") || (k == "MODEL_VARIANT" && v != "abliterated")) {
-			return fmt.Errorf("Qwen TP2 requires the tested abliteration checkpoint and 256K/512K/1M context")
-		}
 		if c.Controller == "glm53-cluster" && k == "MTP_TOKENS" && v != "0" {
 			return fmt.Errorf("GLM MTP is not qualified for this TP2/1M recipe; MTP_TOKENS must be 0")
 		}
@@ -141,7 +147,7 @@ func validateRecipeOptions(c Component) error {
 				return fmt.Errorf("%s: DSV41_PRELOAD_COUNT requires DS41 and an integer 0..224", c.ID)
 			}
 		}
-		if k == "MODEL_VARIANT" && v != "official" && v != "abliterated" && !(c.ComposeAsset == "compose.flash-next.yaml" && (v == "huihui_lil" || v == "radixark")) {
+		if k == "MODEL_VARIANT" && v != "official" && v != "abliterated" && !(c.ComposeAsset == "compose.flash-next.yaml" && (v == "huihui_lil")) {
 			return fmt.Errorf("invalid model variant")
 		}
 		if c.Controller == "ds41-cluster" && k == "MAX_MODEL_LEN" && v != "1048576" {
@@ -279,19 +285,6 @@ func (c *Controller) materializeRecipe(ctx context.Context, component Component)
 			values["MAX_MODEL_LEN"] = "1048576"
 		}
 	}
-	if id == "qwen38-tp2" {
-		values["HEAD_CONTAINER"] = component.Container
-		values["WORKER_CONTAINER"] = component.WorkerContainer
-		values["QWEN_TP2_HEAD_CACHE"] = filepath.Join(dataDir, "cache", "sglang-flash-next-tp2")
-		values["QWEN_TP2_WORKER_CACHE"] = filepath.Join(c.host(component.WorkerHost).DataDir, "cache", "sglang-flash-next-tp2")
-		values["QWEN_TP2_BIND"] = component.BindAddress
-		if values["QWEN_TP2_BIND"] == "" {
-			values["QWEN_TP2_BIND"] = "0.0.0.0"
-		}
-		if values["MAX_MODEL_LEN"] == "" {
-			values["MAX_MODEL_LEN"] = "1048576"
-		}
-	}
 	keys := make([]string, 0, len(values))
 	for k := range values {
 		keys = append(keys, k)
@@ -347,7 +340,7 @@ func (c *Controller) PrepareModel(ctx context.Context, component Component, vari
 		ctx = context.WithValue(ctx, recipeProgressKey{}, progress[0])
 		progress[0]("실행 상태 확인 중")
 	}
-	if recipeID(component) == "" && embeddedBuildAsset(component.ComposeAsset) == "" {
+	if recipeID(component) == "" && embeddedBuildAsset(component.ComposeAsset) == "" && !registryRuntime(component.ComposeAsset) {
 		return fmt.Errorf("this service has no embedded model preparation recipe")
 	}
 	options := map[string]string{}

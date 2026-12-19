@@ -58,8 +58,9 @@
   ];
   $: videoDeploymentKey = `${(settings?.model?.endpoint || '').replace(/\/+$/,'')}\n${settings?.model?.default_model || ''}`;
   $: modelProfile = modelCapabilities(settings?.model?.model_type);
+  $: gemma26 = settings?.model?.model_type === 'gemma4' && settings?.model?.default_model?.toLowerCase() === 'edp1096/huihui-gemma-4-26b-a4b-it-nvfp4';
   $: gemmaThinkingValue = thinkingToggleValue(settings?.model?.reasoning_effort);
-  $: if (settings?.model && (modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3' || (modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4'))) settings.model.reasoning_effort = normalizeReasoningEffort(settings.model.model_type, settings.model.reasoning_effort);
+  $: if (settings?.model && (modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3' || (modelProfile.family === 'mistral5' || modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4'))) settings.model.reasoning_effort = normalizeReasoningEffort(settings.model.model_type, settings.model.reasoning_effort);
   let customOutput = false;
   $: outputPreset = customOutput ? 'custom' : selectedOutputPreset(settings?.context);
   $: autoOutput = effectiveOutputReserve(settings?.context);
@@ -195,7 +196,7 @@
         <fieldset>
           <legend>현재 AI 세트</legend>
           {#if externalMode}
-            <div class="settings-bundle-card"><span><strong>{(modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4') ? (modelProfile.family === 'deepseek-v4' ? 'DeepSeek V4.1 Flash' : 'GLM-5.3 Flash') : '외부 모델'}</strong><small>{settings.model.endpoint}</small></span><div><b>{settings.model.default_model}</b><small>{settings.context.window_tokens ? `${Math.round(settings.context.window_tokens / 1024)}K context` : 'context 자동 감지'}</small></div></div>
+            <div class="settings-bundle-card"><span><strong>{modelProfile.family === 'mistral5' ? 'Mistral 5 Nano' : (modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4') ? (modelProfile.family === 'deepseek-v4' ? 'DeepSeek V4.1 Flash' : 'GLM-5.3 Flash') : '외부 모델'}</strong><small>{settings.model.endpoint}</small></span><div><b>{settings.model.default_model}</b><small>{settings.context.window_tokens ? `${Math.round(settings.context.window_tokens / 1024)}K context` : 'context 자동 감지'}</small></div></div>
             <small>외부 API는 SparkTalk가 기동하거나 중지하지 않습니다.</small>
           {:else}
             <div class="settings-bundle-card"><span><strong>{currentBundle?.name || '관리형 세트'}</strong><small>{currentBundle?.description || modelDisplayName(settings.model.default_model, settings.runtime.catalog)}</small></span><div><b>{modelWeightSummary(currentLLM) || modelDisplayName(currentBundle?.model_id || settings.model.default_model, settings.runtime.catalog, currentBundle?.id)}</b><small>{currentBundle?.context_tokens ? `${Math.round(currentBundle.context_tokens / 1024)}K context` : ''}</small></div></div>
@@ -204,18 +205,19 @@
         </fieldset>
         <fieldset>
           <legend><span>추론 기본값</span> <SettingsHelp title="추론 기본값">
-            {#if modelProfile.family === 'gemma4'}<p>Gemma 4는 Thinking을 켜거나 끄며, 단계별 추론 강도는 지원하지 않습니다.</p><p>Thinking 예산은 최대 생각 토큰 수입니다. 512 권장, 0이면 제한하지 않습니다.</p>
+            {#if modelProfile.family === 'gemma4'}<p>Gemma 4는 Thinking을 켜거나 끄며, 단계별 추론 강도는 지원하지 않습니다.</p><p>Thinking 예산은 최대 생각 토큰 수입니다. {gemma26 ? '0으로 설정하면 256토큰을 적용합니다.' : '0이면 제한하지 않습니다.'}</p>
             {:else if modelProfile.family === 'qwen3.5'}<p>Ornith와 Qwen3.5는 Thinking 켜짐·꺼짐을 사용합니다.</p>
             {:else if modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3'}<p>Qwen3.8은 Thinking 꺼짐과 Low·Medium·XHigh 단계를 지원합니다.</p>
+            {:else if modelProfile.family === 'mistral5'}<p>Mistral 5 Nano는 꺼짐·Low·High·Max를 지원합니다. 꺼짐은 E32 서버에서 빈 추론 구간을 사용합니다.</p>
             {:else if modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4'}<p>{modelProfile.family === 'deepseek-v4' ? 'DeepSeek V4' : 'GLM-5.3 Flash'}는 꺼짐·Low·High·Max를 사용합니다.</p>
             {:else}<p>연결한 모델이 지원하는 추론 강도를 선택하거나 직접 입력합니다.</p>{/if}
           </SettingsHelp></legend>
           {#if modelProfile.reasoning === 'toggle'}
             <div class="settings-toggle-field"><span>기본 Thinking</span><button type="button" class:active={gemmaThinkingValue === 'on'} onclick={toggleDefaultThinking} aria-pressed={gemmaThinkingValue === 'on'}>{gemmaThinkingValue === 'on' ? 'Thinking 켜짐' : 'Thinking 꺼짐'}</button></div>
-            {#if modelProfile.family === 'gemma4'}<label class="settings-field-row settings-number-row"><span>Thinking 예산 (0: 제한 없음)</span><input type="number" min="0" step="128" bind:value={settings.model.thinking_budget} /></label>{/if}
+            {#if modelProfile.family === 'gemma4'}<label class="settings-field-row settings-number-row"><span>Thinking 예산 (0: {gemma26 ? '자동 256' : '제한 없음'})</span><input type="number" min="0" step="128" bind:value={settings.model.thinking_budget} /></label>{/if}
           {:else if modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3'}
             <label class="settings-field-row"><span>기본 추론 강도</span><Select bind:value={settings.model.reasoning_effort} aria-label="기본 reasoning effort">{#each modelProfile.reasoningLevels as level}<option value={level}>{reasoningEffortLabel(level, settings.model.model_type)}</option>{/each}</Select></label>
-          {:else if (modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4')}
+          {:else if (modelProfile.family === 'mistral5' || modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4')}
             <label class="settings-field-row"><span>기본 추론 강도</span><Select bind:value={settings.model.reasoning_effort} aria-label="기본 reasoning effort">{#each modelProfile.reasoningLevels as level}<option value={level}>{reasoningEffortLabel(level)}</option>{/each}</Select></label>
           {:else}
             <label class="settings-field-row"><span>기본 추론 강도</span><input bind:value={settings.model.reasoning_effort} list="settings-reasoning-levels" placeholder="직접 입력 또는 목록에서 선택" /></label>
@@ -351,9 +353,10 @@
         <fieldset>
           <legend><span>웹·미디어 도구</span> <SettingsHelp title="웹·미디어 도구"><p>기본 256 · 최대 1024. 한 라운드에 여러 도구를 호출할 수 있으며, 작업 절차에서는 단계마다 적용됩니다.</p><p>검색 1회당 최대 건수입니다. 기본 15 · 최대 30이며, 검색엔진의 실제 결과 수에 따라 줄어듭니다.</p><p>0보다 큰 시간으로 입력합니다. 예: 15s(15초), 1m(1분). 기본 15초이며 웹 검색·페이지 읽기에 적용됩니다.</p></SettingsHelp></legend>
           <button type="button" onclick={() => { activeTab = "system"; systemSection = "services"; }}>웹·미디어 서비스 상태·실행 관리</button>
+          <label class="settings-field-row"><span>대화 도구 선별</span><Select bind:value={settings.tools.selection}><option value="">전체 제공 (기본)</option><option value="shadow">비교만 하고 전체 제공</option><option value="rules">규칙으로 선별</option><option value="adaptive">규칙 + EmbeddingGemma</option></Select></label>
           <label class="check"><input type="checkbox" bind:checked={settings.tools.enabled} /> web_search / web_fetch 활성화</label>
           <label class="check"><input type="checkbox" bind:checked={settings.tools.media_import_enabled} /> URL 미디어 자동 가져오기</label>
-          <label class="settings-field-row"><span>현재 모델의 영상 전달 방식</span><Select value={settings.model.video_inputs?.[videoDeploymentKey] || (modelProfile.family === 'deepseek-v4' ? 'frames' : 'native')} onchange={(event)=>{settings.model.video_inputs={...settings.model.video_inputs,[videoDeploymentKey]:event.currentTarget.value};}}><option value="frames">대표 프레임 이미지 + 음성 전사</option><option value="native">원본 영상 (모델 서버의 영상 입력 허용 필요)</option></Select></label>
+          <label class="settings-field-row"><span>현재 모델의 영상 전달 방식</span><Select value={settings.model.video_inputs?.[videoDeploymentKey] || (['deepseek-v4', 'mistral5'].includes(modelProfile.family) ? 'frames' : 'native')} onchange={(event)=>{settings.model.video_inputs={...settings.model.video_inputs,[videoDeploymentKey]:event.currentTarget.value};}}><option value="frames">대표 프레임 이미지 + 음성 전사</option><option value="native">원본 영상 (모델 서버의 영상 입력 허용 필요)</option></Select></label>
           <small>서버 주소·모델명별로 저장됩니다. 대표 프레임은 시간순 8장을 사용합니다. 음성 전사는 음성 인식 설정이 활성화되어 있어야 합니다.</small>
           <MediaRuntimeSettings />
           <label class="check"><input type="checkbox" bind:checked={settings.extra.collector_enabled} /> 격리 브라우저 Collector 활성화</label>
@@ -404,7 +407,7 @@
           {#if externalMode}
             <label class="settings-field-row"><span>모델 API 주소</span><input bind:value={settings.model.endpoint} placeholder="http://서버주소:8000" /></label>
             <label class="settings-field-row"><span>모델 ID</span><input bind:value={settings.model.default_model} /></label>
-            <label class="settings-field-row"><span>모델 유형</span><Select value={settings.model.model_type} onchange={selectExternalModelType}><option value="glm5.3">GLM-5.3 Flash</option><option value="qwen3.5">Qwen3.5 / Ornith</option><option value="qwen3.8">Qwen3.8</option><option value="qwen3.8-tensorfold">Qwen 3.8 (TensorFold)</option><option value="qwen3.8-vllm">Qwen 3.8 (vLLM)</option><option value="gemma4">Gemma 4 (SGLang)</option><option value="gemma4-vllm">Gemma 4 (vLLM)</option><option value="deepseek-v4">DeepSeek V4.1</option><option value="generic">일반 OpenAI 호환</option></Select></label>
+            <label class="settings-field-row"><span>모델 유형</span><Select value={settings.model.model_type} onchange={selectExternalModelType}><option value="glm5.3">GLM-5.3 Flash</option><option value="qwen3.5">Qwen3.5 / Ornith</option><option value="qwen3.8">Qwen3.8</option><option value="qwen3.8-tensorfold">Qwen 3.8 (TensorFold)</option><option value="qwen3.8-vllm">Qwen 3.8 (vLLM)</option><option value="gemma4">Gemma 4 (ExLlamaV3 · SGLang)</option><option value="gemma4-vllm">Gemma 4 (vLLM)</option><option value="mistral5">Mistral 5 Nano (E32)</option><option value="deepseek-v4">DeepSeek V4.1</option><option value="generic">일반 OpenAI 호환</option></Select></label>
             <label class="settings-field-row"><span>API 키</span><input type="password" bind:value={settingsAPIKey} autocomplete="new-password" placeholder={settings.api_key_set ? '저장된 키 유지' : '필요한 경우 입력'} /></label>
             {#if settings.api_key_set}<label class="check"><input type="checkbox" bind:checked={clearAPIKey} /> 저장된 API 키 삭제</label>{/if}
             <small>GLM-5.3 Flash를 선택하면 512K 문맥과 Max 리즈닝을 적용합니다. ASR·TTS·이미지 생성·Extra 등 부가 기능은 각 설정에서 개별 관리합니다.</small>

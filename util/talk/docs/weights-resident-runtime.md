@@ -155,4 +155,4 @@ paint `reference_generate`에 `reference_groups`를 추가했다. 인물별 후�
 
 Qwen을 유지하고 유휴 FLUX를 재기동해 1024 작업 10회를 순차 실행했다. FLUX 정지 상태를 기준으로 호스트 `MemTotal-MemAvailable`을 100ms 간격으로 측정했다. 본체·텍스트 인코더·VAE·LoRA·작업 버퍼를 포함한 관측 추가 피크는 **11.17GiB**(아웃페인트)였다. 일반 생성 9.74GiB, 참조 편집 9.51GiB, 인페인트 9.61GiB, 물체 제거 10.96GiB, BFS 10.52GiB였다. 모든 작업 완료, OOM 0, 호스트 신규 스왑 쓰기 3.32MiB다. 이 수치는 기동 예산이나 모든 해상도의 이론적 최대치가 아니다.
 
-기록: `compose_yaml/qwen38_fn_sglang/bench/results/memory-admission/flux-resident4-peak.json`. 미채택 KV 양자화와 이미지 모델 교체 실험은 정리했으며, 현재 FP8 운영 경로의 QSA 오류 수정·메모리 계측 및 회귀 테스트는 유지한다.
+기록: `compose_yaml/zzz_not_use/qwen38_fn_sglang/bench/results/memory-admission/flux-resident4-peak.json`. 미채택 KV 양자화와 이미지 모델 교체 실험은 정리했으며, 현재 FP8 운영 경로의 QSA 오류 수정·메모리 계측 및 회귀 테스트는 유지한다.

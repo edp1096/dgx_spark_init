@@ -103,7 +103,7 @@ func runCompletionLoopForSessionWithMedia(
 	// Tool-produced image/user messages must not authorize conversation changes.
 	ctx = context.WithValue(ctx, sessionTitleRequestKey{}, currentTitleRequestText(messages))
 	ctx = context.WithValue(ctx, documentTurnEffortKey{}, reasoningEffort)
-	registry := newCompletionToolRegistryForContext(turnToolContext(ctx, model, messages), server, sessionID, toolConfig, toolsEnabled, mediaSink)
+	registry := newCompletionToolRegistryForContext(turnToolContext(ctx, model, messages), server, sessionID, toolConfig, routeWebEnabled(toolConfig.Selection, messages, toolsEnabled), mediaSink)
 	var allowedWorkflows map[string]bool
 	if inStage {
 		for name := range stage.Skills {
@@ -158,7 +158,20 @@ func runCompletionLoopForSessionWithMedia(
 			return completionResult{}, err
 		}
 	}
-	useTools := len(registry.definitions) > 0
+	var plan *routePlan
+	if !inStage && ctx.Value(steeringContinuationKey{}) != true && len(turnFrom(ctx).appliedInputs()) == 0 {
+		if run, ok := ctx.Value(contextRunKey{}).(*contextRun); ok {
+			plan = run.state.ToolSelection
+		} else {
+			plan = server.planTools(ctx, toolConfig.Selection, messages, registry, false)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return completionResult{}, err
+	}
+	original := registry
+	filtered := plan.apply(&registry)
+	useTools := len(original.definitions) > 0
 	// SGLang accepts only one system message and requires it at index zero.
 	referencePolicy, _ := ctx.Value(referencePolicyKey{}).(bool)
 	conversation := assembleModelConversation(systemPrompt, messages, registry.prompts, toolConfig.MaxRounds*3, referencePolicy)
@@ -167,6 +180,24 @@ func runCompletionLoopForSessionWithMedia(
 		conversation = append(conversation, llm.Message{Role: "user", Content: input.Content})
 	}
 
+	// Restore the original allowed tools only once. Preserve every completed
+	// tool result and every steering input. Re-budget in the normal request path.
+	expand := func(history []llm.Message) []llm.Message {
+		if !filtered {
+			return history
+		}
+		filtered = false
+		registry = original
+		full := assembleModelConversation(systemPrompt, messages, original.prompts, 0, referencePolicy)
+		if len(full) > 0 && full[0].Role == "system" {
+			if len(history) > 0 && history[0].Role == "system" {
+				history[0] = full[0]
+			} else {
+				history = append([]llm.Message{full[0]}, history...)
+			}
+		}
+		return history
+	}
 	refs := make(map[string]int64)
 	toolRounds := 0
 	guard := &repeatRecovery{client: client, emit: emit, enabled: !inStage && client.IsDeepSeekV4()}
@@ -177,6 +208,11 @@ func runCompletionLoopForSessionWithMedia(
 	request := func(input []llm.Message, effort string, definitions []llm.Tool, receiver func(string, string) error) (llm.StreamResult, error) {
 		current := input
 		result, err := steeredRequest(ctx, &current, inStage, emit, func(requestCtx context.Context, messages []llm.Message) (llm.StreamResult, error) {
+			if filtered && len(turnFrom(ctx).appliedInputs()) > 0 && toolRounds < toolConfig.MaxRounds && definitions != nil {
+				current = expand(current)
+				messages = current
+				definitions = registry.definitions
+			}
 			if guard.enabled {
 				guard.intentional = intentionalRepetition.MatchString(currentTitleRequestText(messages))
 			}
@@ -221,7 +257,9 @@ func runCompletionLoopForSessionWithMedia(
 	outputAttachments := []db.Attachment{}
 	procedureRounds := 0
 	recovery := &mediaRecovery{inputs: len(turnFrom(ctx).appliedInputs())}
-	execute := recovery.execute(registry.execute)
+	execute := recovery.execute(func(ctx context.Context, call llm.ToolCall, history []llm.Message, emit eventEmitter) (registeredToolResult, error) {
+		return registry.execute(ctx, call, history, emit)
+	})
 	var routedClip *llm.ToolCall
 	routedDocumentID := ""
 	if !inStage && server != nil && registry.handlers["document_task"] != nil {
@@ -370,6 +408,23 @@ func runCompletionLoopForSessionWithMedia(
 			// through the normal tool path so admission, trace and media events apply.
 			result.Content = ""
 			result.ToolCalls = []llm.ToolCall{*pendingHead}
+		}
+		if filtered && len(result.ToolCalls) > 0 {
+			// Reject the entire batch before any side effect. Ask for a fresh call
+			// with the full schema rather than dispatching guessed arguments.
+			retry := false
+			for _, call := range result.ToolCalls {
+				if registry.handlers[call.Function.Name] == nil && call.Function.Name != "workflow_start" {
+					if original.handlers[call.Function.Name] == nil {
+						return completionResult{ToolTrace: trace}, fmt.Errorf("사용할 수 없는 도구입니다: %s", call.Function.Name)
+					}
+					retry = true
+				}
+			}
+			if retry {
+				conversation = expand(conversation)
+				continue
+			}
 		}
 		for _, call := range result.ToolCalls {
 			if call.Function.Name == "workflow_report" && inStage {
@@ -590,6 +645,14 @@ func runCompletionLoopForSessionWithMedia(
 		for _, call := range result.ToolCalls {
 			if call.Function.Name != "skill_view" {
 				onlySkills = false
+			}
+		}
+		if filtered {
+			for _, call := range result.ToolCalls {
+				if call.Function.Name == "skill_view" {
+					conversation = expand(conversation)
+					break
+				}
 			}
 		}
 		if onlySkills {

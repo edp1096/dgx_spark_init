@@ -174,7 +174,7 @@ def main():
         base='http://127.0.0.1:19333';out=ROOT/'nvfp4-1m'
         wait(base);info=http(base,'/get_server_info');(out/'server-info.json').write_text(json.dumps(info,indent=2))
         assert info['context_length']==1048576 and info['max_total_num_tokens']==1048576,info
-        reclaim=(WORKSPACE/'compose_yaml/qwen38_fn_sglang/experiments/radixark-fp8-hybrid/reclaim_checkpoint_cache.py').read_text()
+        reclaim=(WORKSPACE/'compose_yaml/zzz_not_use/qwen38_fn_sglang/experiments/radixark-fp8-hybrid/reclaim_checkpoint_cache.py').read_text()
         record(out,'closed-cache',lambda:command('docker','exec','nvfp4-q4-comparison','python3','-c',reclaim,'/hf/'+NV_MODEL))
         phase('waiting-for-verified-q4-download')
         while True:

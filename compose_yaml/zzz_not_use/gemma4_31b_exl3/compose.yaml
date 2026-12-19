@@ -1,0 +1,21 @@
+services:
+  runtime:
+    image: ghcr.io/edp1096/exl3-gemma4-31b:1.7.4-mtp9-gb10
+    pull_policy: missing
+    init: true
+    restart: unless-stopped
+    network_mode: bridge
+    gpus: all
+    shm_size: 4g
+    container_name: sparktalk-gemma4-31b-exl3
+    ports:
+      - "${SPARKTALK_BIND_ADDR:-127.0.0.1}:${SPARKTALK_PORT:-18031}:8000"
+    environment:
+      GEMMA_TARGET: /hf/hub/models--turboderp--gemma-4-31b-it-exl3/snapshots/5b4652179c3b1ffc88d108e9181151f94f0bbb46
+      GEMMA_ASSISTANT: /hf/hub/models--edp1096--gemma-4-31B-it-assistant-exl3/snapshots/8553d193040fbd97458b7eae5f5d26683b11fea8
+      HF_HUB_OFFLINE: '1'
+      TRITON_CACHE_DIR: /runtime/triton
+      CUDA_CACHE_PATH: /runtime/cuda
+    volumes:
+      - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/hub:/hf/hub:ro
+      - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/cache/gemma4-31b-exl3:/runtime

@@ -46,6 +46,10 @@
         <span>스킬 절차 <strong>{state.skill_tokens?.toLocaleString() || 0}</strong></span>
         <span>도구 결과 <strong>{state.tool_result_tokens?.toLocaleString() || 0}</strong></span>
         <span>시스템·도구 정의 <strong>{state.system_tool_tokens?.toLocaleString() || 0}</strong></span>
+        {#if state.tool_selection}
+          <span>{state.preview ? '도구 예상' : state.tool_selection.mode === 'shadow' ? '비교 후보 (전체 전송)' : '첫 요청 도구'} <strong>{state.tool_selection.selected} / {state.tool_selection.available}</strong></span>
+          {#if !state.preview}<span>선별 시간 <strong>{state.tool_selection.elapsed_ms} ms</strong></span>{/if}
+        {/if}
         {#if state.actual_tokens || state.last_request_tokens}<span>서버 실측 · 마지막 호출 <strong>{(state.actual_tokens || state.last_request_tokens).toLocaleString()}</strong></span>{/if}
       </div>
       {#if !state.managed}<p class="context-notice">{state.enabled ? '문맥 크기를 확인하지 못해 자동 관리가 적용되지 않습니다.' : '자동 관리 꺼짐 · 요약을 적용하지 않고 원문을 전달합니다.'}</p>{/if}

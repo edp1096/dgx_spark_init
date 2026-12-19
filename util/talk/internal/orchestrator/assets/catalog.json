@@ -187,7 +187,7 @@
         "MAX_MODEL_LEN": "1048576",
         "MTP_TOKENS": "auto"
       },
-      "name": "DeepSeek V4.1 Flash 1214 YAQA · Mia TP2",
+      "name": "DeepSeek V4.1 Flash 1214",
       "bind_address": "0.0.0.0"
     },
     {
@@ -303,6 +303,43 @@
       "progress_kind": "service",
       "auto_address": true,
       "model": "Unlimited-OCR-2 Q8"
+    },
+    {
+      "id": "nemochonk",
+      "name": "Mistral 5 Nano",
+      "host": "local",
+      "controller": "compose",
+      "role": "llm",
+      "auto_address": true,
+      "endpoint": "http://127.0.0.1:30161",
+      "health_url": "http://127.0.0.1:30161/health",
+      "port": 30161,
+      "bind_address": "0.0.0.0",
+      "container": "sparktalk-nemochonk",
+      "model": "nemochonk-nano",
+      "memory_gib": 100,
+      "startup_memory_gib": 100,
+      "workspace_memory_gib": 4,
+      "startup_timeout_seconds": 1800,
+      "progress_kind": "service",
+      "compose_asset": "compose.nemochonk.yaml"
+    },
+    {
+      "id": "gemma4-26b-a4b",
+      "name": "Gemma 4 26B A4B",
+      "role": "llm",
+      "host": "local",
+      "controller": "compose",
+      "endpoint": "http://127.0.0.1:18026",
+      "bind_address": "127.0.0.1",
+      "port": 18026,
+      "container": "sglang-gemma26",
+      "health_url": "http://127.0.0.1:18026/health",
+      "model": "edp1096/Huihui-Gemma-4-26B-A4B-it-NVFP4",
+      "memory_gib": 82,
+      "startup_timeout_seconds": 1200,
+      "compose_asset": "compose.gemma4-26b-a4b.yaml",
+      "progress_kind": "sglang"
     }
   ],
   "bundles": [
@@ -473,7 +510,7 @@
       },
       "start_support": true,
       "workload_swap": true,
-      "name": "DeepSeek V4.1 Flash 1214 YAQA · Mia TP2",
+      "name": "DeepSeek V4.1 Flash 1214",
       "disabled_support": [
         "extra-fish",
         "extra-music-ace"
@@ -530,6 +567,66 @@
         "extra-fish",
         "extra-music-ace"
       ]
+    },
+    {
+      "id": "nemochonk",
+      "name": "Mistral 5 Nano",
+      "description": "1× DGX Spark · NemoChonk 95B-A7B · vLLM E32 · MTP1 · 1M · 비전",
+      "model_type": "mistral5",
+      "model_id": "nemochonk-nano",
+      "context_tokens": 1048576,
+      "components": [
+        "nemochonk",
+        "nemotron-asr",
+        "qwen3-tts",
+        "extra-media",
+        "extra-ssh",
+        "extra-collector",
+        "extra-documents",
+        "extra-embedding"
+      ],
+      "bindings": {
+        "nemotron-asr": {
+          "start_after_llm": true,
+          "keep_resident": false
+        },
+        "qwen3-tts": {
+          "start_after_llm": true,
+          "keep_resident": false
+        }
+      },
+      "workload_swap": true,
+      "start_support": true
+    },
+    {
+      "id": "gemma4-26b-a4b",
+      "name": "Gemma 4 26B A4B",
+      "description": "1× DGX Spark · SGLang NVFP4 · MTP3 · FP8 KV · 1M 위치 보간 실험",
+      "model_type": "gemma4",
+      "model_id": "edp1096/Huihui-Gemma-4-26B-A4B-it-NVFP4",
+      "context_tokens": 1048576,
+      "components": [
+        "gemma4-26b-a4b",
+        "nemotron-asr",
+        "qwen3-tts",
+        "extra-media",
+        "extra-ssh",
+        "extra-collector",
+        "extra-documents",
+        "extra-embedding"
+      ],
+      "bindings": {
+        "nemotron-asr": {
+          "start_after_llm": true,
+          "keep_resident": false
+        },
+        "qwen3-tts": {
+          "start_after_llm": true,
+          "keep_resident": false
+        }
+      },
+      "workload_swap": true,
+      "start_support": true
     }
   ],
   "hosts": {

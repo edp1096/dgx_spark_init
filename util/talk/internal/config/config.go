@@ -170,6 +170,7 @@ type MemoryConfig struct {
 }
 
 type ToolsConfig struct {
+	Selection          string `yaml:"selection,omitempty" json:"selection"`
 	Enabled            bool   `yaml:"enabled" json:"enabled"`
 	MediaImportEnabled bool   `yaml:"media_import_enabled" json:"media_import_enabled"`
 	SkillsEnabled      bool   `yaml:"skills_enabled" json:"skills_enabled"`
@@ -621,6 +622,13 @@ func normalizeReasoningEffort(modelType, value string) string {
 	raw := strings.TrimSpace(value)
 	value = strings.ToLower(raw)
 	switch modelType {
+	case "mistral5":
+		switch value {
+		case "low", "high", "max":
+			return value
+		default:
+			return "off"
+		}
 	case "glm5.3", "deepseek-v4":
 		switch value {
 		case "", "none", "off", "false", "disabled", "0", "0.0":
@@ -728,7 +736,7 @@ func (m ModelConfig) VideoInputMode() string {
 	}
 	// TabbyAPI's EXL3 chat endpoint accepts image_url, not video_url. Keep the
 	// playable original attachment and send sampled frames plus ASR to the model.
-	if m.ModelType == "deepseek-v4" || m.ModelType == "qwen38fn_exl3" {
+	if m.ModelType == "deepseek-v4" || m.ModelType == "mistral5" || m.ModelType == "qwen38fn_exl3" {
 		return "frames"
 	}
 	return "native"

@@ -231,18 +231,6 @@ func (c *Config) Normalize() {
 			c.Runtime.BuiltinRevision = 33
 		}
 	}
-	if c.Runtime.BuiltinRevision < 34 {
-		c.addRadixArkSet()
-		c.Runtime.BuiltinRevision = 34
-	}
-	if c.Runtime.BuiltinRevision < 35 {
-		c.enableRadixArkExtras()
-		c.Runtime.BuiltinRevision = 35
-	}
-	if c.Runtime.BuiltinRevision < 36 {
-		c.enableRadixArkASR()
-		c.Runtime.BuiltinRevision = 36
-	}
 	c.normalizeQwenImageNaming()
 	if c.Runtime.BuiltinRevision < 37 {
 		found := false
@@ -263,10 +251,6 @@ func (c *Config) Normalize() {
 	if c.Runtime.BuiltinRevision < 38 {
 		c.migrateResidentEmbedding()
 		c.Runtime.BuiltinRevision = 38
-	}
-	if c.Runtime.BuiltinRevision < 39 {
-		c.migrateNVFP4ResidentASR()
-		c.Runtime.BuiltinRevision = 39
 	}
 	if c.Runtime.BuiltinRevision < 40 {
 		c.Runtime.BuiltinRevision = 40
@@ -315,6 +299,19 @@ func (c *Config) Normalize() {
 		c.upgradeMiniMaxPDMD()
 		c.Runtime.BuiltinRevision = 52
 	}
+	if c.Runtime.BuiltinRevision < 54 {
+		c.addLocalPreset("nemochonk")
+		c.Runtime.BuiltinRevision = 54
+	}
+	if c.Runtime.BuiltinRevision < 55 {
+		c.localizeNemoChonk()
+		c.Runtime.BuiltinRevision = 55
+	}
+
+	if c.Runtime.BuiltinRevision < 56 {
+		c.addLocalPreset("gemma4-26b-a4b")
+		c.Runtime.BuiltinRevision = 56
+	}
 	c.removeRetiredMusicSupport()
 	c.removeRetiredRuntimes()
 	c.refreshQwenEXL3TuningDescription()
@@ -346,7 +343,7 @@ func (c *Config) Normalize() {
 	c.Model.DefaultModel = strings.TrimSpace(c.Model.DefaultModel)
 	c.Model.ModelType = strings.ToLower(strings.TrimSpace(c.Model.ModelType))
 	switch c.Model.ModelType {
-	case "qwen3.5", "qwen3.8", "qwen3.8-vllm", "qwen3.8-tensorfold", "qwen3.8-gguf", "qwen38fn_exl3", "gemma4", "gemma4-vllm", "glm5.3", "deepseek-v4", "generic":
+	case "qwen3.5", "qwen3.8", "qwen3.8-vllm", "qwen3.8-tensorfold", "qwen3.8-gguf", "qwen38fn_exl3", "gemma4", "gemma4-vllm", "glm5.3", "deepseek-v4", "mistral5", "generic":
 	default:
 		c.Model.ModelType = "generic"
 	}
@@ -477,6 +474,11 @@ func (c *Config) Normalize() {
 	}
 	if c.TTS.Timeout == "" {
 		c.TTS.Timeout = "10m"
+	}
+	switch c.Tools.Selection {
+	case "shadow", "rules", "adaptive":
+	default:
+		c.Tools.Selection = ""
 	}
 	if c.Tools.MaxRounds <= 0 {
 		c.Tools.MaxRounds = 256

@@ -1,0 +1,3 @@
+llguidance==1.8.0 --hash=sha256:6ae4343bd40b88d1dd824a17edcee11b5e5a000b16b6fedb9fcf7f58d019177c
+marisa-trie==1.4.2 --hash=sha256:8fb28392eb6fc94643cea6caf111cff71dff91f844638d016913ab975e9728d4
+tokenizers==0.22.2 --hash=sha256:2249487018adec45d6e3554c71d46eb39fa8ea67156c640f7513eb26f318cec7

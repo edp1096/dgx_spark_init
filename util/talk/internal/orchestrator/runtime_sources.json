@@ -112,14 +112,6 @@
     "target": "qwen3-tts/patches/runtime_lifecycle.py"
   },
   {
-    "source": "compose_yaml/qwen38_fn_sglang/radixark_launch.py",
-    "target": "flash-next/radixark_launch.py"
-  },
-  {
-    "source": "compose_yaml/qwen38_fn_sglang/checkpoint.radixark.json",
-    "target": "model-prepare/radixark-local.json"
-  },
-  {
     "source": "compose_yaml/qwen-image21/resident_worker.py",
     "target": "qwen-image21/resident_worker.py"
   },
@@ -650,5 +642,65 @@
   {
     "source": "util/document_digitizer/vendor/llama-LICENSE.txt",
     "target": "document-digitizer/vendor/llama-LICENSE.txt"
+  },
+  {
+    "source": "compose_yaml/nemochonk_nano_e32/Dockerfile",
+    "target": "nemochonk/Dockerfile"
+  },
+  {
+    "source": "compose_yaml/nemochonk_nano_e32/LICENSE",
+    "target": "nemochonk/LICENSE"
+  },
+  {
+    "source": "compose_yaml/nemochonk_nano_e32/NOTICE",
+    "target": "nemochonk/NOTICE"
+  },
+  {
+    "source": "compose_yaml/nemochonk_nano_e32/all_patches.diff",
+    "target": "nemochonk/all_patches.diff"
+  },
+  {
+    "source": "compose_yaml/nemochonk_nano_e32/compose.yaml",
+    "target": "compose.nemochonk.yaml"
+  },
+  {
+    "source": "compose_yaml/nemochonk_nano_e32/constraints.txt",
+    "target": "nemochonk/constraints.txt"
+  },
+  {
+    "source": "compose_yaml/nemochonk_nano_e32/direct.diff",
+    "target": "nemochonk/direct.diff"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/Dockerfile",
+    "target": "gemma4-26b-a4b/Dockerfile"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/launch.py",
+    "target": "gemma4-26b-a4b/launch.py"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/patch_rope.py",
+    "target": "gemma4-26b-a4b/patch_rope.py"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/patch_tool_index.py",
+    "target": "gemma4-26b-a4b/patch_tool_index.py"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/chat_template.jinja",
+    "target": "gemma4-26b-a4b/chat_template.jinja"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/base/chat_template.jinja",
+    "target": "gemma4-26b-a4b/base/chat_template.jinja"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/base/patch_tool_index.py",
+    "target": "gemma4-26b-a4b/base/patch_tool_index.py"
+  },
+  {
+    "source": "compose_yaml/gemma26_sglang/compose.talk.yaml",
+    "target": "compose.gemma4-26b-a4b.yaml"
   }
 ]

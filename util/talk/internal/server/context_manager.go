@@ -14,6 +14,7 @@ import (
 )
 
 type contextState struct {
+	ToolSelection    *routePlan   `json:"tool_selection,omitempty"`
 	Skills           []skillUsage `json:"skills,omitempty"`
 	SkillTokens      int          `json:"skill_tokens"`
 	ToolResultTokens int          `json:"tool_result_tokens"`
@@ -119,7 +120,7 @@ func (s *Server) buildContext(ctx context.Context, sessionID string, items []db.
 			return nil, state, err
 		}
 	}
-	registry := newCompletionToolRegistryForContext(turnToolContext(ctx, model, messages), s, sessionID, cfg.Tools, contextToolsEnabled(ctx, cfg.Tools.Enabled), func(db.Attachment) error { return nil })
+	registry := newCompletionToolRegistryForContext(turnToolContext(ctx, model, messages), s, sessionID, cfg.Tools, routeWebEnabled(cfg.Tools.Selection, messages, contextToolsEnabled(ctx, cfg.Tools.Enabled)), func(db.Attachment) error { return nil })
 	if _, err := registry.addWorkflowStart(s, cfg.Tools.SkillsEnabled, messages); err != nil {
 		return nil, state, err
 	}
@@ -127,6 +128,12 @@ func (s *Server) buildContext(ctx context.Context, sessionID string, items []db.
 	if skillErr != nil {
 		return nil, state, skillErr
 	}
+	selectionCtx := ctx
+	if preview {
+		selectionCtx = withRequestAttachments(ctx, sessionID, items)
+	}
+	state.ToolSelection = s.planTools(selectionCtx, cfg.Tools.Selection, messages, registry, preview)
+	state.ToolSelection.apply(&registry)
 	for _, name := range requestedSkills(messages) {
 		item := registry.skills[name]
 		state.Skills = append(state.Skills, skillUsage{Name: name, Source: "selected", Instructions: item.Instructions, Tokens: estimateTextTokens(item.Instructions)})

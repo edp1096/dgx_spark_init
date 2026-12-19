@@ -1,6 +1,6 @@
 # Archived QAD recipe
 
-Removed from the current Talk model-set list. This directory preserves the standalone QAD build context; active RadixArk/TP2 recipes remain in `compose_yaml/qwen38_fn_sglang`.
+Removed from the current Talk model-set list. This directory preserves the standalone QAD build context; the TP2 recipe is archived in `compose_yaml/zzz_not_use/qwen38_fn_sglang`.
 
 # Qwen3.8 Flash-Next · 독립 SGLang TP1 Compose
 

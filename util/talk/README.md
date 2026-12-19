@@ -3,6 +3,8 @@
 로컬 AI 채팅 앱입니다. OpenAI 호환 모델에 연결하며 대화 기록은 SQLite에 저장합니다.
 연결한 모델과 서비스에 따라 이미지·영상 생성, 음성 인식·답변 읽기, 문서 검색, 웹검색, SSH 작업을 사용할 수 있습니다.
 
+번역기에서 Talk의 OpenAI 호환 API를 사용할 때는 모델명을 `sparktalk`으로 설정하세요.
+
 ## 실행
 
 배포 바이너리 하나를 쓰기 가능한 폴더에 복사해 실행합니다.
@@ -38,7 +40,7 @@ Private keys and state backups remain separate from the executable and source.
 
 웹 검색을 켠 상태에서 “성철스님 어록으로 쇼츠 만들어라”처럼 요청하면 원문과 발화 문맥을 확인해 인용문을 고릅니다. 출처 링크는 Talk의 영상 첨부 메시지에만 표시합니다. 영상의 제목, 자막, 내레이션에서는 출처를 생략하고 길이를 맞출 때 인용문을 유지합니다. 확인할 수 있는 자료가 없으면 제작 전에 이유를 알립니다. 발화 문맥은 모델이 판단하므로 공개 전에는 대화의 링크에서 원문을 확인할 수 있습니다.
 
-FP4 Local과 TP2 세트(Flash Next·GLM·DeepSeek)는 Fish 음성 합성 및 ACE Music 음악 생성을 제외합니다. `disabled_support` 정책은 공유 서비스 노출, 도구 등록, 직접 생성 요청과 세트 기동에 함께 적용되며, 기존 저장 설정에도 반영됩니다. FP4의 1M 문맥·KV·프롬프트 캐시 설정은 유지합니다.
+FP4 Local과 TP2 세트(GLM·DeepSeek)는 Fish 음성 합성 및 ACE Music 음악 생성을 제외합니다. `disabled_support` 정책은 공유 서비스 노출, 도구 등록, 직접 생성 요청과 세트 기동에 함께 적용되며, 기존 저장 설정에도 반영됩니다. FP4의 1M 문맥·KV·프롬프트 캐시 설정은 유지합니다.
 
 1. **설정 → 시스템 → 모델 준비**에서 사용할 모델을 선택하고 **전체 준비**를 실행합니다.
 2. 준비가 끝나면 상단 모델 메뉴에서 세트를 선택해 시작합니다.
@@ -47,6 +49,10 @@ FP4 Local과 TP2 세트(Flash Next·GLM·DeepSeek)는 Fish 음성 합성 및 ACE
 모델 준비는 필요한 이미지 빌드·가중치 다운로드·변환을 수행하고, 준비된 파일은 재사용합니다.
 접근 제한 모델은 Hugging Face 이용 조건에 동의한 뒤 모델 준비 화면에 토큰을 등록합니다.
 외부 모델 서버를 연결하거나 세트·실행 호스트를 바꾸려면 [AI 세트 설정](examples/README.md)을 참고하세요.
+
+Qwen 3.8 Flash-Next EXL3는 `ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028` 이미지 하나로 실행합니다.
+최초 설치 시 비공개 GHCR 패키지 읽기 권한이 필요합니다. 이미지에는 TensorFold와 비전 처리 코드가 포함되며 가중치와 런타임 캐시만 마운트합니다.
+[2.68bpw 검증 절차](experiments/qwen38-sc268/README.md)를 참고하세요.
 
 `Qwen 3.8 Flash-Next FP4-Local`은 로컬에서 제작한 Huihui v2 체크포인트를 사용합니다.
 [Compose 구성과 준비 조건](../../compose_yaml/qwen38_fn_fp4_local_tsfold/README.md)을 참고하세요.
@@ -84,6 +90,8 @@ Base URL은 `http://서버주소:8585/v1`, 고정 모델 ID는 `sparktalk`입니
 
 ## 개발·빌드
 
+[주요 개선 과제 · 공통 도구·지시문 동적 선별](docs/tool-selection-plan.md) · [진행 메모](../../memos/SPARKTALK_TOOL_SELECTION.md)
+
 `util/talk`에서 실행합니다. Go 1.25+와 Node.js 20.19.x 또는 22.12+가 필요합니다.
 
 ```bash
@@ -107,6 +115,6 @@ npm run dev
 개발 화면은 `http://127.0.0.1:5173`입니다.
 DGX Spark 자동기동용 [systemd 서비스](deploy/systemd/sparktalk.service)는 실제 설치 경로에 맞춰 사용합니다.
 
-GLM 5.3 Flash FP4-Local uses the independently packaged `recipe_sources/glm53-fp4` runtime: two Sparks, vLLM/B12X, FP8 KV, 1M context, MTP 5 and Huihui abliterated weights by default. MTP 1 is selectable for Korean decode. Talk never reads `compose_yaml` at runtime. The standalone recipe and comparison evidence are in [glm53f_fp4_local_vllm](../../compose_yaml/glm53f_fp4_local_vllm/README.md).
+GLM 5.3 Flash FP4-Local uses the independently packaged `recipe_sources/glm53-fp4` runtime: two Sparks, vLLM/B12X, FP8 KV, 1M context, MTP 5 and Huihui abliterated weights by default. MTP 1 is selectable for Korean decode. Talk never reads `compose_yaml` at runtime. The standalone recipe and comparison evidence are archived in [glm53f_fp4_local_vllm](../../compose_yaml/zzz_not_use/glm53f_fp4_local_vllm/README.md).
 
 Source: the active recipe's pinned model/runtime references and local qualification records.

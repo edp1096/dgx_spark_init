@@ -50,9 +50,10 @@ type queryEmbedding struct {
 	expires time.Time
 }
 type retrievalState struct {
-	queries atomic.Int32
-	error   string
-	cache   map[[32]byte]queryEmbedding
+	routeEmbedding routeEmbeddingCache
+	queries        atomic.Int32
+	error          string
+	cache          map[[32]byte]queryEmbedding
 }
 
 func (s *Server) encodeEmbedding(ctx context.Context, task string, inputs []embedding.Input) (embedding.Response, error) {

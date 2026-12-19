@@ -14,9 +14,16 @@ const bold=[fontDir+'NotoSansCJK-Bold.ttc','NotoSansCJKkr-Bold'];
 pdfmake.setUrlAccessPolicy(()=>false);
 pdfmake.addFonts({[FONT]:{normal,bold,italics:normal,bolditalics:bold}});
 for(const family of ['NotoSans','NotoSansThai','NotoSansArabic'])pdfmake.addFonts({[family]:{normal:fallbackDir+family+'-Regular.ttf',bold:fallbackDir+family+'-Bold.ttf',italics:fallbackDir+family+'-Regular.ttf',bolditalics:fallbackDir+family+'-Bold.ttf'}});
+for(const family of ['NotoSansMath','NotoSansSymbols2']){
+ const file=fallbackDir+family+'-Regular.ttf';
+ pdfmake.addFonts({[family]:{normal:file,bold:file,italics:file,bolditalics:file}});
+}
 pdfmake.setLocalAccessPolicy(filename=>filename.startsWith(fontDir)||filename.startsWith(fallbackDir));
 const fontCoverage=new Map(),checkedGlyphs=new Set();
-function fallbackFont(char){return /\p{Script_Extensions=Arabic}/u.test(char)?'NotoSansArabic':/\p{Script=Thai}/u.test(char)?'NotoSansThai':/[\uAB30-\uAB6F]/u.test(char)?'NotoSans':undefined;}
+function fallbackFont(char){
+ if(char==='↳')return 'NotoSansMath';
+ if(char==='☑'||char==='☐')return 'NotoSansSymbols2';
+ return /\p{Script_Extensions=Arabic}/u.test(char)?'NotoSansArabic':/\p{Script=Thai}/u.test(char)?'NotoSansThai':/[\uAB30-\uAB6F]/u.test(char)?'NotoSans':undefined;}
 function verifyPDFGlyphs(text){
  for(const char of text){
   if(/[\p{White_Space}\p{Cc}\p{Cf}\p{Variation_Selector}]/u.test(char))continue;
@@ -30,7 +37,7 @@ function verifyPDFGlyphs(text){
 }
 function fallbackText(text){
  verifyPDFGlyphs(text);
- if(!/[\p{Script=Thai}\p{Script_Extensions=Arabic}\uAB30-\uAB6F]/u.test(text))return text;
+ if(!/[☐☑↳\p{Script=Thai}\p{Script_Extensions=Arabic}\uAB30-\uAB6F]/u.test(text))return text;
  const runs=[];let previous,previousNumeric=false;
  for(const char of text){
   const font=fallbackFont(char),numeric=/[\u0660-\u0669\u06F0-\u06F9]/u.test(char);

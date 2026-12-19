@@ -1,6 +1,6 @@
 services:
   runtime:
-    pull_policy: never
+    pull_policy: missing
     init: true
     restart: unless-stopped
     ipc: host
@@ -8,8 +8,6 @@ services:
     gpus: all
     mem_limit: 112g
     memswap_limit: 112g
-    build:
-      context: ${SPARKTALK_BUILD_DIR:-.}
     security_opt:
     - seccomp=unconfined
     ulimits:
@@ -19,7 +17,7 @@ services:
       stack:
         soft: 67108864
         hard: 67108864
-    image: local/sparktalk-qwen38-exl3-tensorfold:db281878-tune1-xgr028
+    image: ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028
     container_name: sparktalk-qwen38fn_exl3
     cpuset: 5-9,15-19
     ports:

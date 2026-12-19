@@ -47,7 +47,7 @@ func (c *Config) migrateResidentEmbedding() {
 	}
 	for i := range c.Runtime.Catalog.Bundles {
 		b := &c.Runtime.Catalog.Bundles[i]
-		if b.ID != "qwen38fn_exl3" && b.ID != "flash-next-radixark" {
+		if b.ID != "qwen38fn_exl3" {
 			continue
 		}
 		found := false
@@ -57,37 +57,5 @@ func (c *Config) migrateResidentEmbedding() {
 		if !found {
 			b.Components = append(b.Components, "extra-embedding")
 		}
-	}
-}
-
-func (c *Config) migrateNVFP4ResidentASR() {
-	for i := range c.Runtime.Catalog.Components {
-		x := &c.Runtime.Catalog.Components[i]
-		if x.ID == "flash-next-radixark" && x.MemoryGiB == 110 && x.WorkspaceMemoryGiB == 0 {
-			x.WorkspaceMemoryGiB = 8
-		}
-	}
-	for i := range c.Runtime.Catalog.Bundles {
-		b := &c.Runtime.Catalog.Bundles[i]
-		if b.ID != "flash-next-radixark" {
-			continue
-		}
-		member := false
-		for _, id := range b.Components {
-			member = member || id == "nemotron-asr"
-		}
-		if !member {
-			continue
-		}
-		if b.Bindings == nil {
-			b.Bindings = map[string]orchestrator.Deployment{}
-		}
-		binding := b.Bindings["nemotron-asr"]
-		if (binding.Host != nil && *binding.Host != "local" && *binding.Host != "") || (binding.Controller != nil && *binding.Controller != "compose") {
-			continue
-		}
-		keep := true
-		binding.KeepResident, binding.StartAfterLLM = &keep, &keep
-		b.Bindings["nemotron-asr"] = binding
 	}
 }

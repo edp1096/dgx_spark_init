@@ -59,7 +59,7 @@ func TestTP2NamesMigrateOnlyShippedNames(t *testing.T) {
 	} {
 		want := before + " TP2"
 		if id == "ds41" {
-			want = "DeepSeek V4.1 Flash 1214 YAQA · Mia TP2"
+			want = "DeepSeek V4.1 Flash 1214"
 		}
 		if got := orchestrator.RuntimeDisplayName(id, before); got != want {
 			t.Fatal(id, got)
@@ -69,6 +69,14 @@ func TestTP2NamesMigrateOnlyShippedNames(t *testing.T) {
 		}
 		if got := orchestrator.RuntimeDisplayName(id, "내 모델"); got != "내 모델" {
 			t.Fatal("custom name overwritten", id)
+		}
+	}
+}
+
+func TestDeepSeek1214PresetNames(t *testing.T) {
+	for _, name := range []string{"DeepSeek V4.1 Flash 1214 YAQA · Mia TP2", "DeepSeek V4.1 Flash 1214 joaosump · Mia TP2"} {
+		if got := orchestrator.RuntimeDisplayName("ds41", name); got != "DeepSeek V4.1 Flash 1214" {
+			t.Fatalf("preset %q became %q", name, got)
 		}
 	}
 }

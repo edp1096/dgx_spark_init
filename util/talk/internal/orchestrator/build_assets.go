@@ -14,6 +14,10 @@ func embeddedBuildAsset(compose string) string {
 		}
 	}
 	switch compose {
+	case "compose.gemma4-26b-a4b.yaml":
+		return "gemma4-26b-a4b"
+	case "compose.nemochonk.yaml":
+		return "nemochonk"
 	case "compose.nemotron-asr.yaml":
 		return "nemotron-asr"
 	case "compose.qwen-fp4-local.yaml":
@@ -34,8 +38,6 @@ func embeddedBuildAsset(compose string) string {
 		return "flash-next"
 	case "compose.qwen38fn_exl3_q4.yaml":
 		return "qwen38fn_exl3_q4"
-	case "compose.qwen38fn_exl3.yaml":
-		return "qwen38fn_exl3"
 	}
 	return ""
 }
@@ -67,4 +69,9 @@ func materializeBuildAssets(ctx context.Context, host Host, name, directory stri
 		_, err = executeHost(ctx, host, content, "sh", "-c", `umask 077; cat > "$1"`, "sh", target)
 		return err
 	})
+}
+
+// These Compose services get the runtime from GHCR and weights from Hugging Face.
+func registryRuntime(asset string) bool {
+	return asset == qwenEXL3Compose
 }

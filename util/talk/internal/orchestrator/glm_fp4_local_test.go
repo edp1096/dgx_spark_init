@@ -63,22 +63,12 @@ func TestGLMFP4ProfileAndIndependentRecipe(t *testing.T) {
 			t.Fatal(e)
 		}
 		source := filepath.Join("recipe_sources", "glm53-fp4", h.Name)
-		standalone := filepath.Join("../../../../compose_yaml/glm53f_fp4_local_vllm", h.Name)
 		a, e := os.ReadFile(source)
 		if e != nil {
 			t.Fatal(e)
 		}
-		b, e := os.ReadFile(standalone)
-		if e != nil {
-			t.Fatal(e)
-		}
-		if !bytes.Equal(a, b) || !bytes.Equal(a, packed) {
+		if !bytes.Equal(a, packed) {
 			t.Fatal("recipe drift", h.Name)
-		}
-		ai, _ := os.Stat(source)
-		bi, _ := os.Stat(standalone)
-		if os.SameFile(ai, bi) {
-			t.Fatal("recipes must have independent ownership", h.Name)
 		}
 	}
 	c := newController(cat)

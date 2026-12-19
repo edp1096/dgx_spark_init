@@ -6,9 +6,9 @@ Before=media-app.service sparktalk.service
 
 [Service]
 Type=simple
-WorkingDirectory=%h/workspace/dgx_spark_init/compose_yaml/llama.cpp
-EnvironmentFile=-%h/workspace/dgx_spark_init/compose_yaml/llama.cpp/llama-server.env
-ExecStart=%h/workspace/dgx_spark_init/compose_yaml/llama.cpp/scripts/run_host.sh
+WorkingDirectory=%h/workspace/dgx_spark_init/util/media/runtimes/llama.cpp
+EnvironmentFile=-%h/workspace/dgx_spark_init/util/media/runtimes/llama.cpp/llama-server.env
+ExecStart=%h/workspace/dgx_spark_init/util/media/runtimes/llama.cpp/scripts/run_host.sh
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=30

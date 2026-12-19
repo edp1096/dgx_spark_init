@@ -4,7 +4,7 @@ Removed from the current Talk model-set list. This standalone recipe is retained
 
 # Qwen Flash-Next: RadixArk and TP2
 
-The QAD standalone recipe is archived at [qwen38_fn_qad](../qwen38_fn_qad/README.md). The active TP2 recipe and its build context remain at [qwen38_fn_sglang](../../qwen38_fn_sglang/README.md). The following notes describe the retired TP1 deployment.
+The QAD standalone recipe is archived at [qwen38_fn_qad](../qwen38_fn_qad/README.md). The TP2 recipe and its build context are archived at [qwen38_fn_sglang](../qwen38_fn_sglang/README.md). The following notes describe the retired TP1 deployment.
 
 ## Cached RadixArk TP1, 1M KV
 

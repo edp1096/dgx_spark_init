@@ -71,6 +71,13 @@ func TestEveryFirstInstallBuildInputIsEmbedded(t *testing.T) {
 				if _, e := composeAsset(c.ComposeAsset); e != nil {
 					t.Fatal(e)
 				}
+				if c.ComposeAsset == qwenEXL3Compose {
+					data, err := composeAsset(c.ComposeAsset)
+					if err != nil || !registryRuntime(c.ComposeAsset) || embeddedBuildAsset(c.ComposeAsset) != "" || !bytes.Contains(data, []byte("image: ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028")) || !bytes.Contains(data, []byte("pull_policy: missing")) || bytes.Contains(data, []byte("build:")) {
+						t.Fatal("Qwen EXL3 must use its published image")
+					}
+					return
+				}
 				build := embeddedBuildAsset(c.ComposeAsset)
 				if build == "" {
 					t.Fatal("no first-install build for registered service")

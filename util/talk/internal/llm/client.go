@@ -118,7 +118,7 @@ type Client struct {
 }
 
 // WithThinkingBudget applies a hard reasoning-token limit to Gemma 4 requests.
-// A non-positive value leaves the model's thinking length unrestricted.
+// A non-positive value keeps the runtime default.
 func (c *Client) WithThinkingBudget(tokens int) *Client {
 	if tokens > 0 {
 		c.thinkingBudget = tokens
@@ -149,6 +149,13 @@ func gemmaThinkingEnabled(effort string) bool {
 func applyReasoningOptions(payload map[string]any, modelType, effort string) {
 	modelType = modelidentity.CanonicalID(modelType)
 	effort = NormalizeReasoningEffort(modelType, effort)
+	if modelType == "mistral5" {
+		if effort == "off" {
+			effort = "none"
+		}
+		payload["reasoning_effort"] = effort
+		return
+	}
 	if modelType == "deepseek-v4" {
 		options := map[string]any{"thinking": effort != "off"}
 		if effort != "off" {
@@ -191,6 +198,13 @@ func NormalizeReasoningEffort(modelType, effort string) string {
 	raw := strings.TrimSpace(effort)
 	effort = strings.ToLower(raw)
 	switch modelType {
+	case "mistral5":
+		switch effort {
+		case "low", "high", "max":
+			return effort
+		default:
+			return "off"
+		}
 	case "glm5.3", "deepseek-v4":
 		switch effort {
 		case "", "none", "off", "false", "disabled", "0", "0.0":
@@ -292,6 +306,13 @@ func (c *Client) Model(ctx context.Context) (string, error) {
 	return models[0], nil
 }
 
+func (c *Client) IsGemma26SGLang(model string) bool {
+	if model == "" {
+		model = c.model
+	}
+	return c.modelType == "gemma4" && strings.EqualFold(model, "edp1096/Huihui-Gemma-4-26B-A4B-it-NVFP4")
+}
+
 func (c *Client) IsDeepSeekV4() bool { return c.modelType == "deepseek-v4" }
 
 func (c *Client) IsTensorFoldDeepSeek(model string) bool {
@@ -370,10 +391,16 @@ func (c *Client) Stream(ctx context.Context, messages []Message, model, reasonin
 		}
 	}
 
-	if c.modelType == "gemma4" && gemmaThinkingEnabled(reasoningEffort) && c.thinkingBudget > 0 {
+	if c.modelType == "gemma4" && gemmaThinkingEnabled(reasoningEffort) {
+		budget := c.thinkingBudget
+		if budget == 0 && c.IsGemma26SGLang(model) {
+			budget = 256
+		}
 		// The pinned SGLang OpenAI protocol exposes custom_params but does not
 		// forward its native max_thinking_tokens field from chat completions.
-		payload["custom_params"] = map[string]any{"thinking_budget": c.thinkingBudget}
+		if budget > 0 {
+			payload["custom_params"] = map[string]any{"thinking_budget": budget}
+		}
 	}
 	if c.modelType == "gemma4-vllm" && gemmaThinkingEnabled(reasoningEffort) && c.thinkingBudget > 0 {
 		payload["thinking_token_budget"] = c.thinkingBudget

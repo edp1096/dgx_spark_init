@@ -15,7 +15,7 @@ func TestTensorFoldPreservesQualifiedMemoryFloor(t *testing.T) {
 	if cat.minimumBundleReserve(b, 1.5) != 4 || cat.minimumBundleReserve(b, 8) != 8 {
 		t.Fatal("TensorFold reserve must preserve the 4 GiB floor and larger user reserves")
 	}
-	b, _ = cat.Bundle("flash-next-radixark")
+	b, _ = cat.Bundle("flash-next")
 	if cat.minimumBundleReserve(b, 1.5) != 1.5 {
 		t.Fatal("another runtime's reserve changed")
 	}

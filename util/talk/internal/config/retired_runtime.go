@@ -10,20 +10,20 @@ func (c *Config) removeRetiredRuntimes() {
 	}
 	removed := map[string]bool{
 		"flash-next-exl3": true, "qwen27": true, "qwen27-gguf": true, "qwen27-exl3": true,
-		"gemma": true, "gemma26": true, "gemma31": true, "ornith35": true,
+		"gemma": true, "gemma26": true, "gemma31": true, "gemma4-31b-exl3": true, "ornith35": true,
 		"qwen38fn_exl3_q4": true, "flash-next-radixark": true, "flash-next-tp2": true,
 		"ds4fve": true, "ds4fve_exl3": true,
 	}
 	retiredAssets := map[string]bool{
 		"compose.flash-next-exl3.yaml": true, "compose.qwen27.yaml": true,
 		"compose.qwen27-gguf.yaml": true, "compose.qwen27-exl3.yaml": true,
-		"compose.gemma.yaml": true, "compose.gemma26.yaml": true, "compose.gemma31.yaml": true, "compose.ornith35.yaml": true,
+		"compose.gemma.yaml": true, "compose.gemma26.yaml": true, "compose.gemma31.yaml": true, "compose.gemma4-31b-exl3.yaml": true, "compose.ornith35.yaml": true,
 		"compose.qwen38fn_exl3_q4.yaml": true,
 		"compose.ds4fve_exl3.yaml":      true,
 	}
 	components := make([]orchestrator.Component, 0, len(catalog.Components))
 	for _, component := range catalog.Components {
-		if removed[component.ID] || retiredAssets[component.ComposeAsset] || component.Controller == "dspark-cluster" {
+		if removed[component.ID] || retiredAssets[component.ComposeAsset] || component.Controller == "dspark-cluster" || component.Controller == "qwen38-cluster" || (component.ComposeAsset == "compose.flash-next.yaml" && component.RuntimeOptions["MODEL_VARIANT"] == "radixark") {
 			removed[component.ID] = true
 		} else {
 			components = append(components, component)
@@ -31,7 +31,7 @@ func (c *Config) removeRetiredRuntimes() {
 	}
 	removedBundles := map[string]bool{
 		"flash-next-exl3": true, "qwen27": true, "qwen27-gguf": true, "qwen27-exl3": true,
-		"gemma": true, "gemma26": true, "gemma31": true, "ornith35": true,
+		"gemma": true, "gemma26": true, "gemma31": true, "gemma4-31b-exl3": true, "ornith35": true,
 		"qwen38fn_exl3_q4": true, "flash-next-radixark": true, "flash-next-tp2": true,
 		"ds4fve": true, "ds4fve_exl3": true,
 	}

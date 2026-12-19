@@ -546,7 +546,7 @@ func (c *Controller) runBundleStart(bundle Bundle, reserveGiB float64) {
 		c.finishOperation("failed", err.Error())
 		return
 	}
-	if bundle.ID == "flash-next-radixark" || bundle.ID == "qwen38fn_exl3_q4" {
+	if bundle.ID == "qwen38fn_exl3_q4" {
 		asr, ok := c.Catalog().ResolveComponent(bundle.ID, "nemotron-asr")
 		embed, hasEmbed := c.Catalog().ResolveComponent(bundle.ID, "extra-embedding")
 		if ok && hasEmbed && asr.KeepResident && c.componentNeedsStart(ctx, asr) && c.componentRunning(ctx, embed) {

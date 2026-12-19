@@ -41,6 +41,10 @@ func TestQwenEXL3SelectSC(t *testing.T) {
 			if err := applyQwenEXL3Checkpoint(service, c); err != nil {
 				t.Fatal(err)
 			}
+			mounts := service["volumes"].([]any)
+			if len(mounts) != 2 || !strings.HasSuffix(mounts[0].(string), ":/hf:ro") || !strings.HasSuffix(mounts[1].(string), ":/runtime") {
+				t.Fatal("expected only model and cache mounts", mounts)
+			}
 			cmd := service["command"].([]any)
 			if cmd[0] != items[0].Path {
 				t.Fatal(cmd)
@@ -84,16 +88,7 @@ func TestQwenEXL3SelectSC(t *testing.T) {
 			if value, present := env["SPARKTALK_EXL3_TILE_ROWS"]; present == mtp || (present && value != "32") {
 				t.Fatalf("unexpected tile override for %s: %v", variant, value)
 			}
-			for _, name := range []string{"launch.py", "qwen268.py", "projection.py", "compact_experts.py", "paired_experts.py", "paired_experts.cu", "hc_f16.py", "ngram_gather.py"} {
-				mount := "${SPARKTALK_BUILD_DIR}/" + name + ":/opt/sparktalk-qwen-exl3/" + name + ":ro"
-				paired := strings.HasPrefix(name, "paired_experts.") || name == "hc_f16.py" || name == "ngram_gather.py"
-				if slices.Contains(service["volumes"].([]any), any(mount)) != (!paired || !mtp) {
-					t.Fatal("unexpected mount list for", mount)
-				}
-				if data, err := assets.ReadFile("assets/qwen38fn_exl3/" + name); err != nil || len(data) == 0 {
-					t.Fatal("missing adapter", name, err)
-				}
-			}
+
 		})
 	}
 	for _, opts := range []map[string]string{{"MODEL_VARIANT": "official"}, {"MODEL_VARIANT": "other"}, {"MODEL_VARIANT": ""}, {"MTP_TOKENS": "8"}} {
@@ -159,7 +154,7 @@ func TestQwenEXL3BoundVariant(t *testing.T) {
 	apply(qwenEXL3SCMTP4)
 	b, _ := cat.Bundle(id)
 	c, _ := cat.ResolveComponent(id, id)
-	if c.Name != b.Name || !strings.Contains(b.Name, "2.68") || !strings.Contains(b.Description, "Ablit 1.0") || b.ModelID != old.ModelID || !reflect.DeepEqual(b.Components, old.Components) || c.ModelPresentation.SelectedVariant != qwenEXL3SCMTP4 {
+	if c.Name != b.Name || b.Name != "Qwen 3.8 Flash-Next EXL3" || !strings.Contains(b.Description, "2.68bpw") || !strings.Contains(b.Description, "Ablit 1.0") || b.ModelID != old.ModelID || !reflect.DeepEqual(b.Components, old.Components) || c.ModelPresentation.SelectedVariant != qwenEXL3SCMTP4 {
 		t.Fatal(b, c.ModelPresentation)
 	}
 	apply("abliterated")

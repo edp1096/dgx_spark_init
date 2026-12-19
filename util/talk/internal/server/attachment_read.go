@@ -81,7 +81,7 @@ func (s *Server) registerAttachmentReader(registry *completionToolRegistry, sess
 		b, _ := json.Marshal(response)
 		return registeredToolResult{Result: string(b)}, nil
 	})
-	registry.prompts = append(registry.prompts, strings.Join([]string{
+	registry.addToolPrompt("attachment_read", strings.Join([]string{
 		"attachment_read lists all stored conversation attachments, including media. Media files use opaque IDs, not original filenames or .mp4 extensions on disk; do not search SSH hosts for them. The configured Extra Media service runs its own yt-dlp/ffmpeg; a host shell missing these commands does not mean that service is unavailable.",
 		"Uploaded document/ZIP attachments are accessible through document_attachment blocks and attachment_read.",
 		"Those blocks contain actual extracted uploaded data, not hypothetical file descriptions. Prior URL/SSH download failures do not invalidate a new upload.",

@@ -146,7 +146,7 @@
     <label class="settings-field-row"><span>설명</span><input bind:value={bundle.description} /></label>
     <div class="grid">
       <label class="settings-field-row"><span>모델 ID</span><input bind:value={bundle.model_id} /></label>
-      <label class="settings-field-row"><span>모델 유형</span><Select bind:value={bundle.model_type}><option value="glm5.3">GLM 5.3</option><option value="qwen3.5">Qwen 3.5 / Ornith</option><option value="qwen3.8">Qwen 3.8</option><option value="qwen3.8-tensorfold">Qwen 3.8 (TensorFold)</option><option value="qwen3.8-vllm">Qwen 3.8 (vLLM)</option><option value="qwen38fn_exl3">Qwen 3.8 EXL3</option><option value="gemma4">Gemma 4 (SGLang)</option><option value="gemma4-vllm">Gemma 4 (vLLM)</option><option value="deepseek-v4">DeepSeek V4.1</option><option value="generic">일반 OpenAI 호환</option></Select></label>
+      <label class="settings-field-row"><span>모델 유형</span><Select bind:value={bundle.model_type}><option value="glm5.3">GLM 5.3</option><option value="qwen3.5">Qwen 3.5 / Ornith</option><option value="qwen3.8">Qwen 3.8</option><option value="qwen3.8-tensorfold">Qwen 3.8 (TensorFold)</option><option value="qwen3.8-vllm">Qwen 3.8 (vLLM)</option><option value="qwen38fn_exl3">Qwen 3.8 EXL3</option><option value="gemma4">Gemma 4 (ExLlamaV3 · SGLang)</option><option value="gemma4-vllm">Gemma 4 (vLLM)</option><option value="mistral5">Mistral 5 Nano (E32)</option><option value="deepseek-v4">DeepSeek V4.1</option><option value="generic">일반 OpenAI 호환</option></Select></label>
       <label class="settings-field-row settings-number-row"><span>문맥 토큰 수</span><input type="number" min="0" bind:value={bundle.context_tokens} /></label>
     </div>
 
@@ -197,7 +197,7 @@
           <label class="settings-field-row"><span>서비스 ID</span><input value={component.id} readonly /></label>
           <label class="settings-field-row"><span>이름</span><input value={component.name ?? ""} oninput={(event) => updateDeployment(component.id, "name", event.currentTarget.value)} /></label>
           <label class="settings-field-row"><span>공통 역할</span><Select value={component.role} onchange={(event) => updateDefinition(component.id, "role", event.currentTarget.value)}>{#if component.role === 'tool'}<option value="tool">Extra (레시피에서 역할 결정)</option>{/if}{#each roles as role}<option value={role}>{role}</option>{/each}</Select></label>
-          <label class="settings-field-row"><span>제어 방식</span><Select value={component.controller ?? ""} oninput={(event) => updateDeployment(component.id, "controller", event.currentTarget.value)}><option value="compose">Docker Compose</option><option value="glm53-cluster">GLM NVFP4 Head + Worker (기존)</option><option value="glm53-fp4-cluster">GLM FP4-Local Head + Worker</option><option value="ds41-cluster">DS4.1 SSD Head + Worker</option>{#if component.controller === 'qwen38-cluster'}<option value="qwen38-cluster">Qwen Flash-Next TP2</option>{/if}<option value="external">연결 전용</option></Select></label>
+          <label class="settings-field-row"><span>제어 방식</span><Select value={component.controller ?? ""} oninput={(event) => updateDeployment(component.id, "controller", event.currentTarget.value)}><option value="compose">Docker Compose</option><option value="glm53-cluster">GLM NVFP4 Head + Worker (기존)</option><option value="glm53-fp4-cluster">GLM FP4-Local Head + Worker</option><option value="ds41-cluster">DS4.1 SSD Head + Worker</option><option value="external">연결 전용</option></Select></label>
           <label class="settings-field-row"><span>서비스 모델 ID</span><input value={component.model ?? ""} oninput={(event) => updateDeployment(component.id, "model", event.currentTarget.value)} /></label>
           {#if component.controller !== 'external'}
             <label class="settings-field-row"><span>컨테이너 이름</span><input value={component.container ?? ""} oninput={(event) => updateDeployment(component.id, "container", event.currentTarget.value)} /></label>
@@ -208,7 +208,14 @@
             <label class="settings-field-row"><span>공통 Compose 레시피</span><input value={component.compose_asset} onchange={(event) => updateDefinition(component.id, "compose_asset", event.currentTarget.value)} placeholder="compose.extra-collector.yaml" /></label>
             <label class="settings-field-row"><span>서버 바인딩 주소</span><input value={component.bind_address ?? ""} oninput={(event) => updateDeployment(component.id, "bind_address", event.currentTarget.value)} placeholder="127.0.0.1" /></label>
             <label class="settings-field-row settings-number-row"><span>서버 공개 포트</span><input type="number" min="0" max="65535" value={component.port ?? ""} oninput={(event) => updateDeployment(component.id, "port", Number(event.currentTarget.value))} placeholder="0: 레시피 기본값" /></label>
-            {#if component.compose_asset === 'compose.qwen38fn_exl3.yaml'}
+            {#if component.compose_asset === 'compose.gemma4-26b-a4b.yaml'}
+              <SettingsField title="초안 생성 가속">
+                <Select aria-label="Gemma 4 26B MTP" value={component.runtime_options?.MTP_TOKENS ?? '3'} oninput={(event) => updateDeployment(component.id, 'runtime_options', {...component.runtime_options, MTP_TOKENS:event.currentTarget.value})}>
+                  <option value="3">MTP 3단계</option><option value="2">MTP 2단계</option><option value="1">MTP 1단계</option><option value="0">사용 안 함</option>
+                </Select>
+                <svelte:fragment slot="help"><p>변경 후 모델을 다시 시작하면 적용됩니다. 문맥 한도는 유지됩니다.</p></svelte:fragment>
+              </SettingsField>
+            {:else if component.compose_asset === 'compose.qwen38fn_exl3.yaml'}
               <SettingsField title="가중치">
                 <Select aria-label="Qwen EXL3 가중치" value={selectedModelWeight(component)?.id} oninput={event => updateDeployment(component.id, 'runtime_options', {...component.runtime_options, MODEL_VARIANT:event.currentTarget.value})}>
                   {#each modelWeightOptions(component) as weight}<option value={weight.id}>{weight.label}</option>{/each}
@@ -228,14 +235,9 @@
               <SettingsField title="초안 생성 가속"><Select value={component.runtime_options?.MTP_TOKENS ?? '3'} oninput={(event) => updateDeployment(component.id, 'runtime_options', {...component.runtime_options, MTP_TOKENS:event.currentTarget.value})}><option value="3">MTP 3단계</option><option value="0">사용 안 함 (메모리 절약)</option></Select><svelte:fragment slot="help"><p>끄면 초안 모델과 추가 캐시 적재를 생략합니다. 본체의 문맥 한도는 유지되며 응답 속도가 달라질 수 있습니다. 변경 후 재기동이 필요합니다.</p></svelte:fragment></SettingsField>
               <SettingsField title="초안 어휘"><Select value={component.runtime_options?.DRAFT_VOCAB ?? 'ko64k'} oninput={(event) => updateDeployment(component.id, "runtime_options", {...component.runtime_options, DRAFT_VOCAB:event.currentTarget.value})}><option value="ko64k">한국어 포함 64K (기본)</option><option value="off">전체 어휘</option></Select><svelte:fragment slot="help"><p>초안 생성 속도를 높이는 설정입니다. 변경 후 서비스를 다시 시작해야 합니다.</p></svelte:fragment></SettingsField>
             {/if}
-          {:else if ['glm53-cluster', 'glm53-fp4-cluster', 'ds41-cluster', 'qwen38-cluster'].includes(component.controller)}
+          {:else if ['glm53-cluster', 'glm53-fp4-cluster', 'ds41-cluster'].includes(component.controller)}
             <label class="settings-field-row settings-number-row"><span>API 공개 포트</span><input type="number" min="0" max="65535" value={component.port ?? ""} oninput={(event) => updateDeployment(component.id, "port", Number(event.currentTarget.value))} placeholder="0: 기본 포트" /></label>
-            {#if component.controller === 'qwen38-cluster'}
-              <label class="settings-field-row"><span>문맥 한도</span><Select value={component.runtime_options?.MAX_MODEL_LEN ?? '1048576'} oninput={(event) => { bundle.context_tokens = Number(event.currentTarget.value); updateDeployment(component.id, "runtime_options", {...component.runtime_options, MAX_MODEL_LEN:event.currentTarget.value}); }}><option value="262144">256K</option><option value="524288">512K</option><option value="1048576">1M</option></Select></label>
-              <small>검증된 NVFP4 체크포인트 · BF16 KV · 전체 초안 어휘를 사용합니다. 문맥 변경 후 재기동이 필요합니다.</small>
-            {:else}
             {#if modelWeightOptions(component).length > 1}<label class="settings-field-row"><span>가중치</span><Select value={selectedModelWeight(component)?.id} oninput={(event) => updateDeployment(component.id, "runtime_options", {...component.runtime_options, MODEL_VARIANT:event.currentTarget.value})}>{#each modelWeightOptions(component) as weight}<option value={weight.id}>{weight.label}</option>{/each}</Select></label>{/if}
-            {/if}
             {#if component.controller === 'ds41-cluster' && component.runtime_options?.DSV41_RUNTIME === 'mia-yaqa' && (component.runtime_options?.DSV41_VISION === '0' || component.runtime_options?.DSV41_WEIGHTS === 'joaosump-50')}
               <SettingsField title="TensorFold 패널티 지원">
                 <Select value={component.runtime_options?.DSV41_PENALTIES ?? '0'} oninput={event => updateDeployment(component.id, 'runtime_options', { ...component.runtime_options, DSV41_PENALTIES: event.currentTarget.value })}>

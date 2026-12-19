@@ -111,7 +111,7 @@
   $: runtimeModelState = modelRuntimeState(runtime, health);
   $: modelProfile = modelCapabilities(modelType);
   $: gemmaThinkingValue = thinkingToggleValue(reasoningEffort);
-  $: if (modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3' || (modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4')) reasoningEffort = normalizeReasoningEffort(modelType, reasoningEffort);
+  $: if (modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3' || (modelProfile.family === 'mistral5' || modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4')) reasoningEffort = normalizeReasoningEffort(modelType, reasoningEffort);
 
   function toggleThinking() {
     reasoningEffort = gemmaThinkingValue === 'on' ? 'none' : 'on';
@@ -209,7 +209,7 @@
       </Select></label>
       {#if modelProfile.reasoning === 'toggle'}
         <div class="quick-field"><span>추론</span><button class="thinking-toggle" class:active={gemmaThinkingValue === 'on'} onclick={toggleThinking} aria-pressed={gemmaThinkingValue === 'on'}>{gemmaThinkingValue === 'on' ? 'Thinking 켜짐' : 'Thinking 꺼짐'}</button></div>
-      {:else if modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3' || modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4'}
+      {:else if modelProfile.family === 'qwen3.8' || modelProfile.family === 'qwen38fn_exl3' || modelProfile.family === 'mistral5' || modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4'}
         <div class="quick-field"><span>추론 강도</span><ReasoningEffortControl bind:value={reasoningEffort} {modelType} /></div>
       {:else}
         <label class="quick-field"><span>추론 강도</span><input bind:value={reasoningEffort} list="reasoning-levels" placeholder="기본값" aria-label="Reasoning effort" /></label>

@@ -130,12 +130,12 @@ func inferVLLMProgress(logs string) progressInfo {
 }
 
 func inferSGLangProgress(component Component, logs string) progressInfo {
-	flashNext := component.ID == "flash-next" || component.Controller == "qwen38-cluster"
+	flashNext := component.ID == "flash-next"
 	draft := "DFlash"
 	switch component.ID {
 	case "qwen27":
 		draft = "DFlash2"
-	case "flash-next":
+	case "flash-next", "gemma4-26b-a4b":
 		draft = "MTP"
 	}
 	if flashNext {

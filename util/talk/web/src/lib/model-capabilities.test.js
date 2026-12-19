@@ -87,3 +87,10 @@ test("TensorFold retains Qwen reasoning controls", () => {
   assert.equal(normalizeReasoningEffort("qwen3.8-tensorfold", "off"), "none");
   assert.equal(normalizeReasoningEffort("qwen3.8-tensorfold", "medium"), "medium");
 });
+
+test('Mistral 5 Nano defaults to direct responses and retains supported effort', () => {
+  const levels = ['off', 'low', 'high', 'max'];
+  assert.deepEqual(modelCapabilities('mistral5').reasoningLevels, levels);
+  for (const value of levels) assert.equal(normalizeReasoningEffort('mistral5', value), value);
+  for (const value of ['', 'none', 'medium']) assert.equal(normalizeReasoningEffort('mistral5', value), 'off');
+});

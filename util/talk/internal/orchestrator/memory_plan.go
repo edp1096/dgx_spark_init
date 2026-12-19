@@ -125,7 +125,7 @@ func (c *Controller) bundleMemoryPlan(ctx context.Context, bundle Bundle) memory
 	}
 	llmNeedsStart := false
 	embeddingDeferForASR := false
-	if bundle.ID == "flash-next-radixark" || bundle.ID == "qwen38fn_exl3_q4" {
+	if bundle.ID == "qwen38fn_exl3_q4" {
 		if asr, ok := c.Catalog().ResolveComponent(bundle.ID, "nemotron-asr"); ok && asr.KeepResident {
 			embeddingDeferForASR = c.componentNeedsStart(ctx, asr)
 		}
@@ -141,7 +141,7 @@ func (c *Controller) bundleMemoryPlan(ctx context.Context, bundle Bundle) memory
 	plan := memoryPlan{}
 	// runBundleStart waits for each service before starting the next one.
 	// Retained allocations accumulate; temporary loading peaks do not overlap.
-	startup := startupMemoryPhases{ordered: c.Catalog().qad512DiTResident(bundle) || (bundle.ID == "flash-next-radixark" || bundle.ID == "qwen38fn_exl3_q4")}
+	startup := startupMemoryPhases{ordered: c.Catalog().qad512DiTResident(bundle) || (bundle.ID == "qwen38fn_exl3_q4")}
 	if bundle.WorkloadSwap && llmNeedsStart {
 		full, _ := c.Catalog().Bundle(bundle.ID)
 		full = c.workloadBundle(full)

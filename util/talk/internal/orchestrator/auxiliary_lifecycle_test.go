@@ -52,7 +52,10 @@ esac
 		}
 	}
 	fakeQualifiedNemotronModel(t, dir)
-	cat := legacyRadixArkCatalog(t)
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := range cat.Components {
 
 		if cat.Components[i].ID == "flux2" {
@@ -303,83 +306,5 @@ func TestAuxiliaryImageWorkspaceIsCheckedAfterCorePreload(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(dir, "flux2-klein-nvfp4-api")); err != nil {
 		t.Fatal("preloaded core was killed on admission failure")
-	}
-}
-
-func TestRadixArkColdASRReclaimsOnlyUnusedLLMScratch(t *testing.T) {
-	c, dir, _ := offlineAuxiliaryController(t)
-	seedAuxiliary(t, dir, "sglang-qwen38-fn-radixark")
-	reclaimed := false
-	base := c.client.Transport
-	c.client.Transport = auxiliaryTransport(func(r *http.Request) (*http.Response, error) {
-		switch r.URL.Path {
-		case "/pause_generation":
-			data, _ := io.ReadAll(r.Body)
-			if !strings.Contains(string(data), "in_place") {
-				t.Fatal("destructive pause")
-			}
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
-		case "/continue_generation":
-			data, _ := io.ReadAll(r.Body)
-			if !strings.Contains(string(data), `"torch_empty_cache":true`) {
-				t.Fatal("allocator cleanup missing")
-			}
-			reclaimed = true
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
-		case "/flush_cache":
-			t.Fatal("prefix/KV cache flushed")
-		}
-		return base.RoundTrip(r)
-	})
-	c.memoryProbe = func() SystemMemory {
-		free := 4.7
-		if reclaimed {
-			free = 7
-		}
-		return SystemMemory{AvailableGiB: 12, FreeGiB: free}
-	}
-	release, err := c.AcquireWorkload(context.Background(), "flash-next-radixark", "nemotron-asr", 1.5, 4.25)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := release(); err != nil {
-		t.Fatal(err)
-	}
-	if !reclaimed {
-		t.Fatal("cold ASR started without trimming retained allocator scratch")
-	}
-	for _, name := range []string{"sglang-qwen38-fn-radixark", "sparktalk-nemotron-asr"} {
-		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
-			t.Fatal("requested model/core stopped", name, err)
-		}
-	}
-}
-
-func TestRadixArkScratchFailureStillResumesCore(t *testing.T) {
-	for _, failure := range []string{"/pause_generation", "/continue_generation"} {
-		t.Run(failure, func(t *testing.T) {
-			c, dir, _ := offlineAuxiliaryController(t)
-			seedAuxiliary(t, dir, "sglang-qwen38-fn-radixark")
-			recovered := false
-			failed := false
-			c.client.Transport = auxiliaryTransport(func(r *http.Request) (*http.Response, error) {
-				body, _ := io.ReadAll(r.Body)
-				status := 200
-				if r.URL.Path == failure && !failed {
-					status = 503
-					failed = true
-				} else if r.URL.Path == "/continue_generation" && string(body) == "{}" {
-					recovered = true
-				}
-				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
-			})
-			b, _ := c.Catalog().Bundle("flash-next-radixark")
-			if err := c.reclaimRadixArkScratch(context.Background(), b); err == nil || !recovered {
-				t.Fatal("cleanup error did not resume core", err, recovered)
-			}
-			if _, err := os.Stat(filepath.Join(dir, "sglang-qwen38-fn-radixark")); err != nil {
-				t.Fatal("core stopped", err)
-			}
-		})
 	}
 }

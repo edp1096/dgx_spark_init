@@ -7,7 +7,7 @@ import (
 
 const (
 	qwenEXL3StockName  = "Qwen 3.8 Flash-Next EXL3 3bit"
-	qwenEXL3SCName     = "Qwen 3.8 Flash-Next EXL3 2.68bpw"
+	qwenEXL3SCName     = "Qwen 3.8 Flash-Next EXL3"
 	qwenEXL3Compose    = "compose.qwen38fn_exl3.yaml"
 	qwenEXL3SC         = "sc268"
 	qwenEXL3SCMTP4     = "sc268-mtp4"
@@ -124,8 +124,7 @@ func qwenEXL3Presentation(c Component) *ModelPresentation {
 	return info
 }
 
-// The existing pinned engine image is shared by both releases. Mount the
-// embedded adapter for SC to support hosts with the original image cached.
+// All profiles use the adapters packaged in the same TensorFold image.
 func applyQwenEXL3Checkpoint(service map[string]any, component Component) error {
 	variant := component.qwenEXL3Variant()
 	if variant == "abliterated" {
@@ -133,26 +132,19 @@ func applyQwenEXL3Checkpoint(service map[string]any, component Component) error 
 	}
 	items := qwenEXL3Assets(variant)
 	args, ok := service["command"].([]any)
-	volumes, mounted := service["volumes"].([]any)
 	env, hasEnv := service["environment"].(map[string]any)
-	if !ok || !mounted || !hasEnv || env == nil || len(items) != 3 || len(args) == 0 || args[0] != items[1].Path {
+	if !ok || !hasEnv || env == nil || len(items) != 3 || len(args) == 0 || args[0] != items[1].Path {
 		return fmt.Errorf("unsupported Qwen EXL3 profile or unexpected compose recipe")
 	}
 	args[0] = items[0].Path
 	args = append(args, "--ng6-from", items[1].Path, "--projection", items[2].Path+"/"+qwenEXL3VectorName)
-	adapters := []string{"launch.py", "qwen268.py", "projection.py", "compact_experts.py"}
 	if variant == qwenEXL3SCMTP4 {
 		args = append(args, "--mtp4")
 	} else {
 		// Qualify the paired prefill path only for the measured SC268 configuration.
 		env["SPARKTALK_EXL3_TILE_ROWS"] = "32"
-		adapters = append(adapters, "paired_experts.py", "paired_experts.cu", "hc_f16.py", "ngram_gather.py")
 	}
 	service["command"] = args
-	for _, name := range adapters {
-		volumes = append(volumes, "${SPARKTALK_BUILD_DIR}/"+name+":/opt/sparktalk-qwen-exl3/"+name+":ro")
-	}
-	service["volumes"] = volumes
 	return nil
 }
 

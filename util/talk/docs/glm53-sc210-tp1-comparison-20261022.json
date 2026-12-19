@@ -1191,14 +1191,14 @@
     "A small task suite and one sampled task run do not establish broad benchmark superiority."
   ],
   "artifacts": {
-    "patch": "compose_yaml/glm53f_exl3_tsfold/patches/0001-glm-sc210-tp1.patch",
+    "patch": "compose_yaml/zzz_not_use/glm53f_exl3_tsfold/patches/0001-glm-sc210-tp1.patch",
     "patch_sha256": "6a46c900974913b0e3b01e23c93a5e990cf55800449ef08c00785ea8ce842281",
     "raw_archive": "util/talk/docs/glm53-sc210-tp1-comparison-20261022.tar.gz",
     "scripts": [
-      "compose_yaml/glm53f_exl3_tsfold/bench.py",
-      "compose_yaml/glm53f_exl3_tsfold/fidelity.py",
-      "compose_yaml/glm53f_exl3_tsfold/score.py",
-      "compose_yaml/glm53f_exl3_tsfold/tool_followups.py"
+      "compose_yaml/zzz_not_use/glm53f_exl3_tsfold/bench.py",
+      "compose_yaml/zzz_not_use/glm53f_exl3_tsfold/fidelity.py",
+      "compose_yaml/zzz_not_use/glm53f_exl3_tsfold/score.py",
+      "compose_yaml/zzz_not_use/glm53f_exl3_tsfold/tool_followups.py"
     ],
     "raw_archive_sha256": "9bee2c64d3383779412e664ce9fe04efd0373f4d62cbeb39230c0e860dd441d6",
     "raw_archive_bytes": 247852,

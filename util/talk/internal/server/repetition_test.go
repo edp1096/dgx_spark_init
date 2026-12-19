@@ -410,3 +410,87 @@ func TestDeepSeekChatPenalties(t *testing.T) {
 		})
 	}
 }
+
+func TestGemma26ThinkingRecovery(t *testing.T) {
+	const model = "edp1096/Huihui-Gemma-4-26B-A4B-it-NVFP4"
+	for _, mode := range []string{"repeat", "cancel", "explicit", "answer", "partial"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var requests atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				i := requests.Add(1)
+				var req struct {
+					Template struct {
+						Enabled bool `json:"enable_thinking"`
+					} `json:"chat_template_kwargs"`
+					Params map[string]int `json:"custom_params"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Error(err)
+					return
+				}
+				want := 256
+				if mode == "explicit" {
+					want = 768
+				}
+				if i > 1 {
+					want = 0
+				}
+				if req.Template.Enabled != (i == 1) || req.Params["thinking_budget"] != want {
+					t.Errorf("attempt %d: %+v", i, req)
+				}
+				send := func(key, text, finish string) {
+					fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{%q:%q},\"finish_reason\":%q}]}\n\n", key, text, finish)
+				}
+				if i == 1 && mode != "explicit" {
+					if mode == "partial" {
+						send("content", "prefix", "")
+					}
+					key := "reasoning_content"
+					if mode == "answer" {
+						key = "content"
+					}
+					for j := 0; j < 4; j++ {
+						send(key, strings.Repeat("1234567", 12), "")
+					}
+				}
+				send("content", "ok", "stop")
+				fmt.Fprintln(w, "data: [DONE]")
+			}))
+			defer srv.Close()
+			client := llm.New(srv.URL, model, "", "gemma4")
+			if mode == "explicit" {
+				client.WithThinkingBudget(768)
+			}
+			g := repeatRecovery{client: client, emit: func(string, any) error { return nil }}
+			result, err := g.stream(ctx, []llm.Message{{Role: "user", Content: "test"}}, model, "on", nil, func(kind, text string) error {
+				if mode == "cancel" {
+					cancel()
+				}
+				return nil
+			})
+			want := int32(1)
+			if mode == "repeat" {
+				want = 2
+			}
+			if requests.Load() != want {
+				t.Fatalf("got %d requests, err=%v", requests.Load(), err)
+			}
+			switch mode {
+			case "cancel":
+				if !errors.Is(err, context.Canceled) {
+					t.Fatal(err)
+				}
+			case "partial":
+				if !errors.Is(err, errRepetition) {
+					t.Fatal(err)
+				}
+			default:
+				if err != nil || !strings.HasSuffix(result.Content, "ok") {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}

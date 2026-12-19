@@ -1,103 +1,18 @@
 package orchestrator
 
-import (
-	"archive/tar"
-	"bytes"
-	"compress/gzip"
-	"context"
-	"io"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-)
+import "testing"
 
-func TestQwenTP2PresetRetiredAndCustomRuntimeAvailable(t *testing.T) {
-	cat, err := LoadCatalog()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := cat.Component("flash-next-tp2"); ok {
-		t.Fatal("retired TP2 component returned")
-	}
-	if _, ok := cat.Bundle("flash-next-tp2"); ok {
-		t.Fatal("retired TP2 bundle returned")
-	}
-	tp1, err := assets.ReadFile("assets/compose.flash-next.yaml")
-	if err != nil || !strings.Contains(string(tp1), "/hf/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd") {
-		t.Fatalf("stale TP1 model path: %v", err)
-	}
-	c := Component{ID: "custom-qwen", Controller: "qwen38-cluster", Host: "local", WorkerHost: "worker", Port: 8012, Container: "sglang-qwen38-fn-tp2-0", WorkerContainer: "sglang-qwen38-fn-tp2-1", RuntimeOptions: map[string]string{"MAX_MODEL_LEN": "1048576"}}
-	if !c.isCluster() || recipeID(c) != "qwen38-tp2" {
-		t.Fatal("cluster controller missing")
-	}
-	data, err := assets.ReadFile("assets/recipes/qwen38-tp2.tar.gz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gz, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer gz.Close()
-	tr := tar.NewReader(gz)
-	files := map[string][]byte{}
-	for {
-		h, e := tr.Next()
-		if e == io.EOF {
-			break
-		}
-		if e != nil {
-			t.Fatal(e)
-		}
-		files[h.Name], err = io.ReadAll(tr)
-		if err != nil {
-			t.Fatal(err)
+func TestRetiredQwenAssetsExcluded(t *testing.T) {
+	for _, name := range []string{"recipes/qwen38-tp2.tar.gz", "flash-next/radixark_launch.py", "model-prepare/radixark-local.json"} {
+		if _, err := assets.ReadFile("assets/" + name); err == nil {
+			t.Errorf("retired asset embedded: %s", name)
 		}
 	}
-	source := filepath.Join("..", "..", "..", "..", "compose_yaml", "qwen38_fn_sglang")
-	for _, name := range []string{"ensure_rail.py", "manage_tp2.py", "compose.tp2.yaml", "tp2/entrypoint.py", "tp2/watchdog.py"} {
-		want, e := os.ReadFile(filepath.Join(source, name))
-		if e != nil {
-			t.Fatal(e)
-		}
-		if !bytes.Equal(files[name], want) {
-			t.Fatalf("stale embedded %s", name)
-		}
+	c := Component{Controller: "qwen38-cluster"}
+	if c.isCluster() || recipeID(c) != "" {
+		t.Fatal("retired cluster controller enabled")
 	}
-	for _, name := range []string{"manage.sh", "runtime.sh", "models.sh", "env.sample"} {
-		want, err := os.ReadFile(filepath.Join("recipe_sources", "qwen38-tp2", name))
-		if err != nil || !bytes.Equal(files[name], want) {
-			t.Fatalf("missing/stale wrapper %s: %v", name, err)
-		}
-	}
-	dir := t.TempDir()
-	ctrl := newController(cat)
-	ctrl.ConfigurePaths(dir, filepath.Join(dir, "hf"))
-	c.AutoAddress = false
-	recipe, e := ctrl.materializeRecipe(context.Background(), c)
-	if e != nil {
-		t.Fatal(e)
-	}
-	env, e := os.ReadFile(filepath.Join(recipe, ".env"))
-	if e != nil {
-		t.Fatal(e)
-	}
-	for _, want := range []string{"MAX_MODEL_LEN='1048576'", "API_PORT='8012'", "HEAD_CONTAINER='sglang-qwen38-fn-tp2-0'", "WORKER_CONTAINER='sglang-qwen38-fn-tp2-1'"} {
-		if !strings.Contains(string(env), want) {
-			t.Fatalf("missing %s", want)
-		}
-	}
-	c.RuntimeOptions = map[string]string{"MAX_MODEL_LEN": "2097152"}
-	if validateRecipeOptions(c) == nil {
-		t.Fatal("unsupported context accepted")
-	}
-}
-
-func TestQwenTP2ReportsMTPProgress(t *testing.T) {
-	c := Component{ID: "flash-next-tp2", Controller: "qwen38-cluster", ProgressKind: "sglang"}
-	p := inferProgress(c, "Load weight end. elapsed=400.0 s\nLoad weight begin.\nSGLANG_WEIGHT_PROGRESS current=40 total=206 elapsed_seconds=8.1 eta_seconds=33.6\n")
-	if p.Phase != "MTP 가중치 적재" {
-		t.Fatalf("wrong draft label: %#v", p)
+	if _, _, err := QwenQADCheckpoint("radixark"); err == nil {
+		t.Fatal("retired checkpoint enabled")
 	}
 }

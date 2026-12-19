@@ -6,7 +6,7 @@
 
 llama.cpp의 systemd 실행은 `env.sample`을 기존 이름인 `llama-server.env`로 복사한다. 별도 설정 변수가 없는 Compose는 `.env`가 필요 없다.
 
-The QAD and EXL3 4bit recipes are archived under `zzz_not_use/qwen38_fn_qad` and `zzz_not_use/qwen38fn_exl3_q4`. The retired TP1 RadixArk recipe is under `zzz_not_use/qwen38_fn_radixark_nvfp4`; shared TP2 files remain in `qwen38_fn_sglang`.
+The QAD and EXL3 4bit recipes are archived under `zzz_not_use/qwen38_fn_qad` and `zzz_not_use/qwen38fn_exl3_q4`. The retired TP1 RadixArk recipe is under `zzz_not_use/qwen38_fn_radixark_nvfp4`.
 
 Qwen 27B EXL3는
 `zzz_not_use/qwen38_27b_exl3`, GGUF 구성과 검사 기록은
@@ -18,10 +18,12 @@ SparkTalk에서는 `Qwen 3.8 Flash-Next FP4-Local` 세트로 선택한다.
 
 Qwen EXL3 3bit uses [TensorFold](qwen38fn_exl3_tsfold/README.md). The previous vLLM and ExLlamaV3 recipes are archived under `zzz_not_use`.
 
-The TP1 RadixArk NVFP4 recipe is archived under `zzz_not_use/qwen38_fn_radixark_nvfp4`. TP2 remains in `qwen38_fn_sglang` and still shares its model weights.
+The [Qwen 3.8 Flash Next SGLang TP2 recipe](zzz_not_use/qwen38_fn_sglang/) is archived.
 
-GLM 5.3 Flash uses [FP4-Local / vLLM B12X TP2](glm53f_fp4_local_vllm/README.md), with abliterated weights, FP8 KV, 1M context and MTP 5 by default. The previous NVFP4 SGLang and older vLLM recipes are archived under `zzz_not_use/glm53f_sglang` and `zzz_not_use/glm53f_vllm`. The experimental FP4-Local TensorFold build is archived under `zzz_not_use/glm53f_fp4_local_tsfold`; it is not the selected Talk runtime.
+The standalone GLM 5.3 Flash recipes and experiments are archived in `zzz_not_use`, including [FP4-Local / vLLM](zzz_not_use/glm53f_fp4_local_vllm/README.md) and [EXL3 / TensorFold](zzz_not_use/glm53f_exl3_tsfold/).
 
 Source: local matched comparison and full-context qualification, linked from the active GLM recipe.
 
-Gemma 4 31B: [NVFP4 + EXL3 assistant / SGLang](gemma4_31b_sglang/README.md), fixed MTP9 with Split-KV verify. Talk set: `Gemma 4 31B NVFP4`.
+[Gemma 4 26B A4B](gemma26_sglang/README.md)는 SparkTalk 호스트 한 대에서 SGLang으로 실행한다.
+
+Gemma 4 31B의 EXL3와 SGLang 구성은 모두 보관했다.

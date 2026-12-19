@@ -93,7 +93,7 @@ func TestIndependentModelBuildContextsAreOwnedByTalk(t *testing.T) {
 }
 
 func TestEmbeddedBuildContextsReproduceStandaloneSources(t *testing.T) {
-	for name, folder := range map[string]string{"support-services": "sparktalk_extra", "extra-documents": "sparktalk_extra/docms", "nemotron-asr": "nemotron_asr", "qwen3-tts": "qwen3_tts_gguf", "flash-next": "qwen38_fn_sglang", "qwen-image21": "qwen-image21"} {
+	for name, folder := range map[string]string{"support-services": "sparktalk_extra", "extra-documents": "sparktalk_extra/docms", "nemotron-asr": "nemotron_asr", "qwen3-tts": "qwen3_tts_gguf", "qwen-image21": "qwen-image21"} {
 		t.Run(name, func(t *testing.T) {
 			destination := t.TempDir()
 			if err := materializeBuildAssets(context.Background(), Host{}, name, destination); err != nil {

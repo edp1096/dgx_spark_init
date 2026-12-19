@@ -23,6 +23,14 @@ type modelAsset struct {
 
 func componentModelAssets(c Component) []modelAsset {
 	switch c.ComposeAsset {
+	case "compose.gemma4-26b-a4b.yaml":
+		return []modelAsset{{Repo: "edp1096/Huihui-Gemma-4-26B-A4B-it-NVFP4", Revision: "4bce3d23429ef48f7aac4982a4714cc16ad1cc24", Path: "/hf/edp1096/Huihui-Gemma-4-26B-A4B-it-NVFP4"}, {Repo: "google/gemma-4-26B-A4B-it-assistant", Revision: "6e5aaaf4c42b98394530b8fda2e95cadd65c151c", Path: "/hf/google/gemma-4-26B-A4B-it-assistant"}}
+	case "compose.nemochonk.yaml":
+		const repo = "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+		return []modelAsset{{Repo: repo, Revision: "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07", Path: "/hf/" + repo,
+			Files:  []string{"params.json", "tekken.json", "consolidated.safetensors.index.json", "consolidated-00001-of-00004.safetensors", "consolidated-00002-of-00004.safetensors", "consolidated-00003-of-00004.safetensors", "consolidated-00004-of-00004.safetensors"},
+			SHA256: map[string]string{"tekken.json": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c", "params.json": "71eac6d54e6636845b090254b840e7950992e0be5ff4a0fe0ef5e8fa03b4a297"},
+		}}
 	case "compose.extra-digitizer.yaml":
 		var items []modelAsset
 		raw, err := assets.ReadFile("assets/document-digitizer/production_models.json")
@@ -70,11 +78,6 @@ func componentModelAssets(c Component) []modelAsset {
 		}
 		if c.qwenQADVariant() == "huihui_lil" {
 			release := qwenQADHuihuiRelease
-			release.Path = "/hf/" + repo
-			return []modelAsset{release}
-		}
-		if c.qwenQADVariant() == "radixark" {
-			release := qwenRadixArkRelease
 			release.Path = "/hf/" + repo
 			return []modelAsset{release}
 		}

@@ -43,14 +43,15 @@ type registeredToolResult struct {
 type registeredToolHandler func(context.Context, llm.ToolCall, []llm.Message, eventEmitter) (registeredToolResult, error)
 
 type completionToolRegistry struct {
-	audit       func(llm.ToolCall, error)
-	sessionID   string
-	definitions []llm.Tool
-	prompts     []string
-	handlers    map[string]registeredToolHandler
-	skills      map[string]skills.Skill
-	loaded      map[string]bool
-	err         error
+	promptOwners map[int][]string
+	audit        func(llm.ToolCall, error)
+	sessionID    string
+	definitions  []llm.Tool
+	prompts      []string
+	handlers     map[string]registeredToolHandler
+	skills       map[string]skills.Skill
+	loaded       map[string]bool
+	err          error
 }
 
 func newCompletionToolRegistry(server *Server, sessionID string, cfg config.ToolsConfig, webEnabled bool, mediaSink mediaAttachmentSink) completionToolRegistry {
@@ -151,7 +152,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 				})
 			}
 		}
-		registry.prompts = append(registry.prompts, webToolSystemPrompt)
+		registry.addToolPrompt("web_search web_fetch web_collect", webToolSystemPrompt)
 		activeToolsets["web"] = true
 	}
 
@@ -169,9 +170,9 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 			})
 			activeToolsets["documents"] = true
 			if sessionID != "" && server.db != nil {
-				registry.prompts = append(registry.prompts, "For document images, use these attachment IDs or attachment.id returned by a successful media_import/image_generate in this conversation.\n"+imageAttachmentCatalogForContext(ctx, server, sessionID)+documentMediaCatalogForContext(ctx, server, sessionID))
+				registry.addToolPrompt("document_generate", "For document images, use these attachment IDs or attachment.id returned by a successful media_import/image_generate in this conversation.\n"+imageAttachmentCatalogForContext(ctx, server, sessionID)+documentMediaCatalogForContext(ctx, server, sessionID))
 			}
-			registry.prompts = append(registry.prompts, "Use document_generate for requested downloadable DOCX, PPTX, XLSX, HWP, HWPX or PDF files. Never use document_generate to deliver HTML/CSS/JS source files; use code_project for persistent web artifacts instead. Only claim a file was created after a successful tool result. The attachment cards provide original download and PDF preview when available. Report a preview warning without claiming that the original failed.")
+			registry.addToolPrompt("document_generate", "Use document_generate for requested downloadable DOCX, PPTX, XLSX, HWP, HWPX or PDF files. Never use document_generate to deliver HTML/CSS/JS source files; use code_project for persistent web artifacts instead. Only claim a file was created after a successful tool result. The attachment cards provide original download and PDF preview when available. Report a preview warning without claiming that the original failed.")
 		}
 		if webEnabled && cfg.Enabled && serverCfg.Extra.CollectorEnabled && strings.TrimSpace(serverCfg.Extra.CollectorEndpoint) != "" {
 			registry.register(webCollectToolDefinition(), func(ctx context.Context, call llm.ToolCall, _ []llm.Message, _ eventEmitter) (registeredToolResult, error) {
@@ -186,7 +187,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 					result, executeErr := server.executeKnowledgeImport(ctx, sessionID, call, emit)
 					return registeredToolResult{Result: result}, executeErr
 				})
-				registry.prompts = append(registry.prompts, knowledgeImportSystemPrompt(collections, webEnabled && cfg.Enabled))
+				registry.addToolPrompt("knowledge_import", knowledgeImportSystemPrompt(collections, webEnabled && cfg.Enabled))
 				activeToolsets["knowledge"] = true
 			}
 		}
@@ -200,7 +201,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 				result, err := server.executeKnowledgeRead(ctx, call)
 				return registeredToolResult{Result: result}, err
 			})
-			registry.prompts = append(registry.prompts, knowledgeToolSystemPrompt(collections))
+			registry.addToolPrompt("knowledge_search knowledge_read", knowledgeToolSystemPrompt(collections))
 			activeToolsets["knowledge"] = true
 		}
 		if serverCfg.Memory.Enabled {
@@ -233,7 +234,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 				}
 				return registeredToolResult{Result: result}, err
 			})
-			registry.prompts = append(registry.prompts, memoryManageSystemPrompt(serverCfg.Memory.AllowProposals))
+			registry.addToolPrompt("memory_manage", memoryManageSystemPrompt(serverCfg.Memory.AllowProposals))
 		}
 		if serverCfg.Extra.SSHEnabled {
 			hosts, err := server.db.SSHHosts()
@@ -251,7 +252,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 				for _, host := range hosts {
 					aliases = append(aliases, fmt.Sprintf("%s (%s)", host.Alias, host.Name))
 				}
-				registry.prompts = append(registry.prompts, sshToolSystemPrompt+" Registered hosts: "+strings.Join(aliases, ", ")+".")
+				registry.addToolPrompt("ssh_exec ssh_download", sshToolSystemPrompt+" Registered hosts: "+strings.Join(aliases, ", ")+".")
 				activeToolsets["ssh"] = true
 			}
 		}
@@ -277,7 +278,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 				attachment := execution.Attachment
 				return registeredToolResult{Result: execution.Result, Followups: []llm.Message{execution.Followup}, Attachment: &attachment, AttachmentEmitted: true}, nil
 			})
-			registry.prompts = append(registry.prompts, mediaToolSystemPrompt)
+			registry.addToolPrompt("media_import", mediaToolSystemPrompt)
 			activeToolsets["media"] = true
 		}
 
@@ -296,7 +297,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 			if imageCfg.Mode == "extended" || imageCfg.Mode == "reference" || imageCfg.Mode == "paint" || imageCfg.Mode == "qwen-image21" {
 				prompt += "\n" + imageAttachmentCatalogForContext(ctx, server, sessionID)
 			}
-			registry.prompts = append(registry.prompts, prompt)
+			registry.addToolPrompt("image_generate image_capabilities", prompt)
 			activeToolsets["image"] = true
 		}
 	}
@@ -330,7 +331,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 				data, _ := json.Marshal(item)
 				return registeredToolResult{Result: string(data)}, nil
 			})
-			registry.prompts = append(registry.prompts, skillIndexPrompt(available))
+			registry.addToolPrompt("skill_view", skillIndexPrompt(available))
 		}
 	}
 	return registry

@@ -3,7 +3,6 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -226,44 +225,5 @@ func TestQwenQADLegacyLocalNameMigration(t *testing.T) {
 	c.ComposeAsset = "compose.flash-next-tp2.yaml"
 	if got := c.qwenQADModel().Model; got != c.Model {
 		t.Fatalf("TP2 model changed: %q", got)
-	}
-}
-
-func TestRadixArkUsesNativeQuantizationAndOfflineCache(t *testing.T) {
-	catalog := legacyRadixArkCatalog(t)
-	x, ok := catalog.ResolveComponent("flash-next-radixark", "flash-next-radixark")
-	if !ok {
-		t.Fatal("missing RadixArk")
-	}
-	assets := componentModelAssets(x)
-	if len(assets) != 1 || !assets[0].LocalOnly || assets[0].Repo != QwenRadixArk {
-		t.Fatalf("downloadable or wrong cache: %+v", assets)
-	}
-	data, _ := composeAsset(x.ComposeAsset)
-	var recipe map[string]any
-	if err := yaml.Unmarshal(data, &recipe); err != nil {
-		t.Fatal(err)
-	}
-	service := recipe["services"].(map[string]any)["runtime"].(map[string]any)
-	if err := applyQwenQADCheckpoint(service, x); err != nil {
-		t.Fatal(err)
-	}
-	flags := map[string]string{}
-	command := service["command"].([]any)
-	for i, arg := range command {
-		if key, ok := arg.(string); ok && strings.HasPrefix(key, "--") && i+1 < len(command) {
-			flags[key], _ = command[i+1].(string)
-		}
-	}
-	for key, want := range map[string]string{"--model-path": "/hf/" + QwenRadixArk, "--served-model-name": QwenRadixArk, "--mem-fraction-static": "0.92", "--quantization": "modelopt_fp4", "--speculative-draft-model-quantization": "modelopt_fp4", "--context-length": "1048576", "--max-total-tokens": "1048576", "--speculative-num-steps": "3"} {
-		if flags[key] != want {
-			t.Fatalf("%s: %q != %q", key, flags[key], want)
-		}
-	}
-	if service["environment"].(map[string]any)["SGLANG_QAD_B12X_GDN"] != "0" {
-		t.Fatal("QAD-only GDN used for RadixArk")
-	}
-	if !strings.Contains(fmt.Sprint(service["volumes"]), "radixark_launch.py") {
-		t.Fatal("missing indexed draft launch")
 	}
 }

@@ -171,6 +171,40 @@ func (g *repeatRecovery) sampling(ctx context.Context, model string, retry bool)
 }
 
 func (g *repeatRecovery) stream(ctx context.Context, messages []llm.Message, model, effort string, tools []llm.Tool, receive func(string, string) error) (llm.StreamResult, error) {
+	if g.client.IsGemma26SGLang(model) && llm.NormalizeReasoningEffort("gemma4", effort) == "on" {
+		// Only monitor private reasoning. A requested pattern in the answer is valid.
+		if g.used {
+			return g.client.Stream(ctx, messages, model, "none", tools, receive)
+		}
+		if err := g.emit("generation_begin", map[string]bool{"retry": false}); err != nil {
+			return llm.StreamResult{}, err
+		}
+		var run periodicRun[rune]
+		result, err := g.client.Stream(ctx, messages, model, effort, tools, func(kind, text string) error {
+			if kind == "reasoning" {
+				for _, r := range text {
+					if run.add(r) >= 256 {
+						return errRepetition
+					}
+				}
+			}
+			return receive(kind, text)
+		})
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
+		if !errors.Is(err, errRepetition) || result.Content != "" || len(result.ToolCalls) > 0 {
+			return result, err
+		}
+		if err := g.emit("generation_discard", struct{}{}); err != nil {
+			return llm.StreamResult{}, err
+		}
+		g.used = true
+		if err := g.emit("generation_begin", map[string]bool{"retry": true}); err != nil {
+			return llm.StreamResult{}, err
+		}
+		return g.client.Stream(ctx, messages, model, "none", tools, receive)
+	}
 	if !g.enabled {
 		return g.client.Stream(ctx, messages, model, effort, tools, receive)
 	}

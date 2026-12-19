@@ -10,7 +10,6 @@ import (
 const QwenQADOfficial = "local-inference-lab/Qwen3.8-Flash-Next-NVFP4"
 const QwenQADAbliterated = "huginnfork/Qwen3.8-Flash-Next-NVFP4-Abliterated"
 const QwenQADHuihuiLIL = "edp1096/Huihui-Qwen3.8-Flash-Next-abliterated-NVFP4-QAD"
-const QwenRadixArk = "edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4"
 
 // QwenQADCheckpoint is scoped to the TP1 QAD recipe, never the TP2 model.
 func QwenQADCheckpoint(variant string) (repo, revision string, err error) {
@@ -21,8 +20,6 @@ func QwenQADCheckpoint(variant string) (repo, revision string, err error) {
 		return QwenQADHuihuiLIL, qwenQADHuihuiRelease.Revision, nil
 	case "abliterated":
 		return QwenQADAbliterated, "93a1b466ce773185f21a49d1649b7933ce0fc910", nil
-	case "radixark":
-		return QwenRadixArk, "40f09f531da577a4fcfbd6b368e7b6ebacde403e", nil
 	default:
 		return "", "", fmt.Errorf("invalid QAD MODEL_VARIANT: %s", variant)
 	}
@@ -37,9 +34,6 @@ func (c Component) qwenQADVariant() string {
 	}
 	if c.Model == QwenQADAbliterated {
 		return "abliterated"
-	}
-	if c.Model == QwenRadixArk {
-		return "radixark"
 	}
 	return "official"
 }
@@ -80,19 +74,8 @@ func applyQwenQADCheckpoint(service map[string]any, component Component) error {
 		values["--context-length"] = value
 		values["--max-total-tokens"] = value
 	}
-	if component.qwenQADVariant() == "huihui_lil" || component.qwenQADVariant() == "radixark" {
+	if component.qwenQADVariant() == "huihui_lil" {
 		values["--model-path"] = "/hf/" + repo
-	}
-	if component.qwenQADVariant() == "radixark" {
-		values["--quantization"] = "modelopt_fp4"
-		// LLM-only profile: retain about 9.4 GiB of runtime slack instead
-		// of the auxiliary-sharing recipe's 16.5 GiB at 0.86.
-		values["--mem-fraction-static"] = "0.92"
-		values["--speculative-draft-model-quantization"] = "modelopt_fp4"
-		service["environment"].(map[string]any)["SGLANG_QAD_B12X_GDN"] = "0"
-		service["entrypoint"] = []any{"python3", "/opt/radixark/launch.py"}
-		volumes := service["volumes"].([]any)
-		service["volumes"] = append(volumes, "${SPARKTALK_BUILD_DIR}/radixark_launch.py:/opt/radixark/launch.py:ro", "${SPARKTALK_BUILD_DIR}/radixark_launch.py:/opt/qad-tp1/qad_loader.py:ro")
 	}
 	for flag, value := range values {
 		found := false
@@ -137,21 +120,6 @@ var qwenQADHuihuiRelease = func() modelAsset {
 	}
 	if release.Repo != QwenQADHuihuiLIL || len(release.Revision) != 40 || len(release.SHA256) == 0 {
 		panic("invalid Huihui QAD release")
-	}
-	return release
-}()
-
-var qwenRadixArkRelease = func() modelAsset {
-	raw, err := assets.ReadFile("assets/model-prepare/radixark-local.json")
-	if err != nil {
-		panic(err)
-	}
-	var release modelAsset
-	if err := json.Unmarshal(raw, &release); err != nil {
-		panic(err)
-	}
-	if release.Repo != QwenRadixArk || len(release.Revision) != 40 || !release.LocalOnly || len(release.SHA256) == 0 {
-		panic("invalid local RadixArk identity")
 	}
 	return release
 }()

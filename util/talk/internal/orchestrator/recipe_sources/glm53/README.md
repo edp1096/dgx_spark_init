@@ -19,4 +19,4 @@ Huihui + 워커 TTS·Extra 3종을 켠 상태에서 실제 입력 1,047,622토�
 
 스왑이 완전히 없지는 않습니다. 기동·워밍업 중 헤드/워커 약 5.29/3.51GiB, 1M 시험 중 0/519MiB가 기록됐습니다. 1M 처리 중 TTS도 실제 호출했습니다. OOM·재부팅 없이 완료했으며, 상세 조건과 원시 결과는 [qualification.json](qualification.json), [최종 검증](docs/production-qualification/)에 있습니다.
 
-출처: [SGLang](https://github.com/sgl-project/sglang/tree/425a1f8f247d0cc17f2a3f3c2dba6c0bdf936552), [B12X](https://github.com/lukealonso/b12x), [Transformers](https://github.com/huggingface/transformers). 기반 이미지: [QAD Dockerfile](../qwen38_fn_sglang/Dockerfile).
+출처: [SGLang](https://github.com/sgl-project/sglang/tree/425a1f8f247d0cc17f2a3f3c2dba6c0bdf936552), [B12X](https://github.com/lukealonso/b12x), [Transformers](https://github.com/huggingface/transformers). 기반 이미지: [Dockerfile의 BASE_IMAGE](Dockerfile).

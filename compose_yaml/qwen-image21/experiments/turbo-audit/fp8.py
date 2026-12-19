@@ -1,4 +1,5 @@
 """Test FP8 after the NVFP4 reference-edit regression, without overlapping runs."""
+from pathlib import Path
 import hashlib,json,os,subprocess,sys,time
 import run as a
 import followup as b
@@ -7,7 +8,7 @@ def main():
  while not (a.ROOT/'followup-cleanup.json').exists():time.sleep(1)
  assert not a.command('nvidia-smi','--query-compute-apps=pid','--format=csv,noheader,nounits').strip(),'GPU busy'
  env=os.environ.copy();env.update(EXL3_DOWNLOAD_ROOT=str(a.ROOT/'download-fp8'),EXL3_DOWNLOAD_METADATA='metadata.json',EXL3_DOWNLOAD_FILES='1',EXL3_DOWNLOAD_STREAMS='12')
- downloader=a.WORK/'compose_yaml/qwen38fn_exl3/experiments/velogb10-q4-vs-nvfp4/download.py'
+ downloader=Path(__file__).with_name('download_fp8.py')
  a.status('download-fp8','verify');subprocess.run([sys.executable,str(downloader)],env=env,check=True)
  initial=b.identities();assert not any(d['running'] for d in initial.values()),initial
  cfg=a.WORK/'util/talk/dist/sparktalk.yaml';digest=hashlib.sha256(cfg.read_bytes()).hexdigest()

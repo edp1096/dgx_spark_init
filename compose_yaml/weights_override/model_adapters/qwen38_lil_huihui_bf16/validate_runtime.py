@@ -18,9 +18,8 @@ def module(name, path):
 
 
 def run(args):
-    root = Path(__file__).resolve().parents[4]
     evaluate = module('evaluate', Path(__file__).parent.parent/'qwen38_huihui/evaluate.py')
-    probe = module('probe_context', root/'compose_yaml/qwen38_fn_sglang/experiments/lil-qad-tp1/probe_context.py')
+    probe = module('probe_context', Path(__file__).with_name('probe_context.py'))
     args.output.mkdir(parents=True, exist_ok=True)
     def remote(command):
         return subprocess.check_output(['ssh', '-o', 'BatchMode=yes', args.worker, shlex.join(command)], text=True)

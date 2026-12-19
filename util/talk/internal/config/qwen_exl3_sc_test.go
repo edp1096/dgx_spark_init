@@ -50,7 +50,7 @@ func TestQwenEXL3WeightSurvivesBundleSwitchAndRestart(t *testing.T) {
 			if bundle.Name != stock.Name || bundle.Description != stock.Description {
 				t.Fatal("stock EXL3 labels not restored")
 			}
-		} else if !strings.Contains(bundle.Name, "2.68bpw") || !strings.Contains(bundle.Description, "Ablit 1.0") {
+		} else if bundle.Name != "Qwen 3.8 Flash-Next EXL3" || !strings.Contains(bundle.Description, "2.68bpw") || !strings.Contains(bundle.Description, "Ablit 1.0") {
 			t.Fatal(bundle.Name, bundle.Description)
 		}
 	}

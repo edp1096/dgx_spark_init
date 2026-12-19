@@ -342,28 +342,7 @@ func (c *Controller) AcquireWorkload(ctx context.Context, bundleID, target strin
 	}
 	cacheReclaimed := false
 	fluxReclaimed := false
-	radixASR := target == "nemotron-asr"
-	if radixASR {
-		core, ok := c.Catalog().ResolveComponent(b.ID, "flash-next-radixark")
-		radixASR = ok && core.qwenQADVariant() == "radixark"
-	}
-	if radixASR && !c.componentRunning(ctx, targetComponent) {
-		c.updateOperation(target, progressInfo{Key: "workload:qwen-scratch", Phase: "ASR 기동 전 Qwen 임시 메모리 반환"})
-		if err := c.reclaimRadixArkScratch(ctx, b); err != nil {
-			return fail(err)
-		}
-	}
 	coldFree := 0.0
-	if radixASR {
-		// A new GGML CUDA context failed at 4.7 GiB immediate free in the
-		// live 1M profile. Preserve a 6 GiB bootstrap allowance after cleanup.
-		coldFree = 6
-		if embed, ok := c.Catalog().ResolveComponent(b.ID, "extra-embedding"); ok && embed.KeepResident && c.componentRunning(ctx, embed) {
-			// With the BF16 embedding process resident, 6.3 GiB failed in
-			// cudaSetDevice. A closed-checkpoint sweep at 7.3 GiB passed.
-			coldFree = 7
-		}
-	}
 	if image, ok := c.Catalog().ResolveComponent(b.ID, "flux2"); ok && isQwenImage21(image) {
 		coldFree = managedAuxiliaryCUDAFreeGiB
 	}
@@ -471,13 +450,6 @@ func (c *Controller) AcquireWorkload(ctx context.Context, bundleID, target strin
 			c.updateOperation(target, progressInfo{Key: "workload:file-cache", Phase: "종료한 부가 모델 파일 캐시 반환"})
 			if reclaimErr := c.reclaimAuxiliaryFileCache(ctx, b); reclaimErr != nil {
 				return fail(reclaimErr)
-			}
-			if radixASR {
-				if embed, ok := c.Catalog().ResolveComponent(b.ID, "extra-embedding"); ok && embed.KeepResident && c.componentRunning(ctx, embed) {
-					if err := c.idleWorkloadAction(ctx, embed, "reclaim-cache"); err != nil {
-						return fail(err)
-					}
-				}
 			}
 			cacheReclaimed = true
 			continue

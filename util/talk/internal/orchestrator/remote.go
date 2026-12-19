@@ -218,11 +218,26 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 	}
 	service := recipe["services"].(map[string]any)["runtime"].(map[string]any)
 	if image, ok := service["image"].(string); ok && embeddedBuildAsset(component.ComposeAsset) == "" {
-		if err := ensureLocalServiceImage(ctx, host, image); err != nil {
+		if registryRuntime(component.ComposeAsset) {
+			// Setup can finish without compose up. Pull now on first install.
+			if _, err := executeHost(ctx, host, nil, "docker", "image", "inspect", image); err != nil {
+				if _, err := executeHost(ctx, host, nil, "docker", "pull", image); err != nil {
+					return fmt.Errorf("pull %s (check GHCR read access): %w", image, err)
+				}
+			}
+		} else if err := ensureLocalServiceImage(ctx, host, image); err != nil {
 			return err
 		}
 	}
 	service["container_name"] = component.Container
+	if component.ComposeAsset == "compose.gemma4-26b-a4b.yaml" {
+		if err := validateRecipeOptions(component); err != nil {
+			return err
+		}
+		if steps := component.RuntimeOptions["MTP_TOKENS"]; steps != "" {
+			service["environment"].(map[string]any)["MTP_TOKENS"] = steps
+		}
+	}
 	if component.ComposeAsset == qwenEXL3Compose {
 		if err := applyQwenEXL3Checkpoint(service, component); err != nil {
 			return err
@@ -387,9 +402,6 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 		if _, err := executeHost(ctx, host, nil, "docker", "rm", component.Container); err != nil {
 			return err
 		}
-	}
-	if err := c.prepareNemotronColdCUDA(ctx, component); err != nil {
-		return err
 	}
 	_, err = executeHost(ctx, host, nil, "docker", "compose", "-p", "sparktalk-"+component.ID, "-f", configPath, "up", "-d")
 	return explainComposeStartError(component.Host, err)

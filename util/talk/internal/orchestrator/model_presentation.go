@@ -13,14 +13,13 @@ type runtimeName struct {
 }
 
 var runtimeNames = map[string]runtimeName{
-	"qwen38fn_exl3":        {qwenEXL3StockName, []string{"Qwen 3.8 Flash-Next EXL3", "Qwen3.8 Flash-Next EXL3", "Huihui Qwen3.8 EXL3", "Huihui Qwen3.8 Native EXL3", "Qwen3.8 EXL3", "Qwen3.8 Native EXL3", "Flash-Next EXL3", "Flash-Next EXL3 세트"}},
+	"qwen38fn_exl3":        {qwenEXL3StockName, []string{qwenEXL3SCName, "Qwen 3.8 Flash-Next EXL3 2.68bpw", "Qwen3.8 Flash-Next EXL3", "Huihui Qwen3.8 EXL3", "Huihui Qwen3.8 Native EXL3", "Qwen3.8 EXL3", "Qwen3.8 Native EXL3", "Flash-Next EXL3", "Flash-Next EXL3 세트"}},
 	"flash-next":           {"Qwen 3.8 Flash-Next QAD", []string{"Flash-Next", "Flash-Next 세트", "Qwen3.8 Flash-Next", "Qwen3.8 Flash-Next QAD", "Huihui-RadixArk Qwen3.8 Flash-Next"}},
 	"qwen38fn_exl3_q4":     {"Qwen 3.8 Flash-Next EXL3 4bit", nil},
-	"flash-next-radixark":  {"Qwen 3.8 Flash-Next NVFP4", nil},
 	"flash-next-fp4-local": {"Qwen 3.8 Flash-Next FP4-Local", nil},
 	"glm53":                {"GLM 5.3 Flash FP4-Local TP2", []string{"GLM 5.3 Flash", "GLM 5.3 Flash NVFP4", "GLM 5.3 Flash FP4-Local"}},
 	"glm53-worker-extra":   {"GLM 5.3 Flash FP4-Local TP2", []string{"GLM 5.3 Flash", "GLM 5.3 Flash NVFP4", "GLM 5.3 Flash FP4-Local"}},
-	"ds41":                 {"DeepSeek V4.1 Flash 1214 YAQA · Mia TP2", []string{"DeepSeek V4.1 Flash 1214 EXL3 2.92bpw TP2", "DeepSeek V4.1 Flash 1017 EXL3 2bit TP2", "DeepSeek V4.1 Flash 1017 EXL3 2bit", "DeepSeek V4.1 Flash", "DeepSeek V4.1 Flash 1017 · TensorFold 2.8bit"}},
+	"ds41":                 {"DeepSeek V4.1 Flash 1214", []string{"DeepSeek V4.1 Flash 1214 YAQA · Mia TP2", "DeepSeek V4.1 Flash 1214 joaosump · Mia TP2", "DeepSeek V4.1 Flash 1214 EXL3 2.92bpw TP2", "DeepSeek V4.1 Flash 1017 EXL3 2bit TP2", "DeepSeek V4.1 Flash 1017 EXL3 2bit", "DeepSeek V4.1 Flash", "DeepSeek V4.1 Flash 1017 · TensorFold 2.8bit"}},
 	"flux2":                {"Qwen Image 2.1", nil},
 	"dreamlite":            {"DreamLite Mobile (시험)", nil},
 	"nemotron-asr":         {"Nemotron 3.5 ASR", []string{"Nemotron ASR", "Nemotron ASR Q5_K"}},
@@ -67,9 +66,6 @@ func modelPresentation(c Component) *ModelPresentation {
 	switch {
 	case c.ComposeAsset == qwenEXL3Compose:
 		return qwenEXL3Presentation(c)
-	case c.ID == "flash-next-radixark":
-		selected = "radixark"
-		weights = []ModelWeightOption{{ID: selected, Label: "Abliterated", Format: "NVFP4", ModelID: QwenRadixArk, Repositories: []string{QwenRadixArk}}}
 	case c.ComposeAsset == "compose.flash-next.yaml":
 		selected = c.qwenQADVariant()
 		weights = []ModelWeightOption{
@@ -125,14 +121,13 @@ func modelPresentation(c Component) *ModelPresentation {
 			{ID: "official", Label: "YAQA · 1214", Format: format, ModelID: c.Model, Repositories: []string{repo}},
 			{ID: "abliterated", Label: "YAQA Ablit · L10–35", Format: format, ModelID: c.Model, Repositories: []string{repo, repo + "-ablit"}},
 		}
-	case c.Controller == "qwen38-cluster":
-		selected = "abliterated"
-		weights = []ModelWeightOption{{ID: selected, Label: "Abliterated", Format: "NVFP4", ModelID: c.Model, Repositories: []string{"edp1096/Huihui-RadixArk-Qwen3.8-Flash-Next-abliterated-NVFP4"}}}
 	default:
 		label, format := "원본", ""
 		switch c.ComposeAsset {
 		case "compose.qwen38fn_exl3_q4.yaml":
 			selected, label, format = "abliterated", "Abliterated", "EXL3 4bit HQ h6 ng6 · VeloGB10"
+		case "compose.gemma4-26b-a4b.yaml":
+			selected, label, format = "abliterated", "Huihui", "NVFP4 · SGLang · MTP3"
 		case "compose.qwen-fp4-local.yaml":
 			selected, label, format = "abliterated", "Abliterated v2", "FP4-Local · TensorFold"
 		case "compose.qwen-image21.yaml":

@@ -28,23 +28,6 @@ elif name=='ssh':
 
 @unittest.skipUnless(os.name == "posix", "Linux cluster shell recipes")
 class ClusterPreparationTests(unittest.TestCase):
- def test_qwen_cluster_prepares_missing_images_and_weights(self):
-  for kind in ['qwen38-tp2']:
-   with self.subTest(kind=kind),tempfile.TemporaryDirectory() as d:
-    root=Path(d);recipe=root/'recipe';recipe.mkdir();tools=root/'bin';tools.mkdir()
-    with tarfile.open(ROOT/f'internal/orchestrator/assets/recipes/{kind}.tar.gz') as t:t.extractall(recipe,filter='data')
-    for name in ['docker','ssh','rsync']:
-     p=tools/name;p.write_text(CLI);p.chmod(0o755)
-    trace=root/'trace';env={**os.environ,'PATH':str(tools)+':/usr/bin:/bin','AUDIT_TRACE':str(trace),'AUDIT_STATE':str(root/'image'),'HF_CACHE':str(root/'hf'),'WORKER_HF_CACHE':str(root/'worker-hf'),'WORKER_HOST':'test@worker','REMOTE_COMPOSE_DIR':str(root/'remote'),'DSV41_IMAGE':'test:ds41','QWEN_TP2_IMAGE':'test:qwen','HF_TOKEN':'test-private-token'}
-    r=subprocess.run(['bash',str(recipe/'prepare.sh'),'setup'],env=env,capture_output=True,text=True,timeout=10)
-    self.assertEqual(r.returncode,0,r.stderr)
-    text=trace.read_text();self.assertNotIn('test-private-token',text)
-    rows=[json.loads(l) for l in text.splitlines()]
-    self.assertTrue(any(n=='docker' and a[0]=='build' for n,a in rows))
-    self.assertTrue(any(n=='docker' and a[0]=='save' for n,a in rows))
-    self.assertTrue(any(n=='rsync' for n,a in rows))
-    self.assertIn('snapshot_download',text)
-    self.assertNotIn('--gpus',text)
 
  def test_ds41_setup_validates_prepared_release_without_downloading_or_starting(self):
   # The pinned TensorFold release has a separate preparation/backup contract.

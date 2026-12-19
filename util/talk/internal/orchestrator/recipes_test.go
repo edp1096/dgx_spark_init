@@ -14,7 +14,7 @@ import (
 )
 
 func TestEmbeddedRecipesContainNoPrivateEnvironment(t *testing.T) {
-	for _, id := range []string{"glm53", "glm53-fp4", "ds41", "qwen38-tp2"} {
+	for _, id := range []string{"glm53", "glm53-fp4", "ds41"} {
 		data, err := assets.ReadFile("assets/recipes/" + id + ".tar.gz")
 		if err != nil {
 			t.Fatal(err)
@@ -126,11 +126,6 @@ func TestGLMEmbeddedRecipeMatchesIndependentSources(t *testing.T) {
 		if !bytes.Equal(packed, source) {
 			t.Errorf("repack GLM recipe: %s differs from independent source", h.Name)
 		}
-		standalone, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "compose_yaml", "zzz_not_use", "glm53f_sglang", h.Name))
-		if err != nil || !bytes.Equal(source, standalone) {
-			t.Errorf("GLM standalone/embedded source mismatch: %s: %v", h.Name, err)
-		}
-
 	}
 }
 
