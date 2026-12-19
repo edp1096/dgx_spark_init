@@ -63,25 +63,38 @@ if __name__ == "__main__":
     order.add_argument("--rotate", action="store_true", help="Change cases while keeping the mode fixed")
     order.add_argument("--blocked", action="store_true",
                         help="Repeat each mode in one block with no prefix probe")
+    parser.add_argument("--extended", action="store_true",
+                        help="Include mixed web/code, web/spreadsheet and no-web cases; no prefix probe")
+    order.add_argument("--kv-cycle", metavar="TAG",
+                       help="Use one synthetic system prefix per run, rotating seven selected-tool cases")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or args.repeat < 1:
         parser.error("invalid port or repeat count")
     cases = ("chat", "prose", "news")
+    if args.extended:
+        cases += ("mixed", "multi", "no-web")
     modes = ("full", "adaptive")
-    if args.rotate:
+    if args.kv_cycle:
+        if not args.kv_cycle.isalnum() or len(args.kv_cycle)>16:
+            parser.error("use a short alphanumeric cache test tag")
+        cases = ("chat", "prose", "news", "other", "mixed", "multi", "no-web")
+        schedule = ((i, case, "adaptive") for i in range(1, args.repeat + 1) for case in cases)
+    elif args.rotate:
         schedule = ((i, case, mode) for mode in modes for i in range(1, args.repeat + 1)
                     for case in cases)
     elif args.blocked:
         schedule = ((i, case, mode) for case in cases for mode in modes
                     for i in range(1, args.repeat + 1))
     else:
-        schedule = ((i, case, mode) for i in range(args.repeat + 1) for case in cases
-                    for mode in (modes[::-1] if i % 2 else modes))
+        schedule = ((i, case, mode) for i in range(int(args.extended), args.repeat + 1) for case in cases
+                    for mode in (modes[::-1] if (i - int(args.extended)) % 2 else modes))
     for i, case, mode in schedule:
         path = args.directory / f"{case}-{mode}.json"
         data = json.loads(path.read_text(encoding="utf-8"))
-        data.update(temperature=0, max_tokens=96, stream=True,
+        data.update(temperature=0, max_tokens=140 if args.extended or args.kv_cycle else 96, stream=True,
                     stream_options={"include_usage": True})
+        if args.kv_cycle:
+            data["messages"][0]["content"] = f"[KV test {args.kv_cycle}]\n" + data["messages"][0]["content"]
         if i == 0:
             prefix = f"[실험 {args.port}-{mode}{case}]\n"
             data["messages"][0]["content"] = prefix + data["messages"][0]["content"]

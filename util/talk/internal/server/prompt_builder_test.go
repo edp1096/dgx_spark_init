@@ -67,6 +67,25 @@ func TestChangingRecallKeepsPrefixAndPreservesLatestMultimodalInput(t *testing.T
 	}
 }
 
+func TestReferenceContextSkipsSyntheticUserMessages(t *testing.T) {
+	messages := []llm.Message{
+		{Role: "system", Content: "reference A42", ReferenceContext: true},
+		{Role: "user", Content: "actual request"},
+		{Role: "assistant", Content: "earlier answer"},
+		{Role: "user", Content: "historical assistant image context", ReferenceContext: true},
+	}
+	result := assembleModelConversation("instruction", messages, []string{"tool guidance"}, 0)
+	if len(result) != 4 || result[3].Content != "historical assistant image context" {
+		t.Fatalf("synthetic reference user message was modified: %+v", result)
+	}
+	if !strings.HasPrefix(result[1].Content.(string), "<sparktalk_context>\n") || !strings.HasSuffix(result[1].Content.(string), "\n\nactual request") {
+		t.Fatalf("reference context was not attached to the actual user request: %q", result[1].Content)
+	}
+	if messages[1].Content != "actual request" || messages[3].Content != "historical assistant image context" {
+		t.Fatal("original messages mutated")
+	}
+}
+
 func TestReferencePolicyStaysStableWhenRecallAppears(t *testing.T) {
 	base := []llm.Message{{Role: "system", Content: "trusted workflow instruction"}, {Role: "user", Content: "question"}}
 	without := assembleModelConversation("custom instruction", base, nil, 0, true)

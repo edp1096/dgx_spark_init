@@ -49,6 +49,8 @@ func WithReasoningBudget(ctx context.Context, tokens int) context.Context {
 }
 
 type Message struct {
+	// Sampled frames replace an older raw clip in the same tool loop.
+	VideoFrames bool `json:"-"`
 	// ReferenceContext marks ephemeral recall/checkpoint data, never API input.
 	ReferenceContext bool `json:"-"`
 	// UserRequest is the original user text before attachments and tool evidence
@@ -144,6 +146,13 @@ func gemmaThinkingEnabled(effort string) bool {
 	default:
 		return true
 	}
+}
+
+// ReasoningOptions returns the same engine-specific fields used by Talk chat.
+func ReasoningOptions(modelType, effort string) map[string]any {
+	options := make(map[string]any)
+	applyReasoningOptions(options, modelType, effort)
+	return options
 }
 
 func applyReasoningOptions(payload map[string]any, modelType, effort string) {
@@ -804,6 +813,18 @@ func (c *Client) Health(ctx context.Context) (string, error) {
 }
 
 func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) {
+	if c.IsTensorFoldDeepSeek("") && len(body) > 160<<20 {
+		return nil, fmt.Errorf("DeepSeek 비전 요청이 160 MiB를 초과했습니다. 대표 프레임 모드를 선택하거나 첨부 파일을 줄여 주세요")
+	}
+	if c.modelType == "qwen3.8-tensorfold" && len(body) > 32<<20 {
+		limit := 32
+		if LargeVideoEnabled(ctx, c.endpoint) {
+			limit = 256
+		}
+		if len(body) > limit<<20 {
+			return nil, fmt.Errorf("TensorFold 요청 크기 %.1f MiB가 %d MiB 제한을 초과했습니다. 첨부 파일 수나 크기를 줄여 주세요", float64(len(body))/(1<<20), limit)
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+"/v1/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -913,4 +934,25 @@ func retainRecentImages(messages []Message, limit int) []Message {
 		out[i].Content = filtered
 	}
 	return out
+}
+
+// LargeVideoEnabled requires explicit runtime support. Older images and other
+// TensorFold variants share the same API type but have different byte limits.
+func LargeVideoEnabled(ctx context.Context, endpoint string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(endpoint, "/")+"/health", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	var caps struct {
+		Video int `json:"video_max_mib"`
+		Body  int `json:"request_max_mib"`
+	}
+	return resp.StatusCode == 200 && json.NewDecoder(io.LimitReader(resp.Body, 65536)).Decode(&caps) == nil && caps.Video >= 128 && caps.Body >= 256
 }

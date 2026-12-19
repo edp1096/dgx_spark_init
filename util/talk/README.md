@@ -50,8 +50,9 @@ FP4 Local과 TP2 세트(GLM·DeepSeek)는 Fish 음성 합성 및 ACE Music 음�
 접근 제한 모델은 Hugging Face 이용 조건에 동의한 뒤 모델 준비 화면에 토큰을 등록합니다.
 외부 모델 서버를 연결하거나 세트·실행 호스트를 바꾸려면 [AI 세트 설정](examples/README.md)을 참고하세요.
 
-Qwen 3.8 Flash-Next EXL3는 `ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028` 이미지 하나로 실행합니다.
+Qwen 3.8 Flash-Next EXL3는 `ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028-video1` 이미지 하나로 실행합니다.
 최초 설치 시 비공개 GHCR 패키지 읽기 권한이 필요합니다. 이미지에는 TensorFold와 비전 처리 코드가 포함되며 가중치와 런타임 캐시만 마운트합니다.
+EXL3 이미지는 빌드 단계에서 영상 한도를 파일당 128 MiB, 합산 160 MiB, HTTP 요청 전체 256 MiB로 설정합니다. Talk는 가장 최근 영상 하나를 보내며 영상당 최대 256장까지 서버가 샘플링합니다. 서버가 상향된 한도를 알리지 않으면 16 MiB 초과 영상은 대표 프레임 8장으로 전달합니다.
 [2.68bpw 검증 절차](experiments/qwen38-sc268/README.md)를 참고하세요.
 
 `Qwen 3.8 Flash-Next FP4-Local`은 로컬에서 제작한 Huihui v2 체크포인트를 사용합니다.
@@ -86,7 +87,30 @@ Base URL은 `http://서버주소:8585/v1`, 고정 모델 ID는 `sparktalk`입니
 `GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/completions`, `POST /v1/responses`를 제공합니다.
 생성 요청의 도구 정의·멀티모달 입력·스트리밍과 서버 오류는 그대로 전달하며, Responses API를 포함한 기능 지원 여부는 모델 서버에 따릅니다. Talk의 기억·내장 도구 실행 루프는 사용하지 않습니다.
 공통 API에 별도 키는 필요하지 않으며, 클라이언트가 키 입력을 요구하면 임의 값을 사용합니다. 업스트림 인증에는 Talk에 저장된 모델 API 키를 사용합니다.
-`GET /api/model-api`는 공통 경로와 현재 연결 대상 모델 ID를 반환합니다.
+`GET /api/model-api`는 공통 경로와 현재 모델 ID, API 추론 기본값을 반환합니다.
+
+### 외부 요청 추론 설정
+
+Chat Completions는 `"reasoning_effort":"low"`, Responses는 `"reasoning":{"effort":"low"}` 형식을 사용합니다.
+설정의 **추론 기본값 → 외부 요청 추론 기본값 (/v1)** 에서 생략 시 적용할 값을 선택합니다.
+초깃값은 꺼짐입니다. 런타임 기본값을 선택하면 생략된 요청에 추론 필드를 추가하지 않습니다.
+대화창 설정과 독립적이며, 일반 호환 모델(generic)과 `/v1/completions`는 변환하지 않습니다.
+
+| 요청 | Gemma 4 추론 토큰 상한 | Qwen 3.8 | DeepSeek V4 · Mistral 5 · GLM 5.3 |
+| --- | ---: | --- | --- |
+| none, off | 꺼짐 | 꺼짐 | 꺼짐 |
+| minimal | 64 | low | low |
+| low | 128 | low | low |
+| medium, on | 256 | medium | high |
+| high | 512 | xhigh | high |
+| xhigh | 1024 | xhigh | max |
+| max | 2048 | xhigh | max |
+
+Gemma 예산은 Talk의 변환 기준입니다. 요청의 총 출력 한도가 있으면 자동 예산을 그 절반 이하로 줄입니다.
+종료 토큰 등으로 실제 집계가 조금 달라질 수 있으며, 총 한도가 작으면 답변이 잘릴 수 있습니다.
+SGLang의 `custom_params.thinking_budget` 또는 vLLM의 `thinking_token_budget`을 직접 지정하면 해당 예산을 유지합니다.
+`chat_template_kwargs.enable_thinking` 등 전용 추론 모드를 지정하면 공통 단계보다 우선하며 자동 예산을 추가하지 않습니다.
+Responses는 해당 경로를 제공하는 런타임에서만 사용할 수 있습니다.
 
 ## 개발·빌드
 

@@ -8,7 +8,7 @@ SparkTalk에서 2.68 모델을 준비한 뒤 DGX Spark 한 대에서 실행한�
 
 ```bash
 HF="${HOME}/.cache/huggingface"
-IMAGE=ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028
+IMAGE=ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028-video1
 CHECKS="$PWD/experiments/qwen38-sc268"
 SC=/hf/hub/models--turboderp--Qwen3.8-Flash-Next-exl3/snapshots/d660113325e1eba20e760a9063580139bdbdfc22
 HQ=/hf/hub/models--alesha-pro--Huihui-Qwen3.8-Flash-Next-abliterated-exl3-3bit-hq_h6_ng6/snapshots/3b585c458f9fcf3322e76cff2c635c2cb81c5869

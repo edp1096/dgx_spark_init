@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -78,4 +80,45 @@ func (s *Server) mediaRuntime(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(resp.StatusCode)
 	w.Write(data)
+}
+
+// The settings dialog must not acquire a GPU workload or run a downloaded
+// binary just to show the storage location. Only inspect the two known files.
+func (s *Server) mediaStorage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	cfg, _ := s.snapshot()
+	if cfg.Runtime.Mode != "managed" || s.runtime == nil {
+		writeJSON(w, 200, map[string]any{"managed": false})
+		return
+	}
+	bundle := cfg.Runtime.ActiveBundle
+	if bundle == "" {
+		bundle = cfg.Runtime.Bundle
+	}
+	host, dir, local := s.runtime.MediaBinPath(bundle)
+	if dir == "" {
+		writeJSON(w, 200, map[string]any{"managed": false})
+		return
+	}
+	out := map[string]any{"managed": true, "host": host, "directory": dir, "local": local}
+	if local {
+		sizes := map[string]int64{}
+		for _, name := range []string{"yt-dlp", "yt-dlp.previous"} {
+			info, err := os.Lstat(filepath.Join(dir, name))
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil || !info.Mode().IsRegular() {
+				out["unavailable"] = true
+				continue
+			}
+			sizes[name] = info.Size()
+		}
+		out["sizes"] = sizes
+	}
+	writeJSON(w, 200, out)
 }

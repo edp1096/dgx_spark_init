@@ -1,7 +1,7 @@
 name: gemma26_sglang
 services:
   sglang:
-    image: dgx-sglang-gemma26:2ef0fe4-toolindex1-mtp2
+    image: dgx-sglang-gemma26:2ef0fe4-toolindex1-responses1
     build: .
     pull_policy: never
     container_name: sglang-gemma26

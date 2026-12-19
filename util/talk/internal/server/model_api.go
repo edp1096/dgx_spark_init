@@ -26,7 +26,7 @@ func (s *Server) modelAPIInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg, _ := s.snapshot()
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"base_path": "/v1", "model": modelAPIAlias, "active_model": cfg.Model.DefaultModel})
+	_ = json.NewEncoder(w).Encode(map[string]string{"base_path": "/v1", "model": modelAPIAlias, "active_model": cfg.Model.DefaultModel, "api_reasoning_effort": cfg.Model.APIReasoningEffort})
 }
 
 // Each request uses one configuration snapshot: switching models affects new
@@ -82,6 +82,10 @@ func (s *Server) modelAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if requested != "" && requested != modelAPIAlias && requested != cfg.Model.DefaultModel {
 		modelAPIError(w, 400, "Use model sparktalk to follow the active model")
+		return
+	}
+	if err := applyAPIReasoning(path, cfg.Model, fields); err != nil {
+		modelAPIError(w, 400, err.Error())
 		return
 	}
 	fields["model"], _ = json.Marshal(cfg.Model.DefaultModel)

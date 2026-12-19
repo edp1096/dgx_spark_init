@@ -36,3 +36,33 @@ func (r *completionToolRegistry) restrictTools(keep map[string]bool) {
 	r.prompts = prompts
 	r.promptOwners = ownersByIndex
 }
+
+// Stable partition: place invariant tool definitions and their instructions
+// before optional families. Keep workflow_start last for budget fallback.
+func (r *completionToolRegistry) stableToolPrefix() {
+	if len(r.definitions) == 0 {
+		return
+	}
+	core := func(name string) bool { return name == "context_read" || name == "skill_view" }
+	defs := make([]llm.Tool, 0, len(r.definitions))
+	prompts := make([]string, 0, len(r.prompts))
+	owners := make(map[int][]string)
+	for _, first := range []bool{true, false} {
+		for _, t := range r.definitions {
+			if core(t.Function.Name) == first {
+				defs = append(defs, t)
+			}
+		}
+		for i, prompt := range r.prompts {
+			names, known := r.promptOwners[i]
+			if (known && len(names) == 1 && core(names[0])) != first {
+				continue
+			}
+			if known {
+				owners[len(prompts)] = names
+			}
+			prompts = append(prompts, prompt)
+		}
+	}
+	r.definitions, r.prompts, r.promptOwners = defs, prompts, owners
+}

@@ -34,6 +34,7 @@ func (s *Server) routes(web fs.FS) *http.ServeMux {
 	mux.HandleFunc("/api/ssh/key-store", s.sshKeyStore)
 	mux.HandleFunc("/api/retrieval/status", s.retrievalStatus)
 	mux.HandleFunc("/api/support", s.supportServices)
+	mux.HandleFunc("/api/media/yt-dlp/storage", s.mediaStorage)
 	mux.HandleFunc("/api/media/yt-dlp", s.mediaRuntime)
 	mux.HandleFunc("/api/media/yt-dlp/", s.mediaRuntime)
 	mux.HandleFunc("/api/runtime", s.runtimeStatus)

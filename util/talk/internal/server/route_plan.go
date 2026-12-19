@@ -40,7 +40,22 @@ var routeDescriptions = map[string]string{
 // Apply explicit exclusions before taking a recovery snapshot. Abbreviated
 // instructions or a failed search must never grant access to a disabled tool.
 func routeWebEnabled(mode string, messages []llm.Message, enabled bool) bool {
-	return enabled && ((mode != "adaptive" && mode != "rules") || !avoidWeb.MatchString(currentTitleRequestText(messages)))
+	if !enabled || mode != "adaptive" && mode != "rules" {
+		return enabled
+	}
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role != "user" || messages[i].ReferenceContext {
+			continue
+		}
+		text := strings.TrimSpace(currentTitleRequestText(messages[i : i+1]))
+		if avoidWeb.MatchString(text) {
+			return false
+		}
+		if !routeContinuation.MatchString(text) || strings.Contains(text, "검색해") || strings.Contains(text, "검색하") {
+			return true
+		}
+	}
+	return true
 }
 
 type routePlan struct {
@@ -49,6 +64,7 @@ type routePlan struct {
 	Available int    `json:"available"`
 	Selected  int    `json:"selected"`
 	ElapsedMS int64  `json:"elapsed_ms"`
+	format    string
 	catalog   []string
 	keep      map[string]bool
 }
@@ -63,9 +79,32 @@ func (p *routePlan) apply(r *completionToolRegistry) bool {
 			return false
 		}
 	}
+	// Validate before filtering. A changed schema must leave the full registry intact.
+	var narrowed llm.Tool
+	if p.format != "" && p.keep["document_generate"] {
+		for _, t := range r.definitions {
+			if t.Function.Name == "document_generate" {
+				var ok bool
+				narrowed, ok = narrowDocumentTool(t, p.format)
+				if !ok {
+					return false
+				}
+				break
+			}
+		}
+	}
 	// A filtered view must not mutate the original registry needed for recovery.
 	r.handlers = maps.Clone(r.handlers)
 	r.restrictTools(p.keep)
+	if narrowed.Function.Name != "" {
+		for i, t := range r.definitions {
+			if t.Function.Name == narrowed.Function.Name {
+				r.definitions[i] = narrowed
+				break
+			}
+		}
+	}
+	r.stableToolPrefix()
 	return true
 }
 
@@ -98,6 +137,40 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 		return p
 	}
 	groups, certain := routeRules(text)
+	// A short, explicit news/weather refinement can reuse the identical web
+	// prefix. Do not inherit media, URL, file, skill or workflow capabilities.
+	if !certain && !hasAttachment && len(messages) >= 3 && webRefinement.MatchString(text) && routeWebEnabled(mode, messages, true) {
+		prior, answer := messages[len(messages)-3], messages[len(messages)-2]
+		if prior.Role == "user" && answer.Role == "assistant" && !prior.ReferenceContext && !answer.ReferenceContext && !clipContextCandidate(messages) {
+			q := currentTitleRequestText(messages[len(messages)-3 : len(messages)-2])
+			prev, _ := routeRules(q)
+			if len(prev) == 1 && prev[0] == "web" && !avoidWeb.MatchString(q) && !userURLPattern.MatchString(q) && len(requestedSkills(messages[len(messages)-3:len(messages)-2])) == 0 {
+				groups, certain = prev, true
+			}
+		}
+	}
+	if len(messages) > 1 && (routeContinuation.MatchString(text) || (avoidWeb.MatchString(text) && len(groups) == 1 && groups[0] == "web")) {
+		p.Reason = "continuation"
+		return p
+	}
+	if !hasAttachment && len(messages) == 1 && !userURLPattern.MatchString(text) {
+		p.format = singleDocumentFormat(text)
+		if p.format != "" {
+			groups = append(groups, "document")
+			certain = true
+		}
+	}
+	revision := false
+	if !hasAttachment && len(messages) >= 3 && translationRevision.MatchString(text) {
+		prior, answer := messages[len(messages)-3], messages[len(messages)-2]
+		source, plain := prior.Content.(string)
+		_, textOnly := answer.Content.(string)
+		if prior.Role == "user" && !prior.ReferenceContext && plain && (prior.UserRequest == nil || source == *prior.UserRequest) && inlineTranslation.MatchString(strings.TrimSpace(source)) && answer.Role == "assistant" && !answer.ReferenceContext && textOnly && len(answer.ToolCalls) == 0 && !clipContextCandidate(messages) {
+			previous, _ := routeRules(source)
+			revision = len(previous) == 0 && !userURLPattern.MatchString(source)
+			certain = certain || revision
+		}
+	}
 	if hasAttachment {
 		// Do not classify extracted content. Preserve the full registry for
 		// ambiguous attachments and edits depending on previous turns.
@@ -164,7 +237,7 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 	if shortsIntentCandidate(text) || clipIntentCandidate(text) || voiceHelpRequest(text) || voiceReferenceIntent(text) || standaloneImageRequest(text) {
 		selected["media"] = true
 	}
-	if len(messages) > 1 && (clipContextCandidate(messages) || strings.Contains(text, "적용") || strings.Contains(text, "바꿔") || strings.Contains(strings.ToLower(text), "apply")) {
+	if !revision && len(messages) > 1 && (clipContextCandidate(messages) || strings.Contains(text, "적용") || strings.Contains(text, "바꿔") || strings.Contains(strings.ToLower(text), "apply")) {
 		p.Reason = "continuation"
 		return p
 	}
@@ -201,7 +274,11 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 			}
 		}
 	}
-	if len(keep) < len(r.definitions) {
+	if p.format != "" && keep["document_generate"] {
+		delete(keep, "document_task")
+		delete(keep, "document_extract")
+	}
+	if len(keep) < len(r.definitions) || p.format != "" && keep["document_generate"] {
 		for _, tool := range r.definitions {
 			p.catalog = append(p.catalog, tool.Function.Name)
 		}

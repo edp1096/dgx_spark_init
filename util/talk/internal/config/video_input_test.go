@@ -20,6 +20,7 @@ func TestVideoInputIsIsolatedByDeploymentAndPersists(t *testing.T) {
 		{"http://server-a:8000", "other", "qwen3.5", "native"},
 		{"http://server-b:8000", "ornith", "qwen3.5", "native"},
 		{"http://server-b:8000", "deepseek", "deepseek-v4", "frames"},
+		{"http://server-b:8010", "DeepSeek-V4.1-Flash-TF", "deepseek-v4", "native"},
 		{"http://server-a:18002", "qwen38fn_exl3", "qwen38fn_exl3", "frames"},
 		{"http://server-a:8000", "ornith", "qwen3.5", "frames"},
 	} {

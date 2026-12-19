@@ -37,7 +37,7 @@ func TestGemma26SGLangRuntime(t *testing.T) {
 		t.Fatal("preparation variant", err)
 	}
 	root := "assets/" + embeddedBuildAsset(c.ComposeAsset) + "/"
-	for _, f := range []string{"Dockerfile", "base/chat_template.jinja", "base/patch_tool_index.py", "launch.py", "patch_tool_index.py", "patch_rope.py", "chat_template.jinja"} {
+	for _, f := range []string{"Dockerfile", "base/chat_template.jinja", "base/patch_tool_index.py", "launch.py", "patch_tool_index.py", "patch_rope.py", "patch_responses.py", "chat_template.jinja"} {
 		if data, err := assets.ReadFile(root + f); err != nil || len(data) == 0 {
 			t.Fatal(f, err)
 		}

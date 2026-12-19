@@ -64,3 +64,17 @@ func executionUser(ctx context.Context, host Host) (string, error) {
 func digitizerModelCache(cache string) string {
 	return filepath.Join(filepath.Dir(cache), "sparktalk-ocr-gpu")
 }
+
+// MediaBinPath resolves the same host and data root as Compose, without
+// starting Extra Media or contacting a remote Docker host.
+func (c *Controller) MediaBinPath(bundle string) (host, path string, local bool) {
+	component, ok := c.Catalog().ResolveSupport(bundle, "extra-media")
+	if !ok || component.Controller != "compose" || component.ComposeAsset != "compose.extra-media.yaml" {
+		return "", "", false
+	}
+	data, _, err := c.runtimeHostPaths(component)
+	if err != nil {
+		return "", "", false
+	}
+	return component.Host, filepath.Join(data, "extra", "media", "bin"), c.local(component)
+}

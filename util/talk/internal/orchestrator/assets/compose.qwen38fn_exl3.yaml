@@ -17,7 +17,7 @@ services:
       stack:
         soft: 67108864
         hard: 67108864
-    image: ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028
+    image: ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028-video1
     container_name: sparktalk-qwen38fn_exl3
     cpuset: 5-9,15-19
     ports:
@@ -47,7 +47,7 @@ services:
     - --cache
     - /runtime
     - --kept-prefixes
-    - '1'
+    - '8'
     healthcheck:
       test:
       - CMD

@@ -387,3 +387,11 @@ func TestTruncatedToolCallIsNotExecutedOrRetried(t *testing.T) {
 		t.Fatalf("truncated call continued: calls=%d result=%+v err=%v", calls, result, err)
 	}
 }
+
+func TestNewFrameSheetReplacesOldVideo(t *testing.T) {
+	msgs := []llm.Message{{Role: "user", Content: []map[string]any{{"type": "video_url"}, {"type": "text"}}}, {Role: "user", VideoFrames: true, Content: []map[string]any{{"type": "image_url"}}}}
+	got := retainLatestVideoInput(msgs)
+	if b, _ := json.Marshal(got); strings.Contains(string(b), "video_url") || !strings.Contains(string(b), "image_url") || !strings.Contains(string(b), "text") {
+		t.Fatalf("unexpected context %s", b)
+	}
+}

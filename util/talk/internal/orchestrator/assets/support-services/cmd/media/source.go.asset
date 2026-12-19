@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const maxSourceRequestBytes = 64 * 1024
@@ -132,6 +133,13 @@ func (a *api) probeSource(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func downloadContextError(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return &httpError{Status: http.StatusGatewayTimeout, Message: "download timeout"}
+	}
+	return &httpError{Status: 499, Message: "download canceled"}
+}
+
 func (a *api) downloadSource(w http.ResponseWriter, r *http.Request) {
 	id := r.Header.Get("X-Media-Download-ID")
 	if id != "" && !validProgressID(id) {
@@ -149,45 +157,77 @@ func (a *api) downloadSource(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	a.withSource(w, r, func(ctx context.Context, request sourceRequest, rawURL, dir string) error {
-		a.downloadStage(id, "metadata")
 		maxDownloadMB := boundedLimit(request.MaxDownloadMB, a.cfg.MaxDownloadMB)
 		maxDurationSec := boundedLimit(request.MaxDurationSeconds, a.cfg.MaxDurationSec)
 		maxHeight := boundedIntLimit(request.MaxHeight, a.cfg.MaxVideoHeight)
-		info, err := a.sourceMetadata(ctx, rawURL)
-		if err != nil {
-			return err
-		}
-		if info.LiveStatus == "is_live" {
-			return &httpError{Status: http.StatusUnprocessableEntity, Message: "live streams are not supported"}
-		}
-		if info.Duration > 0 && info.Duration > float64(maxDurationSec) {
-			return &httpError{Status: http.StatusRequestEntityTooLarge, Message: fmt.Sprintf("media duration exceeds %d seconds", maxDurationSec)}
-		}
+		var info sourceInfo
+		var selectedHeight int
+		var format string
+		var err error
+		attemptDir := filepath.Join(dir, "download")
+		// Retry only the data transfer once. Signed URLs may expire between
+		// extraction and download. Keep the same request deadline and recheck
+		// metadata, original audio, limits and formats on the refreshed source.
+		for attempt := 0; ; attempt++ {
+			a.updateDownload(id, func(p *downloadProgress) { p.Stage = "metadata"; p.Streams = []downloadStream{} })
+			info, err = a.sourceMetadata(ctx, rawURL)
+			if err != nil {
+				return err
+			}
+			if info.LiveStatus == "is_live" {
+				return &httpError{Status: http.StatusUnprocessableEntity, Message: "live streams are not supported"}
+			}
+			if info.Duration > 0 && info.Duration > float64(maxDurationSec) {
+				return &httpError{Status: http.StatusRequestEntityTooLarge, Message: fmt.Sprintf("media duration exceeds %d seconds", maxDurationSec)}
+			}
 
-		if hasSourceAudio(info) && len(sourceAudioCandidates(info)) == 0 {
-			return &httpError{Status: http.StatusUnprocessableEntity, Message: "cannot identify an original audio track; dubbed or ambiguous tracks were not downloaded"}
-		}
-		format, selectedHeight := selectDownloadFormat(info, maxDownloadMB, maxHeight)
-		if format == "" {
-			return &httpError{Status: http.StatusRequestEntityTooLarge, Message: fmt.Sprintf("no downloadable video/audio combination with known size fits %d MiB and height %d; retrying unchanged limits will not help", maxDownloadMB, maxHeight)}
-		}
-		log.Printf("yt-dlp selected format=%s height=%d source=%s", format, selectedHeight, info.ID)
-		a.selectDownloadStreams(id, info, format)
-		outputTemplate := filepath.Join(dir, "source.%(ext)s")
-		maxSize := strconv.FormatInt(maxDownloadMB, 10) + "M"
-		args := append(downloadProgressArgs(),
-			"--no-playlist", "--no-warnings", "--no-part",
-			"--max-filesize", maxSize,
-			"--format", format,
-			"--merge-output-format", "mp4",
-			"--output", outputTemplate,
-			"--", rawURL)
-		stderr, err := a.runDownload(ctx, id, args...)
-		if err != nil {
-			return processError("yt-dlp", err, stderr)
+			if hasSourceAudio(info) && len(sourceAudioCandidates(info)) == 0 {
+				return &httpError{Status: http.StatusUnprocessableEntity, Message: "cannot identify an original audio track; dubbed or ambiguous tracks were not downloaded"}
+			}
+			format, selectedHeight = selectDownloadFormat(info, maxDownloadMB, maxHeight)
+			if format == "" {
+				return &httpError{Status: http.StatusRequestEntityTooLarge, Message: fmt.Sprintf("no downloadable video/audio combination with known size fits %d MiB and height %d; retrying unchanged limits will not help", maxDownloadMB, maxHeight)}
+			}
+			log.Printf("yt-dlp selected format=%s height=%d source=%s", format, selectedHeight, info.ID)
+			a.selectDownloadStreams(id, info, format)
+			if err := os.Mkdir(attemptDir, 0700); err != nil {
+				return err
+			}
+			outputTemplate := filepath.Join(attemptDir, "source.%(ext)s")
+			maxSize := strconv.FormatInt(maxDownloadMB, 10) + "M"
+			args := append(downloadProgressArgs(),
+				"--no-playlist", "--no-warnings", "--no-part", "--abort-on-unavailable-fragments",
+				"--max-filesize", maxSize,
+				"--format", format,
+				"--merge-output-format", "mp4",
+				"--output", outputTemplate,
+				"--", rawURL)
+			stderr, err := a.runDownload(ctx, id, args...)
+			if err == nil {
+				break
+			}
+			if ctx.Err() != nil {
+				return downloadContextError(ctx)
+			}
+			if attempt != 0 || !strings.Contains(strings.ToLower(string(stderr)), "http error 403:") {
+				return processError("yt-dlp", err, stderr)
+			}
+			// With --no-part even a failed transfer can leave a final-looking file.
+			if err := os.RemoveAll(attemptDir); err != nil {
+				return err
+			}
+			log.Printf("yt-dlp HTTP 403; refreshing metadata for one retry")
+			select {
+			case <-ctx.Done():
+				return downloadContextError(ctx)
+			case <-time.After(400 * time.Millisecond):
+			}
+			if _, err := validateSourceURL(ctx, rawURL, net.DefaultResolver.LookupIPAddr); err != nil {
+				return &httpError{Status: http.StatusBadRequest, Message: err.Error()}
+			}
 		}
 		a.downloadStage(id, "processing")
-		path, err := downloadedSourcePath(dir)
+		path, err := downloadedSourcePath(attemptDir)
 		if err != nil {
 			return err
 		}

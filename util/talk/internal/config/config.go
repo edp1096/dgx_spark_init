@@ -109,6 +109,7 @@ type ModelConfig struct {
 	ModelType           string            `yaml:"model_type" json:"model_type"`
 	APIKey              string            `yaml:"api_key" json:"-"`
 	ReasoningEffort     string            `yaml:"reasoning_effort" json:"reasoning_effort"`
+	APIReasoningEffort  string            `yaml:"api_reasoning_effort" json:"api_reasoning_effort"`
 	ThinkingBudget      int               `yaml:"thinking_budget" json:"thinking_budget"`
 	SystemPrompt        string            `yaml:"system_prompt" json:"system_prompt"`
 	SystemPromptPreset  string            `yaml:"system_prompt_preset,omitempty" json:"system_prompt_preset"`
@@ -734,10 +735,17 @@ func (m ModelConfig) VideoInputMode() string {
 	if mode := m.VideoInputs[key]; mode == "frames" || mode == "native" {
 		return mode
 	}
+	if m.TensorFoldDeepSeekVideo() {
+		return "native"
+	}
 	// TabbyAPI's EXL3 chat endpoint accepts image_url, not video_url. Keep the
 	// playable original attachment and send sampled frames plus ASR to the model.
 	if m.ModelType == "deepseek-v4" || m.ModelType == "mistral5" || m.ModelType == "qwen38fn_exl3" {
 		return "frames"
 	}
 	return "native"
+}
+
+func (m ModelConfig) TensorFoldDeepSeekVideo() bool {
+	return m.ModelType == "deepseek-v4" && m.DefaultModel == "DeepSeek-V4.1-Flash-TF"
 }

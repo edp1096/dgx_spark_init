@@ -212,6 +212,11 @@
             {:else if modelProfile.family === 'glm5.3' || modelProfile.family === 'deepseek-v4'}<p>{modelProfile.family === 'deepseek-v4' ? 'DeepSeek V4' : 'GLM-5.3 Flash'}는 꺼짐·Low·High·Max를 사용합니다.</p>
             {:else}<p>연결한 모델이 지원하는 추론 강도를 선택하거나 직접 입력합니다.</p>{/if}
           </SettingsHelp></legend>
+          {#if settings.model.model_type !== 'generic'}
+            <label class="settings-field-row"><span>외부 요청 추론 기본값 (/v1)</span><Select bind:value={settings.model.api_reasoning_effort}><option value="none">꺼짐</option><option value="runtime">런타임 기본값</option>{#each ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as level}<option value={level}>{level}</option>{/each}</Select></label>
+            <p>Chat Completions와 Responses 요청에 추론 지정이 없을 때 적용합니다. 대화창 설정과 별개입니다.</p>
+            {#if modelProfile.family === 'gemma4'}<p>API 추론 예산은 minimal부터 max까지 각각 64, 128, 256, 512, 1024, 2048토큰입니다. 출력 상한이 작으면 답변 공간을 남기도록 줄입니다.</p>{/if}
+          {/if}
           {#if modelProfile.reasoning === 'toggle'}
             <div class="settings-toggle-field"><span>기본 Thinking</span><button type="button" class:active={gemmaThinkingValue === 'on'} onclick={toggleDefaultThinking} aria-pressed={gemmaThinkingValue === 'on'}>{gemmaThinkingValue === 'on' ? 'Thinking 켜짐' : 'Thinking 꺼짐'}</button></div>
             {#if modelProfile.family === 'gemma4'}<label class="settings-field-row settings-number-row"><span>Thinking 예산 (0: {gemma26 ? '자동 256' : '제한 없음'})</span><input type="number" min="0" step="128" bind:value={settings.model.thinking_budget} /></label>{/if}
@@ -356,9 +361,9 @@
           <label class="settings-field-row"><span>대화 도구 선별</span><Select bind:value={settings.tools.selection}><option value="">전체 제공 (기본)</option><option value="shadow">비교만 하고 전체 제공</option><option value="rules">규칙으로 선별</option><option value="adaptive">규칙 + EmbeddingGemma</option></Select></label>
           <label class="check"><input type="checkbox" bind:checked={settings.tools.enabled} /> web_search / web_fetch 활성화</label>
           <label class="check"><input type="checkbox" bind:checked={settings.tools.media_import_enabled} /> URL 미디어 자동 가져오기</label>
-          <label class="settings-field-row"><span>현재 모델의 영상 전달 방식</span><Select value={settings.model.video_inputs?.[videoDeploymentKey] || (['deepseek-v4', 'mistral5'].includes(modelProfile.family) ? 'frames' : 'native')} onchange={(event)=>{settings.model.video_inputs={...settings.model.video_inputs,[videoDeploymentKey]:event.currentTarget.value};}}><option value="frames">대표 프레임 이미지 + 음성 전사</option><option value="native">원본 영상 (모델 서버의 영상 입력 허용 필요)</option></Select></label>
-          <small>서버 주소·모델명별로 저장됩니다. 대표 프레임은 시간순 8장을 사용합니다. 음성 전사는 음성 인식 설정이 활성화되어 있어야 합니다.</small>
-          <MediaRuntimeSettings />
+          <label class="settings-field-row"><span>현재 모델의 영상 전달 방식</span><Select value={settings.model.video_inputs?.[videoDeploymentKey] || ((modelProfile.family === 'deepseek-v4' && settings.model.default_model !== 'DeepSeek-V4.1-Flash-TF') || modelProfile.family === 'mistral5' ? 'frames' : 'native')} onchange={(event)=>{settings.model.video_inputs={...settings.model.video_inputs,[videoDeploymentKey]:event.currentTarget.value};}}><option value="frames">대표 프레임 이미지 + 음성 전사</option><option value="native">원본 영상 (모델 서버의 영상 입력 허용 필요)</option></Select></label>
+          <small>서버 주소·모델명별로 저장됩니다. 원본 모드에서도 지원 한도를 넘으면 대표 프레임 8장으로 전환합니다. Talk 기본 구성의 원본 한도는 Qwen EXL3 128 MiB, DeepSeek 1214 112 MiB입니다. 음성 전사는 음성 인식 설정이 활성화되어 있어야 합니다.</small>
+          {#if activeTab === 'features' && featureSection === 'web'}<MediaRuntimeSettings />{/if}
           <label class="check"><input type="checkbox" bind:checked={settings.extra.collector_enabled} /> 격리 브라우저 Collector 활성화</label>
           <label class="settings-field-row settings-number-row"><span>최대 호출 라운드 (≤ 1024)</span><input type="number" min="1" max="1024" bind:value={settings.tools.max_rounds} /></label>
 

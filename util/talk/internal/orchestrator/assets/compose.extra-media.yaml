@@ -29,7 +29,7 @@ services:
                 - /usr/local/bin/sparktalk-extra-media
                 - -healthcheck
             timeout: 5s
-        image: sparktalk-extra-media:0.1.3
+        image: sparktalk-extra-media:0.1.4
         init: true
         mem_limit: 2g
         pids_limit: 128
@@ -43,7 +43,9 @@ services:
             - /tmp:size=${SPARKTALK_EXTRA_MEDIA_TMPFS_SIZE:-512m},mode=1777
         user: ${PUID:-1000}:${PGID:-1000}
         volumes:
-            - ytdlp-data:/var/lib/sparktalk-extra/media
-volumes:
-    ytdlp-data:
-        name: sparktalk_media_api_ytdlp-data
+            - type: bind
+              # Persistent host files: yt-dlp and yt-dlp.previous (one rollback).
+              source: ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/extra/media/bin
+              target: /var/lib/sparktalk-extra/media/bin
+              bind:
+                create_host_path: false

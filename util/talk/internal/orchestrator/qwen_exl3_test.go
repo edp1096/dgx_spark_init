@@ -229,3 +229,23 @@ func TestQwenEXL3RejectsUnverifiedVariant(t *testing.T) {
 		}
 	}
 }
+
+func TestTalkQwenKeepsChatAndTitlePrefixes(t *testing.T) {
+	raw, err := composeAsset(qwenEXL3Compose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recipe struct {
+		Services map[string]struct {
+			Command []string `yaml:"command"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal(raw, &recipe); err != nil {
+		t.Fatal(err)
+	}
+	cmd := recipe.Services["runtime"].Command
+	i := slices.Index(cmd, "--kept-prefixes")
+	if i < 0 || i+1 >= len(cmd) || cmd[i+1] != "8" {
+		t.Fatalf("missing concurrent chat/title checkpoints: %v", cmd)
+	}
+}

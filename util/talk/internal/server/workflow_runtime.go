@@ -16,9 +16,10 @@ import (
 
 type workflowStageKey struct{}
 type workflowStage struct {
-	ImagePhase string
-	Skills     map[string]skills.Skill
-	Evidence   []workflows.Evidence
+	workflow, goal, verify string
+	ImagePhase             string
+	Skills                 map[string]skills.Skill
+	Evidence               []workflows.Evidence
 }
 
 func workflowMarker(messages []llm.Message) (string, string) {
@@ -277,6 +278,9 @@ func (s *Server) runWorkflow(ctx context.Context, session, marker, goal string, 
 		}
 		stage := &workflowStage{Skills: map[string]skills.Skill{}}
 		stage.ImagePhase = step.ImagePhase
+		if run.Definition.Builtin {
+			stage.workflow, stage.goal, stage.verify = run.Definition.Name, run.Goal, step.VerifyTool
+		}
 		prefixes := []string{}
 		for _, name := range step.Skills {
 			stage.Skills[name] = run.Skills[name]

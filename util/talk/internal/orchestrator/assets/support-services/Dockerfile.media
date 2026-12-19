@@ -9,11 +9,11 @@ RUN CGO_ENABLED=0 go test ./... \
 
 FROM ${RUNTIME_BASE_IMAGE} AS tools
 ARG TARGETARCH
-ARG YTDLP_VERSION=2026.08.19
-# Release commit: 3a08beaf031ab68f966401ead017ac81fe8486cf.
+ARG YTDLP_VERSION=2026.12.12
+# Release commit: 86991dfea6bcfd83eb25c29579026f60460aed13.
 # Pin the tested artifacts locally; do not trust a mutable remote checksum file.
-ARG YTDLP_SHA256_AMD64=58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a
-ARG YTDLP_SHA256_ARM64=b16e4dab368a816cd05d477d698a605a6ae87ccee1c8ffd38fa21d7254141fcc
+ARG YTDLP_SHA256_AMD64=57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a
+ARG YTDLP_SHA256_ARM64=13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a
 ARG DENO_VERSION=2.8.1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl unzip \
@@ -27,6 +27,7 @@ RUN apt-get update \
     && test -n "${ytdlp_sha}" \
     && echo "${ytdlp_sha}  /tmp/yt-dlp" | sha256sum -c - \
     && chmod 0555 /tmp/yt-dlp \
+    && test "$(/tmp/yt-dlp --version)" = "${YTDLP_VERSION}" \
     && curl -fsSLo "/tmp/${deno_asset}" "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/${deno_asset}" \
     && curl -fsSLo "/tmp/${deno_asset}.sha256sum" "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/${deno_asset}.sha256sum" \
     && deno_sha="$(awk '{print $1}' "/tmp/${deno_asset}.sha256sum")" \
@@ -37,6 +38,7 @@ RUN apt-get update \
 
 FROM ${RUNTIME_BASE_IMAGE}
 
+LABEL org.opencontainers.image.version="0.1.4"
 LABEL org.opencontainers.image.source="https://github.com/edp1096/dgx_spark_init"
 
 ENV DEBIAN_FRONTEND=noninteractive

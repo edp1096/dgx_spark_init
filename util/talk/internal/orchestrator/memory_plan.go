@@ -189,7 +189,7 @@ func (c *Controller) bundleMemoryPlan(ctx context.Context, bundle Bundle) memory
 			}
 		}
 		if _, wanted := desired[component.DeploymentKey()]; wanted {
-			if running && component.StartAfterLLM && (llmNeedsStart || (component.ServiceRole() == "embedding" && embeddingDeferForASR)) {
+			if running && component.StartAfterLLM && !c.Catalog().earlyQwenAudio(bundle, component) && (llmNeedsStart || (component.ServiceRole() == "embedding" && embeddingDeferForASR)) {
 				// runBundleStart stops deferred services before loading the LLM.
 				needsStart = true
 				startup.add(component, 0)

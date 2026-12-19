@@ -608,7 +608,7 @@ func (c *Controller) runBundleStart(bundle Bundle, reserveGiB float64) {
 	if c.componentNeedsStart(ctx, llm) {
 		for _, id := range bundle.Components {
 			component, _ := c.Catalog().ResolveComponent(bundle.ID, id)
-			if component.StartAfterLLM && c.componentRunning(ctx, component) {
+			if component.StartAfterLLM && !c.Catalog().earlyQwenAudio(bundle, component) && c.componentRunning(ctx, component) {
 				c.updateOperation(component.ID, progressInfo{Key: "defer:" + id, Phase: component.Name + " 기동 대기", Detail: "언어 모델 준비 후 다시 시작합니다."})
 				stop := c.stopComponent
 				if component.ServiceRole() == "embedding" {
@@ -1184,6 +1184,19 @@ func (c *Controller) reclaimGLMStartupCache(ctx context.Context, bundle Bundle) 
 
 // Small services normally start first. Explicitly deferred services preserve
 // startup headroom for models with a larger loading/tuning peak.
+// SC prefetches its 36 GiB NG6 table. Bootstrap resident CUDA services
+// before this mapping consumes the immediately free pages needed by ggml.
+func (c Catalog) earlyQwenAudio(b Bundle, x Component) bool {
+	if b.ID != "qwen38fn_exl3" || !x.KeepResident || !x.StartAfterLLM || x.Host != "local" || x.Controller != "compose" {
+		return false
+	}
+	llm, ok := c.ResolveComponent(b.ID, b.ID)
+	if !ok || llm.ComposeAsset != qwenEXL3Compose || llm.Host != x.Host || llm.qwenEXL3Variant() != qwenEXL3SC {
+		return false
+	}
+	return x.ID == "nemotron-asr" || x.ID == "extra-embedding" || x.ID == "qwen3-tts"
+}
+
 func (c Catalog) startupOrder(bundle Bundle) []string {
 	ordered := append([]string(nil), bundle.Components...)
 	residentEmbeddingHosts := map[string]bool{}
@@ -1195,7 +1208,20 @@ func (c Catalog) startupOrder(bundle Bundle) []string {
 	}
 	priority := func(id string) int {
 		component, _ := c.ResolveComponent(bundle.ID, id)
+		if c.earlyQwenAudio(bundle, component) {
+			switch component.ID {
+			case "nemotron-asr":
+				return 1
+			case "extra-embedding":
+				return 2
+			case "qwen3-tts":
+				return 3
+			}
+		}
 		if component.Role == "llm" {
+			if bundle.ID == "qwen38fn_exl3" && component.ComposeAsset == qwenEXL3Compose && component.qwenEXL3Variant() == qwenEXL3SC && component.Host == "local" {
+				return 4
+			}
 			return 1
 		}
 		if component.StartAfterLLM {

@@ -16,4 +16,8 @@ Talk의 `ds41`은 두 DGX Spark에서 74k1 YAQA EXL3 2.86bpw와 Mia TensorFold�
 
 ### 영상 내용 확인
 
-joaosump에서 `DSV41_VISION=1`과 `DSV41_PENALTIES=1`을 함께 사용할 수 있다. 헤드와 워커가 동일한 GHCR 이미지 `ghcr.io/edp1096/tsfold-dsv41f1214-exl3`를 사용한다. 헤드 컨테이너에서만 비전 프로세스가 이미지 내부의 BF16 ViT, Aligner, 이미지 특수 토큰을 불러온다. 헤드와 비전 프로세스는 메모리 예산을 공유하며 현재 설정은 61번 102GiB, 60번 96GiB다. 기본 프레임 모드는 Extra Media가 추출한 4×2 JPEG를 512×512 프레임 8장으로 분리해 시간순으로 전달한다. ASR이 활성화돼 있으면 전사문도 전달한다. 짧은 동작이나 작은 글자는 샘플링 결과만으로 판별하기 어려울 수 있다.
+joaosump에서 `DSV41_VISION=1`과 `DSV41_PENALTIES=1`을 함께 사용할 수 있다. 헤드와 워커가 동일한 GHCR 이미지 `ghcr.io/edp1096/tsfold-dsv41f1214-exl3`를 사용한다. 헤드 컨테이너에서만 비전 프로세스가 이미지 내부의 BF16 ViT, Aligner, 이미지 특수 토큰을 불러온다. 헤드와 비전 프로세스는 메모리 예산을 공유하며 현재 설정은 61번 102GiB, 60번 96GiB다.
+
+Talk의 `DeepSeek-V4.1-Flash-TF` 기본값은 원본 영상이다. 112 MiB까지 전송하며 Mia 비전 서버가 시간 정보와 함께 기본 32장을 추출한다. 비전 요청 전체 한도 160 MiB에 Base64 인코딩과 대화가 포함된다. `/v1/models`의 `video: false`와 별개로 이 구성은 비전 프로세스에서 `video_url`을 처리한다.
+
+112 MiB를 넘거나 사용자가 대표 프레임을 선택하면 Extra Media가 추출한 4×2 JPEG를 512×512 프레임 8장으로 분리해 시간순으로 전달한다. ASR이 활성화돼 있으면 전사문도 전달한다. 짧은 동작이나 작은 글자는 샘플링 결과만으로 판별하기 어려울 수 있다.

@@ -156,7 +156,13 @@ func (s *Store) Validate(items []db.Attachment) ([]db.Attachment, error) {
 	return out, nil
 }
 
+const MaxExtendedVideoBytes = 128 << 20
+
 func (s *Store) DataURL(item db.Attachment) (string, error) {
+	return s.ModelDataURL(item, false)
+}
+
+func (s *Store) ModelDataURL(item db.Attachment, extendedVideo bool) (string, error) {
 	f, kind, size, err := s.inspect(item.ID, cleanName(item.Name), item.MIME)
 	if err != nil {
 		return "", err
@@ -170,6 +176,19 @@ func (s *Store) DataURL(item db.Attachment) (string, error) {
 		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data), nil
 	}
 
+	if extendedVideo && strings.HasPrefix(kind, "video/") && size <= MaxExtendedVideoBytes {
+		var out strings.Builder
+		out.Grow(base64.StdEncoding.EncodedLen(int(size)) + 128)
+		out.WriteString("data:" + kind + ";base64,")
+		enc := base64.NewEncoder(base64.StdEncoding, &out)
+		if _, err := io.CopyN(enc, f, size); err != nil {
+			return "", err
+		}
+		if err := enc.Close(); err != nil {
+			return "", err
+		}
+		return out.String(), nil
+	}
 	data, mimeType, err := s.read(item.ID, cleanName(item.Name), item.MIME, false)
 	if err != nil {
 		return "", err

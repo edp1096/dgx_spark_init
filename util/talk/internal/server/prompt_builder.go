@@ -45,7 +45,7 @@ func assembleModelConversation(systemPrompt string, messages []llm.Message, tool
 		encoded, _ := json.Marshal(references)
 		prefix := "<sparktalk_context>\n" + string(encoded) + "\n</sparktalk_context>\n\n"
 		for i := len(conversation) - 1; i >= 0; i-- {
-			if conversation[i].Role != "user" {
+			if conversation[i].Role != "user" || conversation[i].ReferenceContext {
 				continue
 			}
 			switch content := conversation[i].Content.(type) {

@@ -14,7 +14,6 @@ import (
 	"sparktalk/internal/config"
 	"sparktalk/internal/db"
 	"sparktalk/internal/llm"
-	"sparktalk/internal/media"
 	"sparktalk/internal/performance"
 )
 
@@ -368,6 +367,7 @@ func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config
 		}
 		parts := make([]map[string]any, 0, len(item.Attachments)+1)
 		textParts := []string{item.Content}
+		hasVideoFrames := false
 		for attachmentIndex, attachment := range item.Attachments {
 			isAudio := strings.HasPrefix(attachment.MIME, "audio/")
 			isVideo := strings.HasPrefix(attachment.MIME, "video/")
@@ -407,7 +407,9 @@ func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config
 			if requestMode, ok := ctx.Value(videoInputModeKey{}).(string); ok {
 				mode = requestMode
 			}
-			if isVideo && (mode == "frames" || attachment.Size > media.MaxInlineBytes) {
+			extendedVideo := isVideo && mode == "native" && supportsLargeVideo(ctx, cfg.Model, attachment.Size)
+			if isVideo && !extendedVideo && useVideoFrames(cfg.Model.ModelType, mode, attachment.Size) {
+				hasVideoFrames = true
 				sheet, duration, err := s.videoFrameSheet(ctx, attachment, cfg.ASR.FFmpegEndpoint)
 				if err != nil {
 					return nil, err
@@ -428,7 +430,7 @@ func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config
 					textParts = append(textParts, "Audio transcription is disabled. Summarize visible evidence only and explicitly state that speech/audio was not analyzed.")
 				}
 			} else if isImage || isVideo {
-				dataURL, err := s.media.DataURL(attachment)
+				dataURL, err := s.media.ModelDataURL(attachment, extendedVideo)
 				if err != nil {
 					return nil, fmt.Errorf("read media %s: %w", attachment.Name, err)
 				}
@@ -480,7 +482,7 @@ func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config
 			continue
 		}
 		parts = append(parts, map[string]any{"type": "text", "text": strings.Join(textParts, "\n\n")})
-		messages = append(messages, llm.Message{Role: item.Role, Content: parts, ReasoningContent: savedModelReasoning(ctx, item, cfg), UserRequest: userRequest})
+		messages = append(messages, llm.Message{Role: item.Role, Content: parts, VideoFrames: hasVideoFrames, ReasoningContent: savedModelReasoning(ctx, item, cfg), UserRequest: userRequest})
 	}
 	return messages, nil
 }

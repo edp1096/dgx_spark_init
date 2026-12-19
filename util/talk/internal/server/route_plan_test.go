@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"sparktalk/internal/config"
@@ -24,7 +26,11 @@ func TestSelectionContract(t *testing.T) {
 	r.handlers = make(map[string]registeredToolHandler)
 	for _, names := range routeFamilies {
 		for _, name := range names {
-			r.register(testToolDefinition(name), func(context.Context, llm.ToolCall, []llm.Message, eventEmitter) (registeredToolResult, error) {
+			definition := testToolDefinition(name)
+			if name == "document_generate" {
+				definition = documentToolDefinition()
+			}
+			r.register(definition, func(context.Context, llm.ToolCall, []llm.Message, eventEmitter) (registeredToolResult, error) {
 				return registeredToolResult{}, nil
 			})
 			r.addToolPrompt(name, name)
@@ -37,6 +43,11 @@ func TestSelectionContract(t *testing.T) {
 		q                  string
 		required, excluded []string
 	}{
+		{"서울 날씨를 찾아서 워드로 만들어", []string{"web_search", "document_generate"}, nil},
+		{"오늘 서울 날씨랑 뉴스 찾아서 엑셀로 정리해", []string{"web_search", "document_generate"}, nil},
+		{"웹 검색하지 말고 뉴스 원고를 PDF로 만들어", []string{"document_generate"}, []string{"web_search", "web_fetch", "web_collect"}},
+		{"Find today's weather and create a PDF report", []string{"web_search", "document_generate"}, nil},
+		{"지난 대화에서 찾아서 인터넷 검색 없이 문서로 정리해", []string{"conversation_search", "document_generate"}, []string{"web_search"}},
 		{"안녕", nil, []string{"document_generate", "web_search", "ssh_exec", "shorts_generate"}},
 		{"오늘 주요 뉴스와 날씨를 검색해", []string{"web_search", "web_fetch"}, []string{"document_generate", "ssh_exec"}},
 		{"오늘 주요 뉴스를 검색해서 쇼츠 만들어", []string{"web_search", "shorts_generate", "shorts_assets"}, []string{"document_generate"}},
@@ -148,7 +159,15 @@ func TestSelectionCapture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ name, q string }{{"chat", "안녕"}, {"news", "오늘 주요 뉴스와 날씨를 검색해"}, {"prose", "다음 문장을 자연스럽게 번역해 줘. The road was still wet."}, {"other", "지난밤 축구 경기 결과는 어떻게 됐어?"}} {
+	for _, tc := range []struct{ name, q string }{
+		{"chat", "안녕"},
+		{"news", "오늘 주요 뉴스와 날씨를 검색해"},
+		{"prose", "다음 문장을 자연스럽게 번역해 줘. The road was still wet."},
+		{"other", "지난밤 축구 경기 결과는 어떻게 됐어?"},
+		{"mixed", "최신 Python 릴리스 정보를 웹에서 검색하고 버전을 출력하는 코드 프로젝트를 만들어."},
+		{"multi", "오늘 서울 날씨와 뉴스를 검색해 엑셀로 정리해."},
+		{"no-web", "웹 검색하지 말고 다음 문장을 자연스럽게 번역해 줘. The road was still wet."},
+	} {
 		for _, mode := range []string{"full", "rules", "adaptive", "shadow"} {
 			cfg.Tools.Selection = mode
 			captured := make(chan []byte, 3)
@@ -251,17 +270,19 @@ func TestSelectionPreviewBudget(t *testing.T) {
 }
 
 func TestRouteWebPermission(t *testing.T) {
-	for _, mode := range []string{"", "rules", "shadow", "adaptive"} {
-		m := []llm.Message{{Role: "user", Content: "웹 검색 없이 PDF로 만들어"}}
-		if routeWebEnabled(mode, m, false) {
-			t.Fatal("revived disabled web")
-		}
-		if routeWebEnabled(mode, m, true) != (mode == "" || mode == "shadow") {
-			t.Fatal("wrong permission", mode)
+	for _, q := range []string{"웹 검색 없이 PDF로 만들어", "웹 검색하지 말고 뉴스 번역해", "검색은 하지 말아줘", "인터넷을 쓰지 말고 정리해", "do not search the web for news"} {
+		for _, mode := range []string{"", "rules", "shadow", "adaptive"} {
+			m := []llm.Message{{Role: "user", Content: q}}
+			if routeWebEnabled(mode, m, false) {
+				t.Fatal("revived disabled web")
+			}
+			if routeWebEnabled(mode, m, true) != (mode == "" || mode == "shadow") {
+				t.Error("wrong permission", mode, q)
+			}
 		}
 	}
-}
 
+}
 func TestRouteDecisionCases(t *testing.T) {
 	data, err := os.ReadFile("../../docs/tool-selection-cases.json")
 	if err != nil {
@@ -309,5 +330,86 @@ func TestRouteDecisionCases(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestInlineTranslationRevision(t *testing.T) {
+	var s *Server
+	r := completionToolRegistry{definitions: []llm.Tool{testToolDefinition("web_search"), testToolDefinition("document_generate"), testToolDefinition("context_read")}}
+	for _, tc := range []struct {
+		prior, follow string
+		filtered      bool
+	}{
+		{"다음 문장을 자연스럽게 번역해 줘. The road was still wet.", "그걸 좀 더 자연스럽게 바꿔 줘.", true},
+		{"다음 문장을 번역해 줘. Good night.", "더 간결하게", true},
+		{"문서 전체 번역해 줘", "더 자연스럽게 바꿔 줘", false},
+		{"다음 문장을 번역해 줘. Good night.", "PDF로 바꿔", false},
+		{"다음 문장을 번역해 줘. Good night.", "그대로 적용해", false},
+	} {
+		m := []llm.Message{{Role: "user", Content: tc.prior}, {Role: "assistant", Content: "번역 결과"}, {Role: "user", Content: tc.follow}}
+		p := s.planTools(context.Background(), "adaptive", m, r, false)
+		if (p.keep != nil) != tc.filtered {
+			t.Error(tc, p)
+		}
+		m[1].ToolCalls = []llm.ToolCall{{ID: "tool"}}
+		if p := s.planTools(context.Background(), "adaptive", m, r, false); p.keep != nil {
+			t.Error("lost tool context", tc)
+		}
+	}
+}
+
+func TestAdaptiveDocumentAndFollowup(t *testing.T) {
+	r := completionToolRegistry{definitions: []llm.Tool{documentToolDefinition(), testToolDefinition("document_task"), testToolDefinition("document_extract"), testToolDefinition("web_search"), testToolDefinition("skill_view"), testToolDefinition("context_read"), testToolDefinition("workflow_start")}}
+	var s *Server
+	for _, tc := range []struct {
+		q      string
+		format string
+	}{
+		{"오늘 서울 날씨와 뉴스를 검색해 엑셀로 정리해.", "xlsx"},
+		{"웹에서 서울 맛집을 찾아서 DOCX 문서로 정리해.", "docx"},
+		{"뉴스를 검색해 PDF와 엑셀로 만들어", ""},
+		{"오늘 뉴스를 검색해서 번역한 뒤 PDF로 만들어", ""},
+	} {
+		rr := r
+		p := s.planTools(context.Background(), "adaptive", []llm.Message{{Role: "user", Content: tc.q}}, rr, false)
+		p.apply(&rr)
+		if p.format != tc.format || !slices.Contains(toolNames(rr.definitions), "web_search") {
+			t.Error(tc, p.format, toolNames(rr.definitions))
+		}
+		if slices.Contains(toolNames(rr.definitions), "document_task") != (tc.format == "") {
+			t.Error("task selection", tc)
+		}
+		if tc.format != "" {
+			for _, tool := range rr.definitions {
+				if tool.Function.Name == "document_generate" && len(tool.Function.Parameters) >= len(r.definitions[0].Function.Parameters) {
+					t.Error("schema not reduced")
+				}
+			}
+		}
+	}
+	for _, q := range []string{"이어서 해.", "웹 검색 없이 계속 해.", "최신 용어는 검색해서 반영하고 계속 번역해."} {
+		m := []llm.Message{{Role: "user", Content: "웹 검색 없이 EPUB 번역해"}, {Role: "assistant", Content: "ok"}, {Role: "user", Content: q}}
+		p := s.planTools(context.Background(), "adaptive", m, r, false)
+		if p.keep != nil && !p.keep["document_task"] {
+			t.Error("lost active task", q)
+		}
+		if routeWebEnabled("adaptive", m, true) != strings.Contains(q, "검색해서") {
+			t.Error("web policy", q)
+		}
+	}
+}
+
+func TestWebRefinementKeepsPrefix(t *testing.T) {
+	var s *Server
+	r := completionToolRegistry{definitions: []llm.Tool{testToolDefinition("web_search"), testToolDefinition("context_read"), testToolDefinition("document_generate"), testToolDefinition("workflow_start")}}
+	m := []llm.Message{{Role: "user", Content: "서울 날씨 알려줘"}, {Role: "assistant", Content: "맑음"}, {Role: "user", Content: "그럼 내일은?"}}
+	p1 := s.planTools(context.Background(), "adaptive", m[:1], r, false)
+	p2 := s.planTools(context.Background(), "adaptive", m, r, false)
+	if !p1.keep["web_search"] || !reflect.DeepEqual(p1.keep, p2.keep) {
+		t.Fatal(p1, p2)
+	}
+	m[0].Content = "날씨를 PDF로 정리해"
+	if p := s.planTools(context.Background(), "adaptive", m, r, false); p.keep != nil {
+		t.Fatal(p)
 	}
 }

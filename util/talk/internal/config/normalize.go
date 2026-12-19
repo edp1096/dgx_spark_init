@@ -354,6 +354,12 @@ func (c *Config) Normalize() {
 			p.Repetition = 1
 		}
 	}
+	switch value := strings.ToLower(strings.TrimSpace(c.Model.APIReasoningEffort)); value {
+	case "runtime", "minimal", "low", "medium", "high", "xhigh", "max":
+		c.Model.APIReasoningEffort = value
+	default:
+		c.Model.APIReasoningEffort = "none"
+	}
 	if c.Model.ThinkingBudget < 0 {
 		c.Model.ThinkingBudget = 0
 	}

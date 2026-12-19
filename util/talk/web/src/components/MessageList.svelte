@@ -18,6 +18,8 @@
   import InferenceMetrics from './InferenceMetrics.svelte';
   import { initialMessageStart, messageWindowAround, shiftedMessageWindow } from '../lib/message-window.js';
 
+  import MediaUpdateNotice from './MediaUpdateNotice.svelte';
+  export let mediaUpdate = null;
   export let messages = [];
   export let messageSessionId = '';
   export let running = false;
@@ -551,6 +553,9 @@
             </div>
             <div class="collapse-row"><button onclick={collapseDetails}>↑ 도구 접기</button></div>
           </details>
+        {/if}
+        {#if mediaUpdate?.reply === message && !running}
+          {#key mediaUpdate}<MediaUpdateNotice notice={mediaUpdate.status} />{/key}
         {/if}
         {#if message.role === 'user' && editingMessageId === message.id}
           <div class="message-editor">

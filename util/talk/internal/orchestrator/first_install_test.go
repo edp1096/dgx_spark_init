@@ -73,7 +73,7 @@ func TestEveryFirstInstallBuildInputIsEmbedded(t *testing.T) {
 				}
 				if c.ComposeAsset == qwenEXL3Compose {
 					data, err := composeAsset(c.ComposeAsset)
-					if err != nil || !registryRuntime(c.ComposeAsset) || embeddedBuildAsset(c.ComposeAsset) != "" || !bytes.Contains(data, []byte("image: ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028")) || !bytes.Contains(data, []byte("pull_policy: missing")) || bytes.Contains(data, []byte("build:")) {
+					if err != nil || !registryRuntime(c.ComposeAsset) || embeddedBuildAsset(c.ComposeAsset) != "" || !bytes.Contains(data, []byte("image: ghcr.io/edp1096/tsfold-qwen38fn-exl3:db281878-tune1-xgr028-video1")) || !bytes.Contains(data, []byte("pull_policy: missing")) || bytes.Contains(data, []byte("build:")) || bytes.Contains(data, []byte("entrypoint:")) {
 						t.Fatal("Qwen EXL3 must use its published image")
 					}
 					return

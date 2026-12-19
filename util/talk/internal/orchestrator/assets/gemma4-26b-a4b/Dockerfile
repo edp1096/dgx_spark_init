@@ -21,6 +21,6 @@ RUN python3 /opt/gemma4/patch_tool_index.py
 RUN python3 -c "from sglang.srt.models.dflash import DFlashDraftModel; from sglang.srt.models.gemma4_mm import Gemma4ForConditionalGeneration; print(DFlashDraftModel.__name__, Gemma4ForConditionalGeneration.__name__)"
 
 FROM gemma-base
-COPY chat_template.jinja patch_tool_index.py patch_rope.py launch.py /opt/gemma4/
-RUN python3 /opt/gemma4/patch_tool_index.py && python3 /opt/gemma4/patch_rope.py
+COPY chat_template.jinja patch_tool_index.py patch_rope.py patch_responses.py launch.py /opt/gemma4/
+RUN python3 /opt/gemma4/patch_tool_index.py && python3 /opt/gemma4/patch_rope.py && python3 /opt/gemma4/patch_responses.py
 ENTRYPOINT ["python3", "/opt/gemma4/launch.py"]

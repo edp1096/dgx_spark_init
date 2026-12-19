@@ -473,3 +473,71 @@ func TestLargeNativeVideoUsesFrames(t *testing.T) {
 		t.Fatalf("unexpected large-video payload %s", b)
 	}
 }
+
+func TestTensorFoldVideoLimit(t *testing.T) {
+	for _, tc := range []struct {
+		model  string
+		size   int64
+		frames bool
+	}{
+		{"qwen3.8-tensorfold", 16 << 20, false},
+		{"qwen3.8-tensorfold", 16<<20 + 1, true},
+		{"qwen3.8-tensorfold", 38559620, true},
+		{"qwen3.8-vllm", 38559620, false},
+	} {
+		if useVideoFrames(tc.model, "native", tc.size) != tc.frames {
+			t.Errorf("unexpected frame selection for %+v", tc)
+		}
+	}
+}
+
+func TestTensorFoldLargeVideoNegotiation(t *testing.T) {
+	store, _ := media.New(t.TempDir() + "/chat.db")
+	item, err := store.SaveAttachment(testFileHeader(t, "clip.mp4", "video/mp4", append([]byte{0, 0, 0, 12}, []byte("ftypisomvideo")...)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item.Size = 38559620 // Size from the 720p import. Keep the fixture tiny.
+	for _, test := range []struct {
+		caps, mode string
+		native     bool
+	}{
+		{`{"video_max_mib":128,"request_max_mib":256}`, "native", true},
+		{`{"video_max_mib":128,"request_max_mib":32}`, "native", false},
+		{`{"ok":true}`, "native", false},
+		{`{"video_max_mib":128,"request_max_mib":256}`, "frames", false},
+	} {
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/health":
+				w.Write([]byte(test.caps))
+			case "/v1/video/frames":
+				jpeg.Encode(w, image.NewRGBA(image.Rect(0, 0, 16, 8)), nil)
+			default:
+				t.Errorf("unexpected request %s", r.URL.Path)
+			}
+		}))
+		cfg := config.Config{Model: config.ModelConfig{ModelType: "qwen3.8-tensorfold", Endpoint: api.URL}, ASR: config.ASRConfig{FFmpegEndpoint: api.URL}}
+		ctx := context.WithValue(context.Background(), videoInputModeKey{}, test.mode)
+		s := &Server{media: store}
+		msgs, err := s.llmMessages(ctx, []db.Message{{Role: "user", Content: "요약", Attachments: []db.Attachment{item}}}, cfg)
+		api.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, _ := json.Marshal(msgs)
+		if bytes.Contains(data, []byte("video_url")) != test.native || bytes.Contains(data, []byte("image_url")) == test.native {
+			t.Fatalf("bad delivery mode for %+v", test)
+		}
+	}
+}
+
+func TestDeepSeekVideoPayloadBudget(t *testing.T) {
+	m := config.ModelConfig{ModelType: "deepseek-v4", DefaultModel: "DeepSeek-V4.1-Flash-TF"}
+	for _, n := range []int64{38559620, 64 << 20, 65 << 20, 112 << 20, 112<<20 + 1, 128 << 20} {
+		frames := !supportsLargeVideo(context.Background(), m, n) && useVideoFrames(m.ModelType, m.VideoInputMode(), n)
+		if frames != (n > 112<<20) {
+			t.Errorf("size %d frames %t", n, frames)
+		}
+	}
+}

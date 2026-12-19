@@ -296,7 +296,7 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 			return err
 		}
 	}
-	if component.ServiceRole() == "ssh" || component.ServiceRole() == "embedding" || component.ServiceRole() == "digitizer" {
+	if component.ServiceRole() == "media" || component.ServiceRole() == "ssh" || component.ServiceRole() == "embedding" || component.ServiceRole() == "digitizer" {
 		ids, idErr := executeHost(ctx, host, nil, "sh", "-c", "printf '%s:%s' \"$(id -u)\" \"$(id -g)\"")
 		if idErr != nil {
 			return idErr
@@ -375,6 +375,15 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 			if _, err := executeHost(ctx, host, nil, "docker", "compose", "-p", "sparktalk-"+component.ID, "-f", configPath, "build", "runtime"); err != nil {
 				return fmt.Errorf("build embedded runtime: %w", err)
 			}
+		}
+	}
+	if component.ComposeAsset == "compose.extra-media.yaml" {
+		script, err := assets.ReadFile("assets/support-services/scripts/prepare-media-bin.sh")
+		if err != nil {
+			return err
+		}
+		if _, err := executeHost(ctx, host, script, "sh", "-s", "--", filepath.Join(dataDir, "extra", "media", "bin"), service["image"].(string)); err != nil {
+			return fmt.Errorf("prepare yt-dlp directory: %w", err)
 		}
 	}
 	token, _ := ctx.Value(preparationTokenKey{}).(string)

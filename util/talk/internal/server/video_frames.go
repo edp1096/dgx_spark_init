@@ -12,8 +12,27 @@ import (
 	"strings"
 	"time"
 
+	"sparktalk/internal/config"
 	"sparktalk/internal/db"
+	"sparktalk/internal/llm"
+	"sparktalk/internal/media"
 )
+
+func supportsLargeVideo(ctx context.Context, m config.ModelConfig, size int64) bool {
+	// Mia vision accepts a 160 MiB JSON body. Reserve over 10 MiB for
+	// transcript, history and tools after base64 expansion of the clip.
+	if m.TensorFoldDeepSeekVideo() {
+		return size > media.MaxInlineBytes && size <= 112<<20
+	}
+	return m.ModelType == "qwen3.8-tensorfold" && size > 16<<20 && size <= media.MaxExtendedVideoBytes && llm.LargeVideoEnabled(ctx, m.Endpoint)
+}
+
+func useVideoFrames(modelType, mode string, size int64) bool {
+	// TensorFold caps each decoded video file at 16 MiB before sampling.
+	// Base64 also expands the file inside its 32 MiB HTTP body limit.
+	return mode == "frames" || size > media.MaxInlineBytes ||
+		(modelType == "qwen3.8-tensorfold" && size > 16<<20)
+}
 
 func (s *Server) videoFrameSheet(ctx context.Context, item db.Attachment, endpoint string) (output []byte, duration string, resultErr error) {
 	release, err := s.acquireWorkload(ctx, "extra-media")

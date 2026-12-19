@@ -33,3 +33,23 @@ func TestResidentEmbeddingBootstrapsBeforeTTSOnSameHost(t *testing.T) {
 		t.Fatal("unrelated host changed normal startup order", order)
 	}
 }
+
+func TestSCLoadsResidentCUDAWorkersBeforeNG6(t *testing.T) {
+	c, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := c.Bundle("qwen38fn_exl3")
+	binding := b.Bindings[b.ID]
+	binding.RuntimeOptions = &map[string]string{"MODEL_VARIANT": qwenEXL3SC}
+	b.Bindings[b.ID] = binding
+	c.byBundle[b.ID] = b
+	order := c.startupOrder(c.StartBundleMembers(b))
+	pos := map[string]int{}
+	for i, id := range order {
+		pos[id] = i
+	}
+	if !(pos["qwim-mmh3"] < pos["nemotron-asr"] && pos["nemotron-asr"] < pos["extra-embedding"] && pos["extra-embedding"] < pos["qwen3-tts"] && pos["qwen3-tts"] < pos[b.ID]) {
+		t.Fatal(order)
+	}
+}

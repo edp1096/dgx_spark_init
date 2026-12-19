@@ -63,6 +63,9 @@
   let runtimeBusy = false;
   let sessionRuns = {};
   let messagePane;
+  import { createYtdlpCheck } from './lib/media-runtime.js';
+  const checkYtdlp = createYtdlpCheck();
+  let mediaUpdate = null;
   let messageList;
   let sidebarOpen = true;
   let mobileViewport = false;
@@ -758,6 +761,7 @@
     ];
     const replyIndex = chatMessages.length - 1;
     const run = startSessionRun(sessionId, chatMessages, replyIndex);
+    run.sent = true;
     await scrollBottom(true);
     try {
       await streamChat(sessionId, content, attachments, selectedModel, reasoningEffort, webToolsEnabled, run.controller.signal,
@@ -987,6 +991,15 @@
     }
     chatController.finish(sessionId, run);
     const reply = chatController.getMessages(sessionId)?.[run.retryingIndex];
+    if ((run.completed || (run.sent && reply?.status === 'failed')) && activeId === sessionId) {
+      mediaUpdate = null;
+      const check = checkYtdlp(run, reply);
+      if (check) check.catch(() => ({ failed: true })).then(status => {
+        if (chatRecoveryDisposed || activeId !== sessionId || chatController.isRunning(sessionId) ||
+            chatController.getMessages(sessionId)?.[run.retryingIndex] !== reply) return;
+        if (status.failed || status.update_available) mediaUpdate = { reply, status };
+      });
+    }
     if (canAutoPlay && !run.speechSession && reply?.role === 'assistant' && reply.content) {
       speakReply(reply);
     }
@@ -1403,6 +1416,7 @@
     </div>
     <MessageList
       bind:this={messageList}
+      {mediaUpdate}
       {messages}
       {messageSessionId}
       {running}

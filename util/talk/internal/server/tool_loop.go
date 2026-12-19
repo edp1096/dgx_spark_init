@@ -159,7 +159,9 @@ func runCompletionLoopForSessionWithMedia(
 		}
 	}
 	var plan *routePlan
-	if !inStage && ctx.Value(steeringContinuationKey{}) != true && len(turnFrom(ctx).appliedInputs()) == 0 {
+	if inStage {
+		plan = stageRoute(toolConfig.Selection, stage, registry)
+	} else if ctx.Value(steeringContinuationKey{}) != true && len(turnFrom(ctx).appliedInputs()) == 0 {
 		if run, ok := ctx.Value(contextRunKey{}).(*contextRun); ok {
 			plan = run.state.ToolSelection
 		} else {
@@ -414,7 +416,7 @@ func runCompletionLoopForSessionWithMedia(
 			// with the full schema rather than dispatching guessed arguments.
 			retry := false
 			for _, call := range result.ToolCalls {
-				if registry.handlers[call.Function.Name] == nil && call.Function.Name != "workflow_start" {
+				if registry.handlers[call.Function.Name] == nil && call.Function.Name != "workflow_start" && !(inStage && call.Function.Name == "workflow_report") {
 					if original.handlers[call.Function.Name] == nil {
 						return completionResult{ToolTrace: trace}, fmt.Errorf("사용할 수 없는 도구입니다: %s", call.Function.Name)
 					}
@@ -649,7 +651,7 @@ func runCompletionLoopForSessionWithMedia(
 		}
 		if filtered {
 			for _, call := range result.ToolCalls {
-				if call.Function.Name == "skill_view" {
+				if call.Function.Name == "skill_view" && !registry.coversSkill(call.Function.Arguments) {
 					conversation = expand(conversation)
 					break
 				}
@@ -692,6 +694,9 @@ func retainLatestVideoInput(messages []llm.Message) []llm.Message {
 			filtered[left], filtered[right] = filtered[right], filtered[left]
 		}
 		out[messageIndex].Content = filtered
+		if out[messageIndex].VideoFrames {
+			keptVideo = true
+		}
 	}
 	return out
 }
