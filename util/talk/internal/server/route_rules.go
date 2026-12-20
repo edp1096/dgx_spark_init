@@ -39,7 +39,7 @@ func routeRules(text string) ([]string, bool) {
 		{"history", []string{"지난 대화", "예전 대화", "이전 대화", "비교 대화", "채팅 기록", "지난번 대화", "previous chat", "conversation history"}},
 		{"document", []string{"문서", "프레젠테이션", "발표 자료", "보고서", "워드로", "워드 파일", "엑셀", "파워포인트", "스프레드시트", "파일로", "추출", "pdf", "docx", "xlsx", "epub", "pptx", "ocr", "document", "spreadsheet", "word file", "excel", "powerpoint"}},
 		{"code", []string{"프로젝트", "코드", "파이썬", "코딩", "데스크톱 앱", "데스크탑 앱", "웹 앱", "웹앱", "html", "소스 파일", "python", "source code", "project"}},
-		{"media", []string{"이미지", "영상", "쇼츠", "음성", "음악", "작곡", "그려", "그림", "노래", "사진", "목소리", "더빙", "참조 구간", "나레이션", "video", "image", "shorts", "music", "voice", "tts"}},
+		{"media", []string{"이미지", "영상", "쇼츠", "음성", "음악", "루핑", "루프", "크로스페이드", "이음매", "bgm", "music loop", "crossfade", "작곡", "그려", "그림", "노래", "사진", "목소리", "더빙", "참조 구간", "나레이션", "video", "image", "shorts", "music", "voice", "tts"}},
 		{"memory", []string{"기억해", "기억에서", "기억을", "저장된 기억", "remember", "forget"}},
 		{"ssh", []string{"ssh", "등록 서버", "등록된 서버", "원격 서버", "서버에서", "서버 상태", "remote server"}},
 		{"knowledge", []string{"지식", "라이브러리", "knowledge base"}},

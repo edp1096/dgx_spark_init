@@ -32,6 +32,23 @@ func (s *Server) extractDocumentAttachment(ctx context.Context, item db.Attachme
 	if err := ctx.Err(); err != nil {
 		return media.DocumentCache{}, err
 	}
+	if hancomFormat(item) == "hwp" {
+		source, err := s.hancomRequest(ctx, item, "inspect", "", nil)
+		if err != nil {
+			return media.DocumentCache{}, err
+		}
+		var lines []string
+		for _, seg := range source.Segments {
+			if seg.Text != "" {
+				lines = append(lines, seg.Text)
+			}
+		}
+		cached := media.DocumentCache{Fingerprint: documentExtractionFingerprint, Text: strings.Join(lines, "\n"), PageCount: source.PageCount}
+		if cached.Text == "" {
+			return media.DocumentCache{}, fmt.Errorf("읽을 수 있는 한글 본문이 없습니다")
+		}
+		return cached, s.media.SaveDocument(item.ID, cached)
+	}
 	file, err := s.media.Open(item)
 	if err != nil {
 		return media.DocumentCache{}, fmt.Errorf("open document %s: %w", item.Name, err)

@@ -12,7 +12,7 @@ import (
 // Match exact names only. Unclassified tools (including plugins) stay available.
 var routeFamilies = map[string][]string{
 	"web":        {"web_search", "web_fetch", "web_collect"},
-	"media":      {"image_generate", "image_capabilities", "video_generate", "media_import", "clip_produce", "clip_manage", "shorts_generate", "shorts_assets", "shorts_manage", "shorts_project", "shorts_templates", "shorts_voices", "voice_tools", "music_generate"},
+	"media":      {"image_generate", "image_capabilities", "video_generate", "media_import", "clip_produce", "clip_manage", "shorts_generate", "shorts_assets", "shorts_manage", "shorts_project", "shorts_templates", "shorts_voices", "voice_tools", "music_generate", "music_loop"},
 	"document":   {"document_task", "document_extract", "document_generate"},
 	"history":    {"conversation_search", "conversation_read"},
 	"code":       {"code_project"},
@@ -276,6 +276,9 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 	if explicitAvatarChange(text) {
 		selected["session"] = true
 		selected["attachment"] = true
+	}
+	if hancomAction(text) != "" {
+		selected["document"] = true
 	}
 	if selected["media"] || selected["document"] || selected["code"] || selected["ssh"] || selected["knowledge"] {
 		selected["attachment"] = true

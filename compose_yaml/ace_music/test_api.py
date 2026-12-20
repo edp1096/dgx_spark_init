@@ -13,6 +13,20 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
         api.backend = "ace-music"
         self.payload = api.Generation(prompt="gentle solo piano")
 
+    async def test_progress_is_scoped_and_redacted(self):
+        self.addCleanup(setattr, api, "progress_id", "")
+        api.progress_id, api.progress_seq, api.progress_event = "a"*32, 0, {}
+        data = dict(stage="vae", decodedFrames=768, targetFrames=1500, percent=71, prompt="private")
+        api.update_progress(data)
+        api.update_progress(data)
+        result = await api.progress(api.progress_id)
+        self.assertEqual(result["next"], 1)
+        self.assertEqual(result["events"][0]["step"], 71)
+        self.assertIn("768/1500", result["events"][0]["detail"])
+        self.assertNotIn("private", str(result))
+        self.assertFalse((await api.progress("b"*32))["events"])
+        self.assertFalse((await api.progress(api.progress_id, 1))["events"])
+
     def test_only_flash_is_advertised(self):
         self.assertEqual(api.Generation.model_json_schema()["properties"]["model"]["const"], self.payload.model)
         self.assertEqual(self.payload.model, "ace-music-v1-flash")

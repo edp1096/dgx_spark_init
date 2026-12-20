@@ -91,7 +91,7 @@ func (s *Server) sshHost(w http.ResponseWriter, r *http.Request) {
 	target := supportssh.Target{Host: host.Hostname, Port: host.Port, User: host.Username, KeyID: host.KeyID}
 	switch parts[1] {
 	case "test":
-		if err := s.sshSnapshot().Check(r.Context(), target); err != nil {
+		if err := s.checkSSHHost(r.Context(), target); err != nil {
 			writeExtraError(w, err)
 			return
 		}

@@ -23,6 +23,7 @@ test('recognizes file drags without depending on a file input change event', () 
 });
 
 test('classifies attachments and limits inline video previews to browser-friendly formats', () => {
+  assert.equal(isSupportedAttachmentFile({ name: 'report.hwp', type: '' }), true);
   assert.equal(attachmentKind({ name: 'report.hwp', mime: 'application/x-hwp' }), 'document');
   assert.equal(attachmentKind({ name: 'report.hwpx', mime: 'application/vnd.hancom.hwpx' }), 'document');
   assert.equal(attachmentKind({ name: 'voice.ogg', mime: 'audio/ogg' }), 'audio');

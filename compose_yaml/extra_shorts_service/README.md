@@ -25,3 +25,9 @@
 영상 합성에는 [HyperFrames](https://github.com/heygen-com/hyperframes), [Manim](https://github.com/ManimCommunity/manim), [Lottie](https://github.com/airbnb/lottie-web)를 사용합니다. [Fish Drama3](https://huggingface.co/fishaudio/drama-3)를 상업적으로 이용할 때는 [Community License](https://huggingface.co/fishaudio/drama-3/blob/main/LICENSE)의 매출 기준과 호스팅 조건을 확인하세요.
 
 Built with Fish Audio.
+
+## 음악과 컷 편집
+
+생성한 BGM을 분석해 24fps 기준 4프레임 이내의 가까운 박자에 컷을 맞춥니다. 박자가 불분명하면 원래 타이밍을 유지합니다. 음성만 바꾸는 작업은 기존 컷을 유지합니다. 내레이션이 있는 장면에서는 음성 사이의 여유 구간만 사용합니다. 연속 영상의 경계에서 같은 프레임이 확인되면 다음 컷에서 한 장을 건너뛰고 총 길이를 유지합니다.
+
+박자 분석, 연속 컷과 대본 끝 검사에는 [Imagination Studio](https://github.com/Keys-Wasserman/Imagination-Studio-by-keys-Wasserman/tree/c705104dbfcd9ab5ce9af4a436c051578c133454)의 알고리즘을 수정해 적용했습니다. 원저자는 Keys (github.com/drowzeys)와 Sam Wasserman / Wasserman Productions (wassermanproductions.com)입니다. [Apache 2.0](LICENSE-Imagination-Studio)과 [원본 고지](NOTICE-Imagination-Studio)를 포함합니다.

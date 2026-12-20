@@ -27,7 +27,7 @@ var documentOutputFormat = regexp.MustCompile(`(?i)\b(docx|pdf|hwpx|hwp)\s*(?:ыб
 
 func documentContainerName(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {
-	case ".epub", ".docx", ".odt", ".hwpx":
+	case ".epub", ".docx", ".odt", ".hwp", ".hwpx":
 		return true
 	}
 	return false

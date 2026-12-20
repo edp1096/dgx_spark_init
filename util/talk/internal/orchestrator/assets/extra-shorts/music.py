@@ -257,3 +257,65 @@ def prepare(project, plan, folder, parent, duration, bridge):
               "bgm_sha256": _sha256(folder / "bgm.wav")}
     _save(folder / "music.json", record)
     return record
+
+
+# Adapted from Imagination Studio app/beats.py (Apache-2.0, NOTICE-Imagination-Studio).
+# The final PCM mix has already been clipped to the requested duration.
+def beat_times(path):
+    """Measure beat times without loading a model or trusting the requested BPM."""
+    try:
+        pcm = subprocess.check_output([
+            "ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-t", "120",
+            "-ar", "22050", "-ac", "1", "-f", "f32le", "-"], timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    audio = np.frombuffer(pcm, dtype="<f4")
+    if len(audio) < 22050*3 or not np.isfinite(audio).all() or np.max(np.abs(audio)) < .001:
+        return []
+    # Positive spectral flux across logarithmically spaced frequency bands.
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(audio, 512), 1024)[::256]
+    window = np.hanning(1024).astype(np.float32)
+    edges = np.unique(np.geomspace(1, 510, 44).astype(int))
+    levels = np.empty((len(frames), len(edges)), dtype=np.float32)
+    for i in range(0, len(frames), 512):
+        chunk = frames[i:i+512] * window
+        power = np.abs(np.fft.rfft(chunk))**2
+        levels[i:i+len(chunk)] = np.add.reduceat(power, edges, axis=1)
+    levels = np.log(np.maximum(levels, levels.max()*1e-7 + 1e-12))
+    flux = np.maximum(0, np.diff(levels, axis=0)).sum(axis=1)
+    flux -= flux.mean()
+    energy = float(flux @ flux)
+    if energy < 1e-6:
+        return []
+    # Score both the beat and the bar. Reject weakly periodic sound.
+    hz = 22050/256
+    spectrum = np.fft.rfft(flux, n=2*len(flux))
+    ac = np.fft.irfft(np.abs(spectrum)**2) / energy
+    kernel = np.exp(-.5*(np.arange(-4,5)/1.5)**2)
+    ac = np.convolve(ac, kernel/kernel.sum(), mode="same")
+    lags = np.arange(hz*.30, hz, .1)
+    score = np.interp(lags, np.arange(len(ac)), ac) + .45*np.interp(4*lags, np.arange(len(ac)), ac, right=0)
+    best = int(np.argmax(score * np.exp(-.25*np.log2(lags/(hz*.5))**2)))
+    if score[best] < .15:
+        return []
+    # Follow local attacks with a penalty for drifting off tempo.
+    period = lags[best]
+    gaps = np.arange(round(period*.65), round(period*1.4)+1)
+    penalty = 100*np.log(gaps/period)**2
+    strengths = flux / flux.std()
+    scores = strengths.copy()
+    back = np.full(len(scores), -1)
+    for j in range(gaps[0], len(scores)):
+        prev = scores[max(0,j-gaps[-1]):j-gaps[0]+1][::-1]
+        options = prev - penalty[:len(prev)]
+        k = int(options.argmax())
+        if options[k] > 0:
+            scores[j] += options[k]
+            back[j] = j - gaps[k]
+    j = int(scores.argmax())
+    times = []
+    while j >= 0:
+        if strengths[j] > .25:
+            times.append(round(float(j+1)/hz, 4))
+        j = back[j]
+    return times[::-1] if len(times) >= 4 else []

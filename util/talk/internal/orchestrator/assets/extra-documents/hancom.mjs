@@ -1,3 +1,4 @@
+import {exportHwpx} from './hwpx-validation.mjs';
 import {isExtended} from './blocks.mjs';
 import {populateHancom} from './hancom-rich.mjs';
 import fs from 'node:fs/promises';
@@ -6,7 +7,7 @@ import JSZip from 'jszip';
 import init,{HwpDocument} from '@rhwp/core';
 import {imageSize} from './document-images.mjs';
 let initialized;
-function ready(){return initialized??=fs.readFile(new URL('./node_modules/@rhwp/core/rhwp_bg.wasm',import.meta.url)).then(bytes=>init({module_or_path:bytes}));}
+export function ready(){return initialized??=fs.readFile(new URL('./node_modules/@rhwp/core/rhwp_bg.wasm',import.meta.url)).then(bytes=>init({module_or_path:bytes}));}
 function ok(raw){const value=JSON.parse(raw);if(value.ok===false)throw Error(value.error||value.message||'Hancom document operation failed');return value;}
 export async function renderHancom(input,dir){
  await ready();const doc=HwpDocument.createEmpty();
@@ -83,8 +84,7 @@ export async function renderHancom(input,dir){
      zip.file(name,xml.replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g,''));
     }
    }
-   zip.file('mimetype',await zip.file('mimetype').async('string'),{compression:'STORE'});
-   bytes=await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
+   bytes=await exportHwpx(zip);
   }
   if(!bytes.length||bytes.length>24*1024*1024)throw Error('Invalid Hancom document size');
   const restored=new HwpDocument(bytes);

@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import tempfile
@@ -62,11 +63,48 @@ async def lifecycle(operation: str):
     return {"status": "ok"}
 
 
+# Single-flight worker. Retain only the last request's counters for the final poll.
+progress_id = ""
+progress_event = {}
+progress_seq = 0
+
+
+def update_progress(data):
+    global progress_event, progress_seq
+    stage = data["stage"]
+    label = {"plan": "곡 구성 설계", "abc": "악보 생성", "loading": "음악 엔진 준비", "composing": "음악 생성", "lm": "음악 토큰 생성",
+             "dit": "음악 합성", "vae": "오디오 디코딩", "export": "WAV 출력",
+             "mastering": "길이·음량 조정", "quality": "음질 검사",
+             "save": "음악 파일 전송", "failed": "음악 생성 실패"}[stage]
+    if stage == "vae" and data.get("targetFrames"):
+        label += f" {data.get('decodedFrames', 0)}/{data['targetFrames']}프레임"
+    elif stage in ("lm", "composing") and data.get("targetTokens"):
+        label += f" {data.get('generatedTokens', 0)}/{data['targetTokens']}토큰"
+    event = dict(kind="music", stage=stage, detail=label, event="failed" if stage == "failed" else "progress")
+    if "percent" in data:
+        event.update(step=min(100, data["percent"]), total=100)
+    if progress_event != event:
+        progress_event = event
+        progress_seq += 1
+
+
+@app.get("/v1/runtime/progress/{key}")
+async def progress(key: str, after: int = 0):
+    if not progress_id or key != progress_id:
+        return {"next": 0, "events": []}
+    return {"next": progress_seq, "events": [progress_event] if after < progress_seq else []}
+
+
 @app.post("/v1/music/generate")
 async def generate(payload: Generation, request: Request):
     global busy, last_used
     if busy or quiescing:
         raise HTTPException(409, "Music worker is busy or quiescing")
+    global progress_id, progress_event, progress_seq
+    key = request.headers.get("X-SparkTalk-Request-ID", "") if isinstance(request, Request) else ""
+    progress_id = key if re.fullmatch("[a-f0-9]{32}", key) else ""
+    progress_event, progress_seq = {}, 0
+    update_progress({"stage": "loading"})
     busy = True
     process = None
     try:
@@ -79,6 +117,9 @@ async def generate(payload: Generation, request: Request):
                     stdout=log, stderr=log, start_new_session=True)
                 started = time.monotonic()
                 while process.returncode is None:
+                    if progress_id:
+                        with suppress(FileNotFoundError, json.JSONDecodeError, KeyError):
+                            update_progress(json.loads((folder / "progress.json").read_text()))
                     if await request.is_disconnected():
                         raise HTTPException(499, "Client disconnected")
                     if time.monotonic() - started > 1800:
@@ -94,8 +135,12 @@ async def generate(payload: Generation, request: Request):
                         raise HTTPException(502, "MUSIC_QUALITY_REJECTED " + last.partition(": ")[2][:200])
                     raise HTTPException(502, "Music generation failed: " + error)
             metadata = json.loads((folder / "music.json").read_text())
+            update_progress({"stage": "save"})
             return {"audio": base64.b64encode((folder / "music.wav").read_bytes()).decode(),
                     "mime_type": "audio/wav", "metadata": metadata}
+    except Exception:
+        update_progress({"stage": "failed"})
+        raise
     finally:
         if process is not None and process.returncode is None:
             with suppress(ProcessLookupError):

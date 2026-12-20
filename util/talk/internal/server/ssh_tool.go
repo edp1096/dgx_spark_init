@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"syscall"
 
 	"sparktalk/internal/db"
 	"sparktalk/internal/llm"
@@ -71,7 +72,7 @@ func (s *Server) authorizeSSHTool(ctx context.Context, sessionID string, call ll
 	}
 	target := supportssh.Target{Host: host.Hostname, Port: host.Port, User: host.Username, KeyID: host.KeyID}
 	var untrustedHostKey *supportssh.HostKey
-	if err := s.sshSnapshot().Check(ctx, target); err != nil {
+	if err := s.checkSSHHost(ctx, target); err != nil {
 		var apiErr *supportssh.HTTPError
 		if errors.As(err, &apiErr) && apiErr.Status == 409 && apiErr.HostKey != nil {
 			untrustedHostKey = apiErr.HostKey
@@ -124,4 +125,26 @@ func (s *Server) authorizeSSHTool(ctx context.Context, sessionID string, call ll
 	}
 
 	return host, nil
+}
+
+// Retry only the preflight. Never replay commands, downloads or trust decisions.
+func (s *Server) checkSSHHost(ctx context.Context, target supportssh.Target) error {
+	cfg, _ := s.snapshot()
+	managed := s.runtime != nil && cfg.Runtime.Mode == "managed"
+	if managed && !cfg.SupportEnabled("ssh") {
+		return errors.New("현재 세트에서 Extra SSH가 비활성화되어 있습니다")
+	}
+	client := s.sshSnapshot()
+	err := client.Check(ctx, target)
+	if !managed || !errors.Is(err, syscall.ECONNREFUSED) || ctx.Err() != nil {
+		return err
+	}
+	bundle := cfg.Runtime.ActiveBundle
+	if bundle == "" {
+		bundle = cfg.Runtime.Bundle
+	}
+	if startErr := s.runtime.EnsureSSHWorker(ctx, bundle, cfg.Extra.SSHEndpoint); startErr != nil {
+		return fmt.Errorf("Extra SSH 자동 시작 실패: %w", startErr)
+	}
+	return client.Check(ctx, target)
 }

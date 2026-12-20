@@ -26,6 +26,9 @@ type generationProgress struct {
 }
 
 func (p generationProgress) label() string {
+	if p.Kind == "music" && p.Detail != "" {
+		return p.Detail
+	}
 	if p.Event == "idle" {
 		return "생성 파일 준비 완료"
 	}
@@ -81,7 +84,7 @@ func startGenerationProgress(ctx context.Context, endpoint, callID, kind string,
 					scope = "현재 단계"
 				}
 				text += fmt.Sprintf(" · %s 예상 %s 남음", scope, progressDuration(*p.ETA))
-			} else if p.Event != "idle" && p.Event != "failed" {
+			} else if kind != "music" && p.Event != "idle" && p.Event != "failed" {
 				text += " · 예상 시간 계산 중"
 			}
 			payload["delta"] = text + "\n"
@@ -111,8 +114,8 @@ func startGenerationProgress(ctx context.Context, endpoint, callID, kind string,
 			return
 		}
 		for _, p := range batch.Events {
+			report(p, kind != "music" || current.Stage != p.Stage)
 			current = p
-			report(p, true)
 		}
 		cursor = batch.Next
 	}

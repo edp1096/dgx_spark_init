@@ -30,8 +30,8 @@
     "description": "HWP·오피스·PDF 생성",
     "port": 8696,
     "internal_port": 8696,
-    "image": "sparktalk-extra-documents:0.5.7",
-    "version": "0.5.7",
+    "image": "ghcr.io/edp1096/sparktalk-extra-documents:0.5.9",
+    "version": "0.5.9",
     "build_asset": "extra-documents",
     "dockerfile": "Dockerfile"
   },
@@ -66,8 +66,8 @@
     "description": "대본·음성·애니메이션 세로 영상",
     "port": 8725,
     "internal_port": 8725,
-    "image": "sparktalk-extra-shorts:0.4.14",
-    "version": "0.4.14",
+    "image": "ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.22",
+    "version": "0.4.22",
     "build_asset": "extra-shorts",
     "dockerfile": "Dockerfile"
   },
@@ -78,7 +78,7 @@
     "description": "태그를 보존하는 쇼츠 음성 합성",
     "port": 8726,
     "internal_port": 8726,
-    "image": "sparktalk-fish-drama3:0.5.0",
+    "image": "ghcr.io/edp1096/dgx_spark_init/extra-fish:0.5.0",
     "version": "0.5.0",
     "build_asset": "extra-fish",
     "dockerfile": "Dockerfile"
@@ -90,8 +90,8 @@
     "description": "배경음악·가사 기반 보컬곡 생성",
     "port": 8727,
     "internal_port": 8727,
-    "image": "sparktalk-music-ace:1.1.0",
-    "version": "1.1.0",
+    "image": "ghcr.io/edp1096/dgx_spark_init/extra-music-ace:1.1.1",
+    "version": "1.1.1",
     "build_asset": "music-studio",
     "dockerfile": "Dockerfile.ace"
   },

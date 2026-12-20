@@ -16,7 +16,7 @@ services:
                 - -e
                 - fetch('http://127.0.0.1:8696/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))
             timeout: 5s
-        image: sparktalk-extra-documents:0.5.7
+        image: ghcr.io/edp1096/sparktalk-extra-documents:0.5.9
         init: true
         mem_limit: 2g
         memswap_limit: 2g
@@ -24,6 +24,7 @@ services:
         pids_limit: 128
         ports:
             - ${BIND_ADDRESS:-127.0.0.1}:${PORT:-8696}:8696
+        pull_policy: missing
         read_only: true
         restart: unless-stopped
         security_opt:

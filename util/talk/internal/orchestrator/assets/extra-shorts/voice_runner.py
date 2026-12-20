@@ -73,7 +73,7 @@ def generate(job,request,root,voice,reference_pending,check,stage):
     model_input=speech.directed_text(text,request.instructions if request.action=='generate' else '')
     expected=speech.spoken_text(text)
     continuous=request.continuous or request.action=='prepare'
-    fingerprint=hashlib.sha256(json.dumps({'model':fish_runtime.MODEL,'voice':voice['id'],'revision':voice['revision'],'reference':voice['reference_sha256'],'transcript':voice.get('reference_text_sha256'),'input':model_input,'policy':'native-tags-v1',**({'continuous':True} if continuous else {})},sort_keys=True).encode()).hexdigest()
+    fingerprint=hashlib.sha256(json.dumps({'model':fish_runtime.MODEL,'voice':voice['id'],'revision':voice['revision'],'reference':voice['reference_sha256'],'transcript':voice.get('reference_text_sha256'),'input':model_input,'policy':'native-tags-endings-v2',**({'continuous':True} if continuous else {})},sort_keys=True).encode()).hexdigest()
     final=read(root/'generation.json')
     if final and final.get('fingerprint')==fingerprint and (root/final['file']).is_file() and digest(root/final['file'])==final['sha256']:
         return final
@@ -82,7 +82,7 @@ def generate(job,request,root,voice,reference_pending,check,stage):
         meta_path=root/f'attempt-{attempt}.json';data=read(meta_path)
         wav_path=root/f'rejected-{attempt}.wav'
         if not data or data.get('fingerprint')!=fingerprint or not wav_path.is_file() or digest(wav_path)!=data.get('sha256'):
-            response=bridge('/api/shorts/speech',{'session_id':job['session_id'],'job_id':job['id'],'texts':[model_input],
+            response=bridge('/api/shorts/speech',{'session_id':job['session_id'],'job_id':job['id'],'texts':[model_input],'speech_seed':42+(attempt-1)*100000,
                              'voice':{'preset':voice['id'],'reference_revision':voice['revision'],'preparing_reference':reference_pending,'sentence_pause':.18,'continuous':continuous}})
             fish_runtime.check_model(response)
             if response.get('voice_preset')!=voice['id'] or response.get('reference_sha256')!=voice['reference_sha256']:
@@ -100,7 +100,7 @@ def generate(job,request,root,voice,reference_pending,check,stage):
             # Quiet speech can be missed while the louder prefix is recognized.
             # Check a cropped tail independently, then compare the unprompted
             # combined transcript. Never change the delivered waveform.
-            if not validation['passed'] and recognized.get('words'):
+            if not validation['passed'] and validation.get('ending_issue') != 'repeated_ending' and recognized.get('words'):
                 diagnostics=[]
                 with wave.open(str(wav_path)) as wav:rate=wav.getframerate();pcm=np.frombuffer(wav.readframes(wav.getnframes()),dtype='<i2').astype(np.float64)/32768
                 cuts=[]

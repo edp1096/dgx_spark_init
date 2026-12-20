@@ -370,3 +370,41 @@ func TestColdWorkloadUsesConfiguredImmediateReserve(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWorkloadTransientPressureKeepsIdleServices(t *testing.T) {
+	c := workloadTestController(t)
+	marker := os.Getenv("WORKLOAD_TEST_STATE")
+	if err := os.WriteFile(marker, []byte("running"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	probes := 0
+	c.memoryProbe = func() SystemMemory {
+		probes++
+		if probes == 1 {
+			return SystemMemory{AvailableGiB: 1, FreeGiB: 1}
+		}
+		return SystemMemory{AvailableGiB: 120, FreeGiB: 110}
+	}
+	release, err := c.AcquireWorkload(context.Background(), "flash-next", "flux2", 1.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if probes < 2 {
+		t.Fatal("memory pressure was not rechecked")
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal("idle service stopped on transient pressure")
+	}
+}
+
+func TestWorkloadCancelDuringPressureRecheck(t *testing.T) {
+	c := workloadTestController(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c.memoryProbe = func() SystemMemory { cancel(); return SystemMemory{AvailableGiB: 1, FreeGiB: 1} }
+	release, err := c.AcquireWorkload(ctx, "flash-next", "flux2", 1.5)
+	if !errors.Is(err, context.Canceled) || release != nil {
+		t.Fatalf("unexpected result %v", err)
+	}
+}

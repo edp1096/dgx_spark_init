@@ -130,6 +130,15 @@ def measured_fit(folder, scenes, items, target, voice):
         fit["longest_internal_silence"] = metrics["longest_internal_silence"]
         if fit["longest_internal_silence"] > gap_limit(voice):
             fit["status"] = "gap_too_long"
+            start = metrics["longest_gap_start"]
+            end = start + metrics["longest_internal_silence"]
+            fit["gap_start_seconds"] = start
+            fit["gap_scenes"] = [
+                i for i, span in enumerate(spans)
+                if span["voice_duration"] and
+                min(end, span["voice_start"] + span["voice_duration"]) -
+                max(start, span["voice_start"]) > .04
+            ]
     return fit
 
 

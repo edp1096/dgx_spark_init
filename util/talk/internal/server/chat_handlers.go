@@ -392,6 +392,10 @@ func (s *Server) llmMessages(ctx context.Context, items []db.Message, cfg config
 				continue
 			}
 			if isDocument {
+				if hancomFormat(attachment) != "" && hancomAction(requestText) != "" {
+					textParts = append(textParts, fmt.Sprintf("<document_reference attachment_id=%q filename=%q type=%q>Original stored for Hancom editing.</document_reference>", attachment.ID, attachment.Name, attachment.MIME))
+					continue
+				}
 				if attachment.MIME == "application/pdf" || strings.HasSuffix(strings.ToLower(attachment.Name), ".pdf") || deferDocumentText && attachment.MIME != "application/zip" && !strings.HasSuffix(strings.ToLower(attachment.Name), ".zip") {
 					textParts = append(textParts, fmt.Sprintf("<document_reference attachment_id=%q filename=%q type=%q>Document stored. For translation use document_task with attachments: [attachment_id]; links use urls. The server loads the full source, preserves EPUB reading order and uses PDF OCR only when necessary. For passage questions use attachment_read. No document body has been loaded into this chat request.</document_reference>", attachment.ID, attachment.Name, attachment.MIME))
 					continue

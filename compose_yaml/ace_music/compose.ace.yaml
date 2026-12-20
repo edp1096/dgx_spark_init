@@ -3,7 +3,8 @@ name: music_studio
 
 services:
   runtime:
-    image: sparktalk-music-ace:1.1.0
+    image: ghcr.io/edp1096/dgx_spark_init/extra-music-ace:1.1.1
+    pull_policy: missing
     build:
       context: .
       dockerfile: Dockerfile.ace

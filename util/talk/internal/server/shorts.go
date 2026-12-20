@@ -34,6 +34,7 @@ type shortsScene struct {
 	Manim           json.RawMessage `json:"manim,omitempty"`
 }
 type shortsRequest struct {
+	SpeechSeed       uint32          `json:"speech_seed,omitempty"`
 	VerifiedQuotes   []shortsQuote   `json:"verified_quotes,omitempty"`
 	Narrators        []string        `json:"narrators,omitempty"`
 	SessionID        string          `json:"session_id"`
@@ -380,6 +381,9 @@ func (s *Server) shortsSpeech(ctx context.Context, a shortsRequest) (result any,
 	defer finishWorkload(release, &resultErr)
 	cfg, _ = s.snapshot()
 	payload := map[string]any{"texts": texts}
+	if a.SpeechSeed != 0 {
+		payload["seed"] = a.SpeechSeed
+	}
 	if len(a.Voice) > 0 {
 		payload["voice"] = voice
 	}
@@ -536,6 +540,9 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 	cfg, _ := s.snapshot()
 	if cfg.Runtime.Mode != "managed" {
 		return
+	}
+	if s.media != nil {
+		s.registerMusicLoop(reg)
 	}
 	if cfg.SupportDisabled("fish") {
 		reg.prompts = append(reg.prompts, "This model set excludes Fish speech generation and narrated shorts. Do not claim these are available or use another voice model as a substitute. Explain the current set limitation if requested.")

@@ -3,7 +3,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 case "${1:-help}" in
   setup) docker compose build ;;
-  start) docker compose up -d --build ;;
+  start) docker compose up -d ;;
   stop) docker compose down ;;
   status) docker compose ps ;;
   logs) docker compose logs -f --tail 100 ;;

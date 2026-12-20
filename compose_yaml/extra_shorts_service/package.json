@@ -3,8 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "dependencies": {
-    "hyperframes": "0.8.185",
+    "acorn": "8.15.0",
+    "css-tree": "3.2.1",
     "gsap": "3.15.0",
+    "hyperframes": "0.8.185",
     "lottie-web": "5.13.0"
   }
 }

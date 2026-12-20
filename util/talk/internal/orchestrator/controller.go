@@ -87,6 +87,7 @@ type Snapshot struct {
 }
 
 type Controller struct {
+	sshStartMu     sync.Mutex
 	idleMu         sync.Mutex
 	idleLeases     map[string]*idleWorkloadLease
 	idleDuration   time.Duration

@@ -94,12 +94,14 @@ def analyze(pcm: bytes, rate: int) -> dict:
     active = [value > threshold for value in frame_rms]
     voiced = [index for index, value in enumerate(active) if value]
     first, last = (voiced[0], voiced[-1]) if voiced else (0, 0)
-    run = longest = 0
-    for value in active[first:last + 1]:
+    run = longest = longest_end = 0
+    for index, value in enumerate(active[first:last + 1], first):
         run = 0 if value else run + 1
-        longest = max(longest, run)
+        if run > longest:
+            longest, longest_end = run, index + 1
     duration = len(samples) / rate
     return {"duration_seconds": duration, "longest_internal_silence": longest / 50,
+            "longest_gap_start": (longest_end - longest) / 50,
             "voiced_seconds": len(voiced) / 50, "hit_cap": duration >= 41.7,
             "trailing_silence_seconds": (len(samples) - min(len(samples), (last + 1) * step)) / rate if voiced else duration,
             "activity_threshold_dbfs": 20 * math.log10(threshold / 32768),

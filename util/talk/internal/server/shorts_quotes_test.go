@@ -170,3 +170,26 @@ func TestShortsQuotePublishLinksOnceOutsideVideo(t *testing.T) {
 		t.Error("non-web link")
 	}
 }
+
+func TestQuoteTranslationRequiresFidelity(t *testing.T) {
+	var approved atomic.Bool
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(b), "Independently check fidelity") {
+			streamTestContent(w, fmt.Sprintf(`{"faithful":%t}`, approved.Load()))
+			return
+		}
+		streamTestContent(w, `{"translation":"비가 그치면 길이 다시 보입니다."}`)
+	}))
+	defer model.Close()
+	c := llm.New(model.URL, "test", "", "qwen3.8")
+	q := shortsQuote{Speaker: "한가람", Text: "When the rain stops the road becomes visible again.", URL: "https://un.org/test", SHA256: "hash"}
+	if _, err := translateQuote(context.Background(), c, "test", q); err == nil {
+		t.Fatal("unverified translation")
+	}
+	approved.Store(true)
+	result, err := translateQuote(context.Background(), c, "test", q)
+	if err != nil || result.Original != q.Text || result.Text == q.Text || result.SHA256 != q.SHA256 || !strings.Contains(quoteSourceNote([]shortsQuote{result}), "한국어 번역") {
+		t.Fatal(result, err)
+	}
+}

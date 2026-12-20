@@ -1,3 +1,4 @@
+# Adapted shared-frame handling from Imagination Studio chain.py (Apache-2.0).
 """Assemble independent shots against measured scene lengths, in 24 fps frames."""
 import base64
 import hashlib
@@ -99,6 +100,50 @@ def _insert(scene, ordinal, moving):
     return {"visual":"video" if moving else "image", "image_prompt":prompt, "position":"after"}
 
 
+def align_counts(counts, beats, minimums, locked, offset=0, limits=None):
+    """Move only adjacent boundaries within four frames. No cumulative drift."""
+    candidates = sorted({round((t - offset) * FPS) for t in beats})
+    cursor = 0
+    for i in range(len(counts) - 1):
+        cursor += counts[i]
+        if locked[i] or locked[i + 1]:
+            continue
+        for boundary in sorted(candidates, key=lambda f: abs(f - cursor)):
+            delta = boundary - cursor
+            if not delta or abs(delta) > 4:
+                break
+            left, right = counts[i] + delta, counts[i + 1] - delta
+            if left < minimums[i] or right < minimums[i + 1]:
+                continue
+            if limits and (left > limits[i] or right > limits[i + 1]):
+                continue
+            counts[i:i+2] = [left, right]
+            cursor = boundary
+            break
+
+
+def align_scenes(timeline, beats, lead=0):
+    """Cut inside existing gaps. Keep narration samples and caption times fixed."""
+    for left, right in zip(timeline, timeline[1:]):
+        if any(s.get("duration_seconds") or not s["voice_duration"] for s in (left, right)):
+            continue
+        old = round(right["start"] * FPS)
+        end = right["start"] + right["duration"]
+        latest = right["voice_start"]
+        if right.get("segments"):
+            first_caption = latest + right["segments"][0]["start"] - lead
+            latest = min(latest, max(right["start"], first_caption))
+        for t in sorted(beats, key=lambda t: abs(round(t * FPS) - old)):
+            frame = round(t * FPS)
+            if frame == old or abs(frame - old) > 4:
+                break
+            at = frame / FPS
+            if left["voice_start"] + left["voice_duration"] <= at <= latest and left["start"] < at < end:
+                left["duration"] = at - left["start"]
+                right.update(start=at, duration=end - at)
+                break
+
+
 def allocate(frames, shots):
     """Distribute whole frames. Still inserts take slack before slowing footage."""
     if frames < len(shots):
@@ -119,6 +164,37 @@ def allocate(frames, shots):
     return result
 
 
+def _boundary(folder, shot, last):
+    # Compare decoded pixels at the actual edit, not file hashes or thumbnails.
+    # Two frames distinguish an isolated handoff from a deliberately held still.
+    index = min(shot["available"], shot["frames"]) - 2 if last else 0
+    if last and shot.get("skip_first"):
+        index = min(shot["available"], shot["frames"] + 1) - 2
+    try:
+        raw = subprocess.check_output([
+            "ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-i", shot["asset"],
+            "-an", "-vf", f"fps={FPS}:round=near,trim=start_frame={index}", "-frames:v", "2",
+            "-f", "framehash", "-hash", "sha256", "-"], cwd=folder, timeout=12)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    hashes = [line.rsplit(b",",1)[-1].strip() for line in raw.splitlines() if not line.startswith(b"#")]
+    return hashes if len(hashes)==2 and hashes[0] != hashes[1] else None
+
+
+def remove_shared_frames(folder, shots):
+    # Adapted from Imagination Studio chain.join. Our cuts have no audio and
+    # are independent, so require a matching boundary and retain output length.
+    for left, right in zip(shots, shots[1:]):
+        if any(s["kind"] != "video" or min(s["available"],s["frames"]) < 2 for s in (left,right)):
+            continue
+        if right["frames"] > round((right["available"] - 1) * MAX_STRETCH):
+            continue
+        tail = _boundary(folder, left, True)
+        head = _boundary(folder, right, False) if tail else None
+        if head and tail[-1] == head[0]:
+            right["skip_first"] = True
+
+
 def _encode(folder, target, cuts, size):
     inputs, filters = [], []
     for index, cut in enumerate(cuts):
@@ -128,8 +204,11 @@ def _encode(folder, target, cuts, size):
             inputs.extend(["-loop", "1", "-framerate", str(FPS)])
         inputs.extend(["-threads", "2", "-i", cut["asset"]])
         # Reset time at each edit. Never rewind the input video.
-        rate = cut["available"]/n if cut.get("retime_full") else min(1, cut["available"]/n)
+        available = cut["available"] - int(cut.get("skip_first", False))
+        rate = available/n if cut.get("retime_full") else min(1, available/n)
         speed = "" if still else f"settb=AVTB,setpts=(PTS-STARTPTS)/{rate:.10f},fps={FPS}:round=near,tpad=stop=2:stop_mode=clone,"
+        if cut.get("skip_first"):
+            speed = f"fps={FPS}:round=near,trim=start_frame=1," + speed
         filters.append(f"[{index}:v]{speed}trim=end_frame={n},setpts=N/({FPS}*TB),"
                        f"scale={size}:force_original_aspect_ratio=increase,crop={size},setsar=1,format=yuv420p[v{index}]")
     filters.append("".join(f"[v{i}]" for i in range(len(cuts))) + f"concat=n={len(cuts)}:v=1:a=0[out]")
@@ -147,7 +226,7 @@ def _encode(folder, target, cuts, size):
         temp.unlink(missing_ok=True)
 
 
-def assemble(project, folder, parent, scene, index, result, bridge):
+def assemble(project, folder, parent, scene, index, result, bridge, beats=()):
     frames = round(scene["duration"] * FPS)
     requests = list(scene.get("cutaways", []))
     fixed = result.get("fixed_edit")
@@ -181,10 +260,16 @@ def assemble(project, folder, parent, scene, index, result, bridge):
             request = _insert(scene, len(shots)-1, moving)
             include(_additional(folder, parent, request, project, bridge))
     counts = allocate(frames, shots)
+    if beats and not fixed and not project.voice_only and len(shots) > 1:
+        limits = [max(n, round(s["available"] * MAX_STRETCH)) for s,n in zip(shots,counts)]
+        align_counts(counts, beats, [min(FPS,n) for n in counts], [False]*len(shots),
+                     scene["start"], limits)
     cursor = 0
     for shot, count in zip(shots, counts, strict=True):
         shot.update(start_frame=cursor, frames=count)
         cursor += count
+    if not fixed and not project.voice_only:
+        remove_shared_frames(folder, shots)
     if fixed:
         # A voice-only edit keeps the approved cut order and all original frames.
         scale = frames/shots[0]["available"]

@@ -20,6 +20,7 @@ import store
 import speech as speech_input
 import voice_catalog
 import visual_cuts
+import voice_quality
 import narrators
 import quote_script
 from spec import Plan, Artwork, Review, saved_music_plan
@@ -57,7 +58,18 @@ def call_author(bridge, project, phase, data, images=None):
     data = {**data, "narration_enabled": project.narration_enabled}
     if project.verified_quotes:
         data["quotation_short"] = True
-    return bridge("author", {"session_id": project.session_id, "phase": phase, "data": data, "images": images or []})
+    for attempt in range(3):
+        try:
+            return bridge("author", {"session_id": project.session_id, "phase": phase, "data": data, "images": images or []})
+        except RuntimeError as error:
+            if phase not in ("design", "review") or str(error).strip() != f"{phase} 단계 JSON 생성 실패" or attempt == 2:
+                raise
+            data = {**data, "json_repair": (
+                "Previous output was invalid JSON. Reply with one compact JSON object only. "
+                "Escape embedded quotes and line breaks. No markdown. "
+                + ("Use simple CSS and omit optional HTML and JavaScript." if phase == "design"
+                   else "Use a boolean passed, a list of issues and one sentence summary.")
+            ), "json_retry": attempt + 1}
 
 
 def narration_character_target(project, parent_plan):
@@ -156,7 +168,8 @@ def expand_quote_commentary(project,plan,folder,bridge,target):
             lines=quote_script.rewrite(project,plan,proposed)
             updated=[{**s,"narration":t} for s,t in zip(scenes,lines,strict=True)]
             candidate=Plan.model_validate({**plan,"scenes":updated}).model_dump()
-            if sum(map(len,lines))>sum(len(s["narration"]) for s in best["scenes"]):
+            if sum(len(speech_input.spoken_text(t)) for t in lines) > sum(
+                    len(speech_input.spoken_text(s["narration"])) for s in best["scenes"]):
                 best=candidate
             if not quote_script.needs_expansion(project,best,target):
                 return best
@@ -258,8 +271,9 @@ def fit_pace(project, plan, folder, speech, fit, attempts):
     return False
 
 
-def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage):
+def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage, retry=0):
     fit_attempts = []
+    gap_retry = 0
     for attempt in range(3):
         stage(f"Fish 음성 합성·길이 확인 {attempt+1}/3", 18)
         voice, scenes = plan["voice"], plan["scenes"]
@@ -280,7 +294,7 @@ def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage):
                 item = {"duration":0,"segments":[],"records":[],"fingerprint":key,"text":""}
             elif index < len(current["items"]) and current["items"][index].get("fingerprint") in keys and (folder/f"voice-{index}.wav").exists():
                 item = {**current["items"][index], "fingerprint":key}
-            elif parent_root and not (index < len(current["items"]) and current["items"][index].get("fingerprint") in ("failed_coverage", "failed_speaker")):
+            elif parent_root and not (index < len(current["items"]) and current["items"][index].get("fingerprint") in ("failed_coverage", "failed_speaker", "failed_gap")):
                 for old_index, old_item in enumerate(old["items"]):
                     if old_item.get("fingerprint") in keys and (parent_root/f"voice-{old_index}.wav").exists():
                         shutil.copyfile(parent_root/f"voice-{old_index}.wav", folder/f"voice-{index}.wav")
@@ -302,7 +316,8 @@ def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage):
             if len(set(presets)) > 1:
                 request["presets"] = presets
             texts = [speech_input.directed_text(scenes[i]["narration"],voice.get("instructions","")) for i in missing]
-            raw = bridge("speech", {"session_id":project.session_id,"job_id":folder.name,"texts":texts,"voice":request})
+            raw = bridge("speech", {"session_id":project.session_id,"job_id":folder.name,"texts":texts,"voice":request,
+                                    "speech_seed":42 + retry * 100000 + gap_retry * 300000})
             fish_runtime.check_model(raw)
             if "presets" not in request:
                 ref = voice_catalog.get_voice(presets[0],project.session_id,request["reference_revision"],allow_history=True)
@@ -325,39 +340,91 @@ def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage):
             speech["pace_fitted"] = True
         save(folder/"speech.json", speech)
         fit = audio_mix.measured_fit(folder, scenes, items, project.duration_seconds, voice)
+        trial_start = len(fit_attempts)
         fit_attempts.append({**fit, "speed":voice["speed"]})
         save(folder/"duration-fit.json", fit_attempts)
         if fit["status"] == "fit" or fit_pace(project, plan, folder, speech, fit, fit_attempts):
             return speech
+        # An overlong pause is an audio defect, not a request for a new script.
+        # A tempo trial may have resolved the length and exposed a pause.
+        # Use its diagnosis without installing its rejected audio.
+        gaps = [trial for trial in fit_attempts[trial_start:] if trial["status"] == "gap_too_long"]
+        if gaps:
+            fit = min(gaps, key=lambda trial: trial["longest_internal_silence"])
+            indices = fit.get("gap_scenes", [])
+            if (attempt < 2 and indices and
+                    not any(speech_input.has_tags(scenes[i]["narration"]) for i in indices)):
+                for i in indices:
+                    items[i]["fingerprint"] = "failed_gap"
+                save(folder/"speech.json", speech)
+                gap_retry += 1
+                numbers = ", ".join(str(i+1) for i in indices)
+                stage(f"{numbers}번 장면 긴 무음 감지 · 해당 음성만 다시 합성", 19)
+                continue
+            raise ValueError(f"내레이션 {fit.get('gap_start_seconds', 0):.2f}초 지점에 "
+                             f"{fit['longest_internal_silence']:.2f}초의 긴 빈 구간이 있습니다.")
         if project.voice_only or plan["verbatim_narration"] or any(speech_input.has_tags(scene["narration"]) for scene in scenes):
-            if fit["status"] == "gap_too_long":
-                raise ValueError(f"지정한 원문 음성의 빈 구간이 너무 깁니다: {fit['longest_internal_silence']:.2f}초")
             raise ValueError(f"지정한 원문 음성이 {fit['narration_seconds']:.1f}초여서 요청 길이에 맞지 않습니다. 원문이나 영상 길이를 조정해야 합니다.")
         if attempt==2:
             raise ValueError(f"내레이션 길이를 맞추지 못했습니다: {fit}. 긴 빈 구간으로 채우지 않았습니다.")
         stage("실측 음성 길이에 맞춰 로컬 모델이 대본 수정",20)
-        rewrite_feedback = ""
-        for retry in range(3 if project.verified_quotes else 1):
+        old_narrations=[scene["narration"] for scene in scenes]
+        old_spoken=[speech_input.spoken_text(text) for text in old_narrations]
+        old_chars=sum(map(len,old_spoken))
+        if project.verified_quotes:
+            rate=old_chars/max(.01,fit["narration_seconds"])
+            targets=quote_script.commentary_targets(project,scenes,round(fit["desired_narration_seconds"]*rate))
+        else:
+            targets=[round(len(scene["narration"])*fit["rewrite_length_multiplier"]) for scene in scenes]
+        wanted_chars=sum(targets)
+        if fit["status"]=="too_long":
+            direction=-1
+        elif fit["status"]=="too_short":
+            direction=1
+        else:
+            raise ValueError(f"지원하지 않는 음성 검사 결과: {fit['status']}")
+        def rewrite_guidance(error="",proposed=None):
+            action="늘리세요" if direction>0 else "줄이세요"
+            message=(f"status={fit['status']} measured={fit['narration_seconds']:.2f}s "
+                     f"desired={fit['desired_narration_seconds']:.2f}s chars={old_chars} target={wanted_chars} "
+                     f"per_scene={targets}. {action}")
+            if proposed is not None:
+                message+=f" 제안={proposed}자."
+            if error:
+                message+=" "+str(error)
+            return message[:1600]
+        rewrite_feedback = rewrite_guidance()
+        for text_attempt in range(3):
             rewritten = call_author(bridge,project,"rewrite",{
                 "brief":project.brief,"scenes":quote_script.mask(project,scenes),
                 "locked_quotes":quote_script.script_quotes(project),"feedback":rewrite_feedback,
                 "measured":fit,"desired_narration_seconds":fit["desired_narration_seconds"],
                 "rewrite_length_multiplier":fit["rewrite_length_multiplier"],
-                "target_characters_per_scene":[round(len(scene["narration"])*fit["rewrite_length_multiplier"]) for scene in scenes],
+                "target_characters_per_scene":targets,
                 "verbatim_narration":False})
-            save(folder/f"rewrite-attempt-{attempt}.json",rewritten)
+            save(folder/f"rewrite-attempt-{attempt}-{text_attempt}.json",rewritten)
+            proposed_chars=None
             try:
+                if not isinstance(rewritten,dict):
+                    raise ValueError("수정 대본 형식이 잘못됐습니다")
                 narrations = rewritten.get("narrations",[])
-                if len(narrations)!=len(scenes) or any(not isinstance(text,str) for text in narrations):
+                if not isinstance(narrations,list) or len(narrations)!=len(scenes) or any(not isinstance(text,str) for text in narrations):
                     raise ValueError("수정 대본의 장면 수가 다릅니다")
                 narrations=quote_script.rewrite(project,plan,narrations)
+                proposed_chars=sum(len(speech_input.spoken_text(text)) for text in narrations)
+                if (narrations==old_narrations or
+                        [speech_input.spoken_text(text) for text in narrations]==old_spoken):
+                    raise ValueError("직전 대본과 동일합니다. 해설에 구체적인 변화를 주세요.")
+                if (direction>0 and proposed_chars<=old_chars) or (direction<0 and proposed_chars>=old_chars):
+                    raise ValueError(
+                        f"길이 방향이 잘못됐습니다: {old_chars}자에서 {proposed_chars}자로 "
+                        f"{'늘려야' if direction>0 else '줄여야'} 합니다.")
                 break
             except ValueError as error:
-                if not project.verified_quotes or retry==2:
-                    raise
-                rewrite_feedback=str(error)
-        if narrations == [scene["narration"] for scene in scenes]:
-            raise ValueError("길이 수정 요청에도 대본이 바뀌지 않았습니다. 수정 대본을 다시 작성해야 합니다.")
+                rewrite_feedback=rewrite_guidance(str(error),proposed_chars)
+                if text_attempt==2:
+                    raise ValueError(f"목표 {project.duration_seconds}초에 맞는 대본을 얻지 못했습니다. "
+                                     f"현재 음성 {fit['narration_seconds']:.1f}초, 수정안 3건 검증 실패.") from error
         save(folder/f"storyboard-before-fit-{attempt}.json",plan)
         for scene,text in zip(scenes,narrations):
             scene["narration"]=text
@@ -366,7 +433,13 @@ def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage):
     raise AssertionError("speech fitting did not finish")
 
 
+class SpeechMismatch(ValueError):
+    pass
+
+
 def verify_speech(project, plan, speech, folder, bridge):
+    if len(plan["scenes"]) != len(speech["items"]):
+        raise ValueError("장면 수와 음성 수가 다릅니다")
     cache = read(folder/"coverage.json", [])
     checks=[]
     for index,(scene,item) in enumerate(zip(plan["scenes"],speech["items"])):
@@ -381,6 +454,10 @@ def verify_speech(project, plan, speech, folder, bridge):
         else:
             check=bridge("transcribe",{"session_id":project.session_id,"audio":base64.b64encode(wav).decode(),"expected":speech_input.spoken_text(scene["narration"])})
             check.update(fingerprint=key, audio_sha256=digest)
+        if check.get("passed") and check.get("transcript"):
+            issue = voice_quality.ending_issue(speech_input.spoken_text(scene["narration"]), check["transcript"])
+            if issue:
+                check.update(passed=False, ending_issue=issue)
         checks.append(check)
     save(folder/"coverage.json",checks)
     if any(not check["passed"] for check in checks):
@@ -388,11 +465,11 @@ def verify_speech(project, plan, speech, folder, bridge):
             if not check["passed"]:
                 speech["items"][index]["fingerprint"]="failed_coverage"
         save(folder/"speech.json",speech)
-        raise ValueError("음성 전사에서 대본 누락·불일치를 발견했습니다. 실패한 장면의 음성을 다시 합성해야 합니다.")
+        raise SpeechMismatch("음성 전사에서 대본 누락·반복 또는 불일치를 발견했습니다.")
     return checks
 
 
-def make_visuals(project, plan, timeline, folder, parent_root, records, bridge, stage):
+def make_visuals(project, plan, timeline, folder, parent_root, records, bridge, stage, beats=()):
     parent_timing = read(parent_root/"timing.json",{}).get("scenes",[]) if parent_root else []
     indexed = {record["id"]:record for record in records}
     for index,scene in enumerate(timeline):
@@ -443,7 +520,7 @@ def make_visuals(project, plan, timeline, folder, parent_root, records, bridge, 
         result["fingerprint"]=key;save(cache,result)
         scene.update(kind=result["kind"],asset=result["asset"])
         if visual in ("image","video"):
-            visual_cuts.assemble(project,folder,parent_root,scene,index,result,bridge)
+            visual_cuts.assemble(project,folder,parent_root,scene,index,result,bridge,beats)
     return timeline
 
 
@@ -554,13 +631,31 @@ def design_project(project, plan, timeline, duration, records, folder, parent_ro
     guide=read(Path(__file__).with_name("design_reference.json"))
     media_images=design_media_sheet(folder,timeline)
     feedback=read(folder/"design-feedback.json",[])
+    # Retry a saved lint failure locally if the current compiler knows how
+    # to normalize it. Still run lint, browser audit and visual review.
+    if artwork and feedback and all(i.get("code") == "composition_error" for i in feedback):
+        try:
+            normalized = authoring.validate_artwork(artwork)
+        except ValueError:
+            pass
+        else:
+            if normalized != artwork:
+                artwork, feedback = normalized, []
     previous_audit=read(folder/"audit.json")
     if previous_audit and not previous_audit.get("passed"):
         feedback=previous_audit.get("issues",[])[:20]
-    for attempt in range(1 if project.voice_only else 3):
+        if artwork and not project.voice_only:
+            repaired = authoring.repair_text_position(spec, artwork, previous_audit)
+            if repaired:
+                artwork, feedback = repaired, []
+    fallback_allowed = not (project.voice_only or project.template_id or project.design_mode == "preserve")
+    seen = set()
+    for attempt in range(1 if project.voice_only else 3 + int(fallback_allowed)):
         save(folder/"design-feedback.json",feedback)
-        stage(f"로컬 모델 템플릿 작성·검사 {attempt+1}/3",68)
-        if feedback and not project.voice_only:
+        fallback = attempt == 3
+        if not fallback:
+            stage(f"로컬 모델 템플릿 작성·검사 {attempt+1}/3",68)
+        if feedback and not project.voice_only and not fallback:
             adjusted = authoring.repair_opening(spec, artwork, read(folder/"audit.json"), feedback)
             if adjusted:
                 save(folder/f"artwork-before-opening-{attempt}.json", artwork)
@@ -572,12 +667,38 @@ def design_project(project, plan, timeline, duration, records, folder, parent_ro
             if spec.get("headline_rules"):
                 rules=spec["headline_rules"]
                 feedback.append({"code":"headline_repair_guidance","message":f"Entire #project-title box including padding must fit x={720*rules['safe_left']:.0f}..{720*rules['safe_right']:.0f}, y={1280*rules['safe_top']:.0f}..{1280*rules['safe_bottom']:.0f}. Maximum width {720*(rules['safe_right']-rules['safe_left']):.0f}px; text minimum {rules['min_font_px']}px. Use the .headline-line spans and respect the requested opening duration."})
-        if artwork is None or (feedback and not project.voice_only):
-            artwork=call_author(bridge,project,"design",{"brief":project.brief,"contract":authoring.CONTRACT,"spec":spec,"schema":Artwork.model_json_schema(),"design_mode":project.design_mode,"reference_guide":guide,"media_contact_sheet":"Actual scene media, in order; use subject placement when composing text.","previous_artwork":artwork or (prior if project.design_mode == "preserve" else None),"feedback":feedback},media_images)
+        if not fallback and (artwork is None or (feedback and not project.voice_only)):
+            try:
+                artwork=call_author(bridge,project,"design",{"brief":project.brief,"contract":authoring.CONTRACT,"spec":spec,"schema":Artwork.model_json_schema(),"design_mode":project.design_mode,"reference_guide":guide,"media_contact_sheet":"Actual scene media, in order; use subject placement when composing text.","previous_artwork":artwork or (prior if project.design_mode == "preserve" else None),"feedback":feedback},media_images)
+            except RuntimeError as exc:
+                if not fallback_allowed or str(exc).strip() != "design 단계 JSON 생성 실패":
+                    raise
+                fallback = True
+        if not fallback:
+            if not isinstance(artwork, dict):
+                feedback = [{"code":"composition_error","message":"Expected a JSON object."}]
+                continue
+            key = fingerprint([artwork.get(k) for k in ("css","javascript","overlays_html","highlights")])
+            if key in seen:
+                if not fallback_allowed:
+                    feedback = [{"code":"unchanged_design","message":"Change the failing layout code."}]
+                    continue
+                fallback = True
+            seen.add(key)
+        if fallback:
+            stage("기존 장면과 자막을 유지해 기본 레이아웃 검사", 69)
+            artwork = authoring.recovery_layout(spec)
         save(folder/f"artwork-attempt-{attempt}.json",artwork)
         try:
             quote_script.check_artwork(project,artwork)
             authored, audit = audit_artwork(folder, spec, artwork)
+            if audit and not audit["passed"] and not project.voice_only:
+                if fallback_allowed and any(i["code"]=="typography_artwork_invisible" for i in audit["issues"]):
+                    save(folder/"audit-before-typography.json", audit)
+                    stage("보이지 않는 문자 장면 장식 복구·재검사",69)
+                    artwork = authoring.recovery_layout(spec)
+                    fallback = True
+                    authored, audit = audit_artwork(folder, spec, artwork)
             if audit and not audit["passed"] and not project.voice_only:
                 adjusted = authoring.repair_text_position(spec, artwork, audit)
                 if adjusted:
@@ -586,7 +707,11 @@ def design_project(project, plan, timeline, duration, records, folder, parent_ro
                     artwork = adjusted
                     authored, audit = audit_artwork(folder, spec, artwork)
             if not audit or not audit["passed"]:
-                feedback=(audit or {}).get("issues",[{"code":"audit_missing"}])[:20];continue
+                feedback=(audit or {}).get("issues",[{"code":"audit_missing"}])[:20]
+                if fallback: break
+                continue
+            if fallback or artwork.get("name") == "읽기 중심 대체 레이아웃":
+                authored["author"]="layout_recovery"
             images=previews(folder,audit)
             reused = reused_visual_review(project, plan, folder, parent_root, authored, audit)
             if reused is not None:
@@ -606,26 +731,31 @@ def design_project(project, plan, timeline, duration, records, folder, parent_ro
                 "headline_rules":spec.get("headline_rules"),
                 "measured_headline_styles":[s.get("headline") for s in selected],
                 "scene_kinds":[s["kind"] for s in timeline],
+                "preview_kinds":[next((s["kind"] for s in timeline if s["start"] <= frame["time"] < s["start"]+s["duration"]), "") for frame in selected],
+                "layout_recovery":authored.get("author")=="layout_recovery",
                 "browser_verified_caption_constraints":spec["caption_rules"],
                 "caption_safe_pixels":spec["caption_safe_pixels"],
                 "asset_visible_pixels":audit.get("asset_pixels",[]),
-                "review_scope":"Measurements are in original canvas pixels, in the same order as the scaled previews. The browser has verified literal caption lengths, line counts, font sizes and bounds. Do not recount Korean characters from pixels or speculate about timing from still images. Imported Lottie assets are animated and can have blank frames. Positive visible pixel measurements confirm use. Judge actual steady-state layout, contrast and clear visible problems."
+                "review_scope":"Typography scenes intentionally use lettering and graphic compositions instead of photos. Check visual interest and legibility in that style. Measurements are in original canvas pixels, in the same order as the scaled previews. The browser has verified literal caption lengths, line counts, font sizes and bounds. Do not recount Korean characters from pixels or speculate about timing from still images. Imported Lottie assets are animated and can have blank frames. Positive visible pixel measurements confirm use. Judge actual steady-state layout, contrast and clear visible problems."
             },images)
             review=Review.model_validate(review).model_dump()
             save(folder/"visual-review.json",review)
             if not review.get("passed"):
-                feedback=[{"code":"visual_review","issues":review.get("issues",[])}];continue
+                feedback=[{"code":"visual_review","issues":review.get("issues",[])}]
+                if fallback: break
+                continue
             save(folder/"design-feedback.json",[])
             return authored,audit,review
-        except (ValueError,subprocess.CalledProcessError) as error:
+        except (ValueError,subprocess.CalledProcessError,subprocess.TimeoutExpired) as error:
             feedback=[{"code":"composition_error","message":str(error)[:3000]}]
+            if fallback: break
     save(folder/"design-feedback.json",feedback)
     raise ValueError("템플릿 검사에서 문제를 고치지 못했습니다: "+json.dumps(feedback,ensure_ascii=False))
 
 
 def checked_narration(project, plan, folder, parent_root, parent_plan, bridge, stage):
     for attempt in range(3):
-        speech = make_speech(project,plan,folder,parent_root,parent_plan,bridge,stage)
+        speech = make_speech(project,plan,folder,parent_root,parent_plan,bridge,stage,retry=attempt)
         plan = read(folder/"storyboard.json")
         timeline,duration,fit = audio_mix.timeline(plan["scenes"],speech["items"],project.duration_seconds,plan["voice"])
         narration = audio_mix.narration_track(folder,timeline,duration)
@@ -635,7 +765,13 @@ def checked_narration(project, plan, folder, parent_root, parent_plan, bridge, s
         report = narrators.verify(project,folder,plan,timeline,bridge)
         if report["passed"]:
             stage("음성 전사·대본 누락 검사",35)
-            coverage = verify_speech(project,plan,speech,folder,bridge)
+            try:
+                coverage = verify_speech(project,plan,speech,folder,bridge)
+            except SpeechMismatch:
+                if attempt == 2:
+                    raise
+                stage("전사 불일치 장면만 다시 합성", 35)
+                continue
             return plan,speech,timeline,duration,fit,narration,report,coverage
         save(folder/f"speaker-rejected-{attempt}.json", report)
         for index in report["rejected"]:
@@ -666,10 +802,18 @@ def produce(job_id, bridge, render_frames):
         plan,speech,timeline,duration,fit,narration,speakers,coverage = checked_narration(
             project,plan,folder,parent_root,parent_plan,bridge,stage)
     quote_script.validate(project,plan)
-    timeline=make_visuals(project,plan,timeline,folder,parent_root,records,bridge,stage)
-    stage("배경음악 준비",60)
+    stage("배경음악 준비",38)
     music_record=music.prepare(project,plan,folder,parent_root,duration,bridge)
-    save(folder/"timing.json",{"duration":duration,"scenes":timeline})
+    beats = ()
+    if music_record["kind"] == "generated" and not project.voice_only:
+        beats = music.beat_times(folder / "bgm.wav")
+        if beats:
+            if project.narration_enabled:
+                visual_cuts.align_scenes(timeline, beats, plan["captions"]["lead_seconds"])
+            else:
+                timeline, duration, fit = authoring.caption_scenes(plan, project.duration_seconds, beats)
+    timeline=make_visuals(project,plan,timeline,folder,parent_root,records,bridge,stage,beats)
+    save(folder/"timing.json",{"duration":duration,"scenes":timeline,"beats":beats})
     authored,audit,review=design_project(project,plan,timeline,duration,records,folder,parent_root,bridge,stage)
     caption_styles=[row for sample in audit["samples"] for row in sample["styles"]]
     applied={"duration_seconds":duration,"scene_count":len(timeline),"scene_kinds":[scene["visual"] for scene in timeline],
@@ -697,7 +841,7 @@ def produce(job_id, bridge, render_frames):
         verification["quotations"]={"compared_to_source":len(project.verified_quotes),"locked_script":True,
                                     "captions_checked":plan["captions"]["enabled"],"source_display":"chat_only"}
     quality={"passed":True,"applied":applied,"verification":verification,"limitations":limitations,"elapsed_seconds":time.monotonic()-started}
-    sources={"renderer":"https://github.com/heygen-com/hyperframes","template_author":"selected local model","animations":records,"content_sources":quote_script.source_records(project) or plan["sources"],"music":music_record}
+    sources={"renderer":"https://github.com/heygen-com/hyperframes","template_author":"built-in recovery layout" if authored.get("author")=="layout_recovery" else "selected local model","animations":records,"content_sources":quote_script.source_records(project) or plan["sources"],"music":music_record}
     if project.narration_enabled:
         quality["speech"] = coverage
         sources.update(tts_model=fish_runtime.WEIGHTS, tts_runtime=speech["model"], voice_reference=speech["reference_source"])

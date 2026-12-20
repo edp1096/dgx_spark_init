@@ -9,11 +9,11 @@ export const attachmentAccept = [
 	'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 	'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.presentation', 'application/vnd.oasis.opendocument.spreadsheet',
-	'application/epub+zip', 'application/vnd.hancom.hwpx',
+	'application/epub+zip', 'application/x-hwp', 'application/vnd.hancom.hwpx',
   '.png', '.jpg', '.jpeg', '.webp', '.mp3', '.mp2', '.wav', '.flac', '.ogg', '.oga', '.opus', '.aac', '.m4a', '.m4b', '.alac', '.aiff', '.aif', '.wma', '.amr', '.ape', '.caf', '.mka', '.avi', '.mov', '.mp4', '.wmv', '.webm',
 	'.zip', '.pdf', '.txt', '.md', '.markdown', '.html', '.htm', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', '.toml',
 	'.js', '.jsx', '.ts', '.tsx', '.css', '.scss', '.py', '.go', '.rs', '.java', '.c', '.h', '.cpp', '.hpp', '.cs', '.sh', '.ps1', '.sql', '.ini', '.conf', '.log',
-	'.docx', '.pptx', '.xlsx', '.odt', '.odp', '.ods', '.epub', '.hwpx',
+	'.docx', '.pptx', '.xlsx', '.odt', '.odp', '.ods', '.epub', '.hwp', '.hwpx',
 ].join(',');
 
 export { default as defaultAttachmentLimits } from '../../../internal/attachment/defaults.json' with { type: 'json' };
@@ -37,10 +37,10 @@ const supportedMIMEs = new Set([
 	'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 	'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.presentation', 'application/vnd.oasis.opendocument.spreadsheet',
-	'application/epub+zip', 'application/vnd.hancom.hwpx',
+	'application/epub+zip', 'application/x-hwp', 'application/vnd.hancom.hwpx',
 ]);
 
-const supportedExtension = /\.(png|jpe?g|webp|mp3|mp2|wav|flac|ogg|oga|opus|aac|m4a|m4b|alac|aiff|aif|wma|amr|ape|caf|mka|avi|mov|mp4|wmv|webm|zip|pdf|txt|md|markdown|html?|csv|tsv|json|xml|ya?ml|toml|js|jsx|ts|tsx|css|scss|py|go|rs|java|c|h|cpp|hpp|cs|sh|ps1|sql|ini|conf|log|docx|pptx|xlsx|odt|odp|ods|epub|hwpx)$/i;
+const supportedExtension = /\.(png|jpe?g|webp|mp3|mp2|wav|flac|ogg|oga|opus|aac|m4a|m4b|alac|aiff|aif|wma|amr|ape|caf|mka|avi|mov|mp4|wmv|webm|zip|pdf|txt|md|markdown|html?|csv|tsv|json|xml|ya?ml|toml|js|jsx|ts|tsx|css|scss|py|go|rs|java|c|h|cpp|hpp|cs|sh|ps1|sql|ini|conf|log|docx|pptx|xlsx|odt|odp|ods|epub|hwp|hwpx)$/i;
 
 export function isSupportedAttachmentFile(file) {
   const mime = (file?.type || '').toLowerCase();

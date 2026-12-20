@@ -182,3 +182,37 @@ func TestMusicQualityRejectionReachesShortsAndTool(t *testing.T) {
 		t.Fatalf("bridge rejection: status %d, body %q, calls %d", rec.Code, rec.Body.String(), n.Load())
 	}
 }
+
+func TestMusicToolProgress(t *testing.T) {
+	var id atomic.Value
+	_, reg := musicFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			if r.URL.Path != "/v1/runtime/progress/"+fmt.Sprint(id.Load()) {
+				t.Error("request mismatch")
+			}
+			fmt.Fprint(w, `{"next":1,"events":[{"kind":"music","stage":"vae","detail":"오디오 디코딩","step":71,"total":100}]}`)
+			return
+		}
+		key := r.Header.Get("X-SparkTalk-Request-ID")
+		if len(key) != 32 {
+			t.Error("missing correlation id")
+		}
+		id.Store(key)
+		http.Error(w, "test error", 502)
+	})
+	var seen []generationProgress
+	call := llm.ToolCall{ID: "song", Function: llm.FunctionCall{Name: "music_generate", Arguments: `{"prompt":"piano music"}`}}
+	_, err := reg.execute(context.Background(), call, nil, func(event string, data any) error {
+		if event == "tool_output" {
+			m := data.(map[string]any)
+			if m["id"] != "song" {
+				t.Error("wrong tool id")
+			}
+			seen = append(seen, m["progress"].(generationProgress))
+		}
+		return nil
+	})
+	if err == nil || len(seen) != 2 || seen[0].Stage != "preparing" || seen[1].Step == nil || *seen[1].Step != 71 {
+		t.Fatalf("%v %+v", err, seen)
+	}
+}

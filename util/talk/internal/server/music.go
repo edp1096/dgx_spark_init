@@ -42,6 +42,10 @@ type musicResponse struct {
 }
 
 func (s *Server) generateMusic(ctx context.Context, a musicRequest) (result musicResponse, resultErr error) {
+	return s.generateMusicWithProgress(ctx, a, "", nil)
+}
+
+func (s *Server) generateMusicWithProgress(ctx context.Context, a musicRequest, callID string, emit eventEmitter) (result musicResponse, resultErr error) {
 	cfg, _ := s.snapshot()
 	if cfg.SupportDisabled("music-ace") {
 		return result, fmt.Errorf("현재 모델 세트에서는 음악 생성을 제외했습니다")
@@ -70,6 +74,8 @@ func (s *Server) generateMusic(ctx context.Context, a musicRequest) (result musi
 	if a.Duration < 1 || a.Duration > 120 || a.Seed < 0 || a.Seed > 2147483647 || (a.BPM != nil && (*a.BPM < 30 || *a.BPM > 300)) {
 		return result, fmt.Errorf("음악 입력·길이·시드·BPM을 확인하세요")
 	}
+	id, stop := startGenerationProgress(ctx, strings.TrimRight(cfg.SupportEndpoint("music-ace"), "/"), callID, "music", emit)
+	defer stop()
 	release, err := s.acquireWorkload(ctx, "extra-music-ace")
 	if err != nil {
 		return result, err
@@ -80,6 +86,9 @@ func (s *Server) generateMusic(ctx context.Context, a musicRequest) (result musi
 	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(cfg.SupportEndpoint("music-ace"), "/")+"/v1/music/generate", bytes.NewReader(raw))
 	if err != nil {
 		return result, err
+	}
+	if id != "" {
+		req.Header.Set("X-SparkTalk-Request-ID", id)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	response, err := (&http.Client{Timeout: 31 * time.Minute}).Do(req)
@@ -129,7 +138,7 @@ func (s *Server) registerMusicTool(reg *completionToolRegistry) {
 		if err := decoder.Decode(&a); err != nil {
 			return registeredToolResult{}, err
 		}
-		result, err := s.generateMusic(ctx, a)
+		result, err := s.generateMusicWithProgress(ctx, a, call.ID, emit)
 		if err != nil {
 			return registeredToolResult{}, err
 		}

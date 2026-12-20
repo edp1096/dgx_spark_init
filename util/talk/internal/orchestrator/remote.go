@@ -375,7 +375,7 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 			// A worker may have no GHCR credentials. Keep the packaged source
 			// build available there without persisting credentials on that host.
 			var pullErr error
-			published := component.ComposeAsset == "compose.extra-embedding.yaml" && strings.HasPrefix(image, "ghcr.io/edp1096/dgx_spark_init/extra-embedding:")
+			published := component.publishedSupportImage(image)
 			if published {
 				_, pullErr = executeHost(ctx, host, nil, "docker", "pull", image)
 			}

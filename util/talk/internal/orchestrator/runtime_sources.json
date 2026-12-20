@@ -132,6 +132,14 @@
     "target": "embedding/prepare.py"
   },
   {
+    "source": "compose_yaml/extra_shorts_service/LICENSE-Imagination-Studio",
+    "target": "extra-shorts/LICENSE-Imagination-Studio"
+  },
+  {
+    "source": "compose_yaml/extra_shorts_service/NOTICE-Imagination-Studio",
+    "target": "extra-shorts/NOTICE-Imagination-Studio"
+  },
+  {
     "source": "compose_yaml/extra_shorts_service/Dockerfile",
     "target": "extra-shorts/Dockerfile"
   },
@@ -246,6 +254,10 @@
   {
     "source": "compose_yaml/extra_shorts_service/audit.mjs",
     "target": "extra-shorts/audit.mjs"
+  },
+  {
+    "source": "compose_yaml/extra_shorts_service/normalize-artwork.mjs",
+    "target": "extra-shorts/normalize-artwork.mjs"
   },
   {
     "source": "compose_yaml/extra_shorts_service/audio_mix.py",

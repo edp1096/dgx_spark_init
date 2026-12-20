@@ -175,7 +175,8 @@ services:
   documents:
     build:
       context: ./docms
-    image: sparktalk-extra-documents:0.5.7
+    image: ghcr.io/edp1096/sparktalk-extra-documents:0.5.9
+    pull_policy: missing
     container_name: sparktalk-extra-documents
     network_mode: bridge
     restart: unless-stopped
@@ -229,7 +230,8 @@ services:
       start_period: 10s
 
   shorts:
-    image: sparktalk-extra-shorts:0.4.14
+    image: ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.22
+    pull_policy: missing
     build:
       context: ../extra_shorts_service
       dockerfile: Dockerfile
@@ -250,11 +252,11 @@ services:
     - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/voices:/voices
 
   fish:
-    image: sparktalk-fish-drama3:0.5.0
+    image: ghcr.io/edp1096/dgx_spark_init/extra-fish:0.5.0
+    pull_policy: missing
     build:
       context: ../fish_drama3
       dockerfile: Dockerfile
-    pull_policy: never
     container_name: sparktalk-fish-drama3
     gpus: all
     network_mode: bridge
@@ -277,7 +279,8 @@ services:
       - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/voices:/opt/fish/user-voices:ro
 
   music-ace:
-    image: sparktalk-music-ace:1.1.0
+    image: ghcr.io/edp1096/dgx_spark_init/extra-music-ace:1.1.1
+    pull_policy: missing
     build:
       context: ../ace_music
       dockerfile: Dockerfile.ace

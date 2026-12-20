@@ -32,6 +32,14 @@ class QuoteScriptTests(unittest.TestCase):
         quote_script.resolve(self.project,result)
         return result
 
+    def test_translation_separates_original_from_spoken_text(self):
+        q = {**self.q, "original": "After the rain the path is visible again."}
+        project = store.Project(session_id="test", title="번역", verified_quotes=[q])
+        self.assertEqual(quote_script.source_records(project), [q])
+        script = quote_script.script_quotes(project)
+        self.assertEqual(script[0]["text"], q["text"])
+        self.assertNotIn(q["original"], str(script))
+
     def test_model_only_receives_text_and_speaker(self):
         metadata=quote_script.source_records(self.project)
         self.assertEqual([self.q],metadata)

@@ -12,6 +12,7 @@ import uuid
 
 from spec import Artwork, Captions
 import store
+import visual_cuts
 
 CONTRACT = """You author the visual template, not a fixed-theme selector.
 Canvas: 720x1280 at 24fps. The renderer provides these content elements:
@@ -28,6 +29,9 @@ than autoAlpha/visibility so the supplied display interval remains authoritative
 You may add original HTML/SVG decorations in overlays_html; use unique IDs and
 data-start/data-duration/class=clip for timed overlays. {{project_title}} is escaped
 and replaced with the title. External URLs, scripts, forms and iframes are forbidden.
+Use the installed Korean families Noto Serif CJK KR or Noto Sans CJK KR.
+Use the zero-based scene.id for #visual-N. Keep visuals visible by default.
+Use deterministic offsets derived from the element index, never Math.random() or wall time.
 javascript is a GSAP timeline BODY: const spec and paused const tl already exist.
 NEVER declare spec or tl again. Do not include any setup/footer or gsap.timeline().
 For example: for (const c of spec.captions) tl.fromTo("#"+c.id,
@@ -94,7 +98,7 @@ def _frame_budget(total, weights, minimums):
     return result
 
 
-def caption_scenes(plan, target):
+def caption_scenes(plan, target, beats=()):
     """Schedule on-screen text directly on the 24 fps clock, without an audio track."""
     rules = Captions.model_validate(plan["captions"])
     scenes = plan["scenes"]
@@ -126,6 +130,9 @@ def caption_scenes(plan, target):
         for i in untimed:
             requested[i] = free * weights[i] / weight
     counts = _frame_budget(total, requested, minimums)
+    if beats:
+        visual_cuts.align_counts(counts, beats, minimums,
+                                 [bool(s.get("duration_seconds")) for s in scenes])
     timeline, cursor, durations = [], 0, []
     for scene, count, (cards, sizes, limits) in zip(scenes, counts, pages, strict=True):
         segments, offset = [], 0
@@ -175,7 +182,7 @@ def specification(plan, timeline, duration, assets):
             "narration_enabled": plan.get("narration_enabled", True),
             "title": plan["title"], "design_brief": plan["design_brief"],
             "headline_rules": plan.get("headline") if plan.get("version",2)>=3 else None,
-            "caption_rules": plan["captions"], "caption_safe_pixels": {"left":720*plan["captions"]["safe_x"],"right":720*(1-plan["captions"]["safe_x"]),"top":1280*plan["captions"]["safe_top"],"bottom":1280*plan["captions"]["safe_bottom"]}, "scenes": timeline,
+            "caption_rules": plan["captions"], "caption_safe_pixels": {"left":720*plan["captions"]["safe_x"],"right":720*(1-plan["captions"]["safe_x"]),"top":1280*plan["captions"]["safe_top"],"bottom":1280*plan["captions"]["safe_bottom"]}, "scenes": [{**scene, "id": i} for i, scene in enumerate(timeline)],
             "captions": caption_timeline(timeline, plan["captions"]), "assets": assets}
 
 
@@ -196,8 +203,26 @@ class OverlayValidator(HTMLParser):
                 raise ValueError("Overlay external references and handlers are not supported")
 
 
+FONT_FAMILIES = ("Noto Sans CJK KR", "Noto Serif CJK KR", "Noto Sans", "Noto Serif")
+
+
+def normalize_artwork(artwork):
+    """Resolve font names and make animation random draws reproducible."""
+    if not re.search(r"(?i)font(?:-family)?\s*:", artwork.css) and "random" not in artwork.javascript:
+        return artwork
+    payload = {"families": FONT_FAMILIES, "css": artwork.css, "javascript": artwork.javascript}
+    try:
+        result = subprocess.run(["node", str(Path(__file__).with_name("normalize-artwork.mjs"))],
+                                input=json.dumps(payload), capture_output=True, text=True, timeout=8)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("화면 코드 검사 시간 초과") from exc
+    if result.returncode:
+        raise ValueError("화면 스타일과 애니메이션 문법을 확인하세요. " + result.stderr[:300])
+    return Artwork.model_validate({**artwork.model_dump(), **json.loads(result.stdout)})
+
+
 def validate_artwork(value):
-    artwork = Artwork.model_validate(value)
+    artwork = normalize_artwork(Artwork.model_validate(value))
     if re.search(r"@import|expression\s*\(|-moz-binding", artwork.css, re.I):
         raise ValueError("CSS imports and expressions are not supported")
     for ref in re.findall(r"url\(\s*['\"]?([^)'\"]+)", artwork.css, re.I):
@@ -230,11 +255,17 @@ def _caption_html(caption, highlights):
 def repair_text_position(spec, artwork, audit):
     """Reposition only failed text boxes. The result still requires a fresh browser audit."""
     codes = {issue["code"] for issue in audit.get("issues", [])}
-    if not codes or not codes <= {"caption_outside_safe_area", "headline_outside_safe_area", "headline_caption_overlap"}:
+    if not codes or not codes <= {"caption_outside_safe_area", "headline_outside_safe_area", "headline_caption_overlap", "visual_not_visible", "headline_too_small"}:
         return None
     samples = audit.get("samples", [])
     width, height = spec["width"], spec["height"]
     css = []
+    for issue in audit["issues"]:
+        if issue["code"] == "visual_not_visible":
+            i = issue.get("scene")
+            if type(i) is int and 0 <= i < len(spec["scenes"]):
+                # Clip visibility and timing still belong to the renderer.
+                css.append(f"#visual-{i}{{opacity:1!important}}")
 
     def place(selector, boxes, left, right, top, bottom, *, center_y=False):
         # Keep the author's text, font, emphasis, opacity, and child animation.
@@ -243,6 +274,11 @@ def repair_text_position(spec, artwork, audit):
         y0, y1 = math.ceil(top), math.floor(bottom)
         w = min(math.ceil(max(b["width"] for b in boxes)), x1 - x0)
         h = math.ceil(max(b["height"] for b in boxes))
+        if selector == "#project-title" and h > y1-y0 and y1 > y0:
+            # Generated flex containers sometimes span the entire safe area.
+            # Let content determine the height and remeasure before rendering.
+            css.append("#project-title{height:auto!important;min-height:0!important;max-height:none!important}")
+            h = y1-y0
         if w <= 0 or h > y1 - y0:
             return None
         x = max(x0, min(round(boxes[0]["x"]), x1 - w))
@@ -274,6 +310,9 @@ def repair_text_position(spec, artwork, audit):
         rules = spec["headline_rules"]
         bottom = min([height*rules["safe_bottom"]] +
                      [tops[b["id"]] - 24 for s in samples if s.get("headline") for b in s["styles"]])
+        if "headline_too_small" in codes:
+            minimum = int(rules["min_font_px"])
+            css.append(f"#project-title,#project-title .headline-line{{font-size:{minimum}px!important}}")
         collision = "headline_caption_overlap" in codes or any(b["y"] + b["height"] > bottom for b in titles)
         if "headline_outside_safe_area" in codes or collision:
             if place("#project-title", titles, width*rules["safe_left"], width*rules["safe_right"],
@@ -382,7 +421,7 @@ def compile_composition(folder, spec, artwork):
             clips.append(f'<img id="decoration-{index}" class="clip decoration" src="{asset["path"]}" data-start="0" data-duration="{spec["duration"]}" data-track-index="30">')
     # Only canvas and timing infrastructure live here; the model owns the theme.
     reset = "*{box-sizing:border-box}html,body{margin:0;width:720px;height:1280px;overflow:hidden}#shorts{position:relative;width:720px;height:1280px;overflow:hidden}.clip{visibility:hidden}.scene-title{display:none}#project-title{margin:0}.caption .line{display:block}.caption em{font-style:normal}"
-    for family in ("Noto Sans CJK KR", "Noto Serif CJK KR", "Noto Sans", "Noto Serif"):
+    for family in FONT_FAMILIES:
         reset += '@font-face{font-family:"'+family+'";src:local("'+family+'");font-weight:normal}@font-face{font-family:"'+family+'";src:local("'+family+' Bold");font-weight:bold}'
     csp = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
     overlays = artwork["overlays_html"].replace("{{project_title}}", html.escape(spec["title"]))
@@ -435,3 +474,52 @@ def get_template(session_id, template_id):
 
 def list_templates(session_id):
     return [{key:value for key,value in json.loads(path.read_text()).items() if key!="artwork"} for path in template_root(session_id).glob("*.json")]
+
+
+def recovery_layout(spec):
+    """Use the existing scene clock, assets and literal captions for a final audited layout."""
+    width, height = spec["width"], spec["height"]
+    cap = spec["caption_rules"]
+    left = math.ceil(width * cap["safe_x"])
+    bottom = math.ceil(height * (1 - cap["safe_bottom"])) + 12
+    css = f"""
+#shorts{{background:#101b32;color:white}}
+.visual{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}}
+.visual-typography{{background:radial-gradient(ellipse at 70% 38%,#234564,#0b1428 74%)}}
+.scene-title{{display:none}}
+.caption{{position:absolute;left:{left}px;bottom:{bottom}px;width:{width-2*left}px;
+font:700 {cap["min_font_px"]}px/1.33 'Noto Sans CJK KR',sans-serif;
+text-align:center;letter-spacing:-.7px;color:#fff;background:rgba(5,12,27,.87);
+padding:10px 0;border-radius:12px;z-index:8}}
+.caption em{{color:#ffe09d}}
+.decoration{{position:absolute;width:150px;height:150px;top:42%;right:12%;z-index:4}}
+"""
+    title = spec.get("headline_rules")
+    if title and title["mode"] != "none":
+        x = math.ceil(width*title["safe_left"])
+        w = math.floor(width*title["safe_right"])-x
+        css += f"""
+#project-title{{position:absolute;left:{x}px;width:{w}px;top:{math.ceil(height*title["safe_top"])+8}px;
+text-align:center;background:rgba(5,12,27,.83);border-radius:12px;padding:10px 0;
+color:#fff;font:700 {title["min_font_px"]}px/1.25 'Noto Serif CJK KR',serif;z-index:7}}
+.headline-line:first-child{{color:#ffe09d}}
+"""
+    else:
+        css += "#project-title{display:none}"
+    overlays, motion = [], []
+    for index, scene in enumerate(spec["scenes"]):
+        if scene["kind"] != "typography":
+            continue
+        # Make the decorative layer independent of model-provided selectors.
+        start, duration = scene["start"], scene["duration"]
+        paths = ''.join(
+            f'<path d="M -100 {540+j*13} C 140 {150+j*24} 460 {970-j*19} 820 {485+j*18}" '
+            f'fill="none" stroke="#f1ce88" stroke-width="{3 if j==0 else 1.5}" opacity="{.9-j*.09}"/>'
+            for j in range(8))
+        overlays.append(f'<svg class="clip" id="ribbon-{index}" data-track-index="35" '
+                        f'data-start="{start}" data-duration="{duration}" viewBox="0 0 720 1280" '
+                        f'style="position:absolute;inset:0;width:100%;height:100%;z-index:3">{paths}</svg>')
+        motion.append(f'tl.fromTo("#ribbon-{index} path",{{x:-50}},{{x:50,duration:{duration},ease:"sine.inOut"}},{start});')
+    return Artwork(name="읽기 중심 대체 레이아웃", css=css, overlays_html="".join(overlays),
+                   javascript="\n".join(motion),
+                   limitations=["자동 디자인 검사 실패로 기본 레이아웃을 적용했습니다."]).model_dump()

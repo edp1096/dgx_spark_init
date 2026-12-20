@@ -74,6 +74,8 @@ func TestControlScopeAndMedia(t *testing.T) {
 		omit string
 	}{
 		{"음악 만들어", []string{"music_generate"}, "video_generate"},
+		{"게임 BGM 루핑용 음악 생성", []string{"music_generate", "music_loop"}, "video_generate"},
+		{"이음매 루핑해줘", []string{"music_loop"}, "music_generate"},
 		{"뉴스로 쇼츠 제작해", []string{"shorts_assets", "shorts_generate"}, "video_generate"},
 		{"사진으로 영상 만들어", []string{"image_generate", "video_generate", "clip_produce"}, "music_generate"},
 		{"영상과 음악을 만들어", []string{"music_generate", "video_generate", "shorts_generate"}, "image_generate"},

@@ -3,16 +3,28 @@
 SparkTalk의 부가기능 서비스 모음이다. 기존 Go 서비스와 문서 생성 서비스 DocMS를
 한 Makefile에서 관리하며 서비스별 컨테이너로 실행한다.
 
-| 서비스 | 이미지·컨테이너 | 기본 주소 | 역할 |
+| 서비스 | 컨테이너 | 기본 주소 | 역할 |
 |---|---|---|---|
 | Collector | `sparktalk-extra-collector` | `127.0.0.1:8695` | 공개 URL의 HTML·표·문서 수집과 필요 시 Chromium 렌더링 |
 | Media | `sparktalk-extra-media` | `127.0.0.1:8690` | FFmpeg, yt-dlp, Deno를 이용한 미디어 취득·변환 |
 | SSH | `sparktalk-extra-ssh` | `127.0.0.1:8699` | 등록 서버 연결 확인, 호스트 키 검증, 승인된 명령 실행 |
 | DocMS | `sparktalk-extra-documents` | `127.0.0.1:8696` | DOCX·PPTX·XLSX·PDF 생성과 수식 계산 |
 | Embedding | `sparktalk-embedding` | `127.0.0.1:8701` | EmbeddingGemma 2 의미 검색과 BGE 도구 선별 |
+| Shorts | `sparktalk-extra-shorts` | `127.0.0.1:8725` | 쇼츠 제작 |
+| Fish Drama3 | `sparktalk-fish-drama3` | `127.0.0.1:8726` | 음성 합성 |
+| ACE Music V1 Flash | `sparktalk-music-ace` | `127.0.0.1:8727` | 음악 생성 |
 
 Cloudflare 통과나 브라우저 자동화가 필요한 미디어 사이트는 별도의
 `media_access_api`가 담당한다.
+
+## 쇼츠·음성·음악 설치
+
+GHCR의 `ghcr.io/edp1096/dgx_spark_init/` 아래에 ARM64 이미지 `extra-shorts:0.4.19`, `extra-fish:0.5.0`, `extra-music-ace:1.1.1`을 배포한다.
+Talk는 로컬에 해당 버전이 없으면 먼저 다운로드하고, 실패하면 내장 소스로 빌드한다.
+독립 Compose에서는 `docker compose pull shorts fish music-ace`로 미리 받을 수 있다.
+비공개 패키지에는 GHCR 읽기 권한이 필요하다.
+
+Fish와 ACE Music의 생성 모델은 외부 캐시에서 읽는다. Shorts에는 음성 구간 검출용 Silero VAD가 포함된다.
 
 ## 임베딩과 도구 선별
 
@@ -34,7 +46,6 @@ Talk는 DeepSeek TP2 프리셋에서 워커의 사설 주소를 사용하고 나
 ```bash
 cd compose_yaml/sparktalk_extra
 make test
-make build
 make up
 make ps
 ```
@@ -60,7 +71,7 @@ $HOME/.local/share/sparktalk/extra/ssh/
 
 다른 위치는 `SSH_DATA_DIR=/path make up`으로 지정한다.
 
-공통 Compose의 `make build`·`make up`은 네 서비스를 모두 포함한다. Documents만 별도로
+공통 Compose에서 `make build`는 소스 빌드가 필요할 때만 사용한다. Documents만 별도로
 실행하는 기존 `make docms-build`, `make docms-up`, `make docms-down`, `make docms-ps`,
 `make docms-logs`도 유지한다. 두 Compose 경로를 동시에 실행하지 않는다. 기동 후
 `make docms-test`로 샘플을 검증한다. [DocMS 안내](docms/README.md).

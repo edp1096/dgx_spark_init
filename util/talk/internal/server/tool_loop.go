@@ -275,6 +275,16 @@ func runCompletionLoopForSessionWithMedia(
 	if !inStage && (registry.handlers["assistant_avatar"] != nil || registry.handlers["user_avatar"] != nil) && ctx.Value(steeringContinuationKey{}) != true && len(turnFrom(ctx).appliedInputs()) == 0 {
 		routedClip = directAvatarCall(ctx, sessionID, currentTitleRequestText(messages))
 	}
+	if !inStage && server != nil && routedClip == nil && toolConfig.Enabled && ctx.Value(steeringContinuationKey{}) != true && len(turnFrom(ctx).appliedInputs()) == 0 {
+		var routeErr error
+		routedClip, routeErr = server.registerHancom(ctx, &registry, sessionID, client, model, currentTitleRequestText(messages))
+		if routeErr != nil {
+			return completionResult{}, routeErr
+		}
+		if routedClip != nil {
+			routedDocumentID = routedClip.ID
+		}
+	}
 	if !inStage && server != nil && routedClip == nil && registry.handlers["document_task"] != nil {
 		var err error
 		routedClip, err = server.routeDocumentIntent(ctx, sessionID, messages, client, model)

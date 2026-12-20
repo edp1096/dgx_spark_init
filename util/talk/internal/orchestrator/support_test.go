@@ -163,3 +163,17 @@ func TestSetStopIncludesExcludedWorkersOnceAndSkipsExternalServices(t *testing.T
 		t.Fatal("shorts producer must stop first")
 	}
 }
+
+func TestPublishedSupportImages(t *testing.T) {
+	for _, id := range []string{"extra-embedding", "extra-documents", "extra-shorts", "extra-fish", "extra-music-ace"} {
+		c := Component{ComposeAsset: "compose." + id + ".yaml"}
+		spec, ok := c.SupportSpec()
+		if !ok || !c.publishedSupportImage(spec.Image) || c.publishedSupportImage(spec.Image+"-other") || embeddedBuildAsset(c.ComposeAsset) == "" {
+			t.Errorf("bad registry or fallback for %s", id)
+		}
+		data, err := composeAsset(c.ComposeAsset)
+		if err != nil || !strings.Contains(string(data), "image: "+spec.Image+"\n") {
+			t.Errorf("compose mismatch for %s: %v", id, err)
+		}
+	}
+}

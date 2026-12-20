@@ -41,3 +41,10 @@ test('photo production shows review and repair stages in the chat stream',()=>{
  h.toolResult({id:'clip-one',result:'failed'});
  assert.equal(message.tool_trace[0].running,false);
 });
+
+test('music displays actual engine percent and elapsed time, with no fabricated ETA',()=>{
+ const tool={name:'music_generate',progress:{kind:'music',stage:'preparing',elapsed_seconds:9}};
+ assert.equal(generationProgressLabel(tool),'음악 서비스 준비 · 경과 0:09');
+ Object.assign(tool.progress,{detail:'오디오 디코딩 768/1500프레임',step:71,total:100,elapsed_seconds:65});
+ assert.equal(generationProgressLabel(tool),'오디오 디코딩 768/1500프레임 · 71% · 경과 1:05');
+});

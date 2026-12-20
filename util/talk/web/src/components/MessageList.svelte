@@ -270,7 +270,7 @@
       if (parsed.content) return parsed.content;
       if ((tool.name === 'media_import' || tool.name === 'ssh_download') && parsed.attachment) return `${parsed.attachment.name} · ${(parsed.attachment.size / 1024 / 1024).toFixed(1)} MB`;
       if (isImageCapabilitiesTool(tool.name)) return `작업 ${parsed.operations?.length || 0}개 · 사용자 LoRA ${parsed.user_loras?.length || 0}개`;
-      if ((isImageGenerateTool(tool.name) || tool.name === 'document_generate') && parsed.attachments) return [...parsed.attachments.map((item) => item.name), ...(parsed.warning ? ['PDF를 생성하지 못했습니다. 원본 파일을 내려받을 수 있습니다.'] : [])].join('\n');
+      if ((isImageGenerateTool(tool.name) || tool.name === 'document_generate' || tool.name === 'document_edit') && parsed.attachments) return [...parsed.attachments.map((item) => item.name), ...(parsed.warning ? ['PDF를 생성하지 못했습니다. 원본 파일을 내려받을 수 있습니다.'] : [])].join('\n');
       if (tool.name === 'ssh_exec') {
         const output = [parsed.stdout, parsed.stderr].filter(Boolean).join('');
         const meta = `\n\n종료 코드 ${parsed.exit_code} · ${parsed.duration_ms || 0}ms${parsed.truncated ? ' · 출력 잘림' : ''}`;
@@ -300,9 +300,11 @@
     if (tool.name === 'assistant_avatar') return 'AI 프로필 사진 변경';
     if (tool.name === 'talk_control') return '도구 불러오기';
     if (tool.name === 'ssh_download') return '파일 가져오기';
+    if (tool.name === 'document_edit') return '한글 원본 편집';
     if (tool.name === 'document_generate') return '문서 생성';
     if (tool.name === 'media_import') return '미디어 가져오기';
     if (tool.name === 'video_generate') return '영상 생성';
+    if (tool.name === 'music_loop') return '음악 루프 편집';
     if (tool.name === 'music_generate') return '음악 생성';
     if (tool.name === 'clip_produce') return '사진 편집·영상 제작';
     if (tool.name === 'clip_manage') return '사진 영상 작업 관리';
@@ -322,6 +324,7 @@
 
   function toolRunningLabel(tool) {
     if (isGenerationTool(tool)) return generationProgressLabel(tool);
+    if (tool.name === 'document_edit') return '원본 서식으로 사본 작성 중…';
     if (tool.name === 'document_generate') return '문서와 PDF 생성 중…';
     if (tool.name === 'media_import') return '미디어 다운로드·분석 준비 중…';
     if (tool.name === 'memory_manage') return '기억 검색·변경 준비 중…';
@@ -506,13 +509,22 @@
           {#each message.tool_trace.filter(tool => tool.name === 'media_import' && tool.running) as tool}
             <MediaDownloadProgress {tool} />
           {/each}
+          {#each message.tool_trace.filter(tool => tool.name === 'music_generate' && tool.running) as music}
+            <div class="generation-progress">
+              {#if music.progress?.total > 0 && Number.isFinite(music.progress.step)}
+                <progress max={music.progress.total} value={music.progress.step} aria-label="음악 생성 진행률"></progress>
+              {:else}
+                <progress aria-label="음악 생성 준비 중"></progress>
+              {/if}
+            </div>
+          {/each}
           <details class="tool-trace">
             <summary><span class="activity-label" class:activity-scanner={running && (message.activity === 'tool' || message.tool_trace.some((tool) => tool.running))}>{message.tool_trace.some((tool) => tool.running) ? (message.tool_trace.find(tool => tool.running && tool.name === 'media_import') ? mediaDownloadLabel(message.tool_trace.find(tool => tool.running && tool.name === 'media_import')) : message.tool_trace.find(tool => tool.running && isGenerationTool(tool)) ? generationProgressLabel(message.tool_trace.find(tool => tool.running && isGenerationTool(tool))) : '도구 실행 중…') : `도구 ${message.tool_trace.length}회`}</span></summary>
             <div class="tool-list">
               {#each message.tool_trace as tool}
                 <div class="tool-item">
                   <div class="tool-heading"><strong>{toolLabel(tool)}</strong><span>{toolArgument(tool)}</span></div>
-                  {#if tool.running && tool.progress && isGenerationTool(tool)}
+                  {#if tool.running && tool.progress && tool.name !== 'music_generate' && isGenerationTool(tool)}
                     <div class="generation-progress" role="status">
                       <small>{generationProgressLabel(tool)}</small>
                       {#if tool.progress.total > 0 && tool.progress.step !== null}<progress max={tool.progress.total} value={tool.progress.step} aria-label="현재 생성 단계 진행률"></progress>{/if}

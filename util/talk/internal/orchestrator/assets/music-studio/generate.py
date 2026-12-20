@@ -54,7 +54,23 @@ def local_request(port, path, payload=None, *, wav=False):
         conn.close()
 
 
-def generate_job(port, process, payload):
+def report(folder, stage, meta=None):
+    if folder is None:
+        return
+    data = {"stage": stage}
+    if meta:
+        for key in ("percent", "decodedFrames", "targetFrames", "generatedTokens", "targetTokens"):
+            value = meta.get(key)
+            if type(value) in (int, float) and 0 <= value <= 1000000:
+                data[key] = int(value)
+        if meta.get("phase") in ("vae", "dit", "lm", "loading", "plan", "abc"):
+            data["stage"] = meta["phase"]
+    temp = folder / "progress.tmp"
+    temp.write_text(json.dumps(data))
+    temp.replace(folder / "progress.json")
+
+
+def generate_job(port, process, payload, folder=None):
     deadline = time.monotonic() + 120
     while True:
         if process.poll() is not None:
@@ -74,7 +90,9 @@ def generate_job(port, process, payload):
             break
         if job["state"] in ("failed", "cancelled"):
             raise RuntimeError(f"Tensa job {job['state']}: {job.get('error', '')}")
+        report(folder, "composing", job.get("metadata"))
         time.sleep(.25)
+    report(folder, "export")
     data = local_request(port, "/v1/artifacts/" + quote(job["artifactId"], safe=""), wav=True)
     with sf.SoundFile(io.BytesIO(data)) as stream:
         if (stream.format, stream.samplerate, stream.channels, stream.subtype) != ("WAV", RATE, 2, "PCM_24"):
@@ -98,7 +116,7 @@ def render(request, folder):
             str(CHECKPOINT), "--memory-budget-gib", "12",
         ], cwd=home, env=env)
         try:
-            pcm, result = generate_job(port, process, payload)
+            pcm, result = generate_job(port, process, payload, folder)
         finally:
             process.terminate()
             try:
@@ -215,7 +233,9 @@ def main():
     start = time.monotonic()
     pcm, details = render(request, args.output.parent)
     seconds = request["duration_seconds"]
+    report(args.output.parent, "mastering")
     details.update(publish(pcm, seconds, args.output))
+    report(args.output.parent, "quality")
     details.update(measure(args.output, seconds))
     metadata = {**request, **details, "generation_seconds": time.monotonic() - start}
     args.output.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2))

@@ -1,10 +1,10 @@
 services:
   runtime:
-    image: sparktalk-fish-drama3:0.5.0
+    image: ghcr.io/edp1096/dgx_spark_init/extra-fish:0.5.0
+    pull_policy: missing
     build:
       context: .
       dockerfile: Dockerfile
-    pull_policy: never
     container_name: sparktalk-fish-drama3
     gpus: all
     network_mode: bridge

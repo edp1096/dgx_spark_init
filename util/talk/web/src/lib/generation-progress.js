@@ -12,6 +12,7 @@ export function generationProgressLabel(tool) {
   if (tool?.name?.startsWith('clip_') && !p) return '사진 영상 제작 준비 중…';
   if (tool?.name === 'voice_tools' && !p) return '음성 작업 확인 중…';
   if(!p)return tool?.name==='video_generate'?'영상 생성 준비 중…':'이미지 생성 준비 중…';
+  if (p.kind === 'music') return [p.detail || '음악 서비스 준비', p.total > 0 && Number.isFinite(p.step) ? `${p.step}%` : '', `경과 ${duration(p.elapsed_seconds)}`].filter(Boolean).join(' · ');
   if (p.kind === 'voice') return [p.detail || '음성 작업 중', p.total > 0 ? `${p.step}%` : '', `경과 ${duration(p.elapsed_seconds)}`].filter(Boolean).join(' · ');
   if (p.kind === 'shorts' || p.kind === 'clip') return [p.detail || (p.kind === 'clip' ? '사진 영상 제작 중' : '쇼츠 제작 중'), p.total > 0 ? `${p.step}%` : '', `경과 ${duration(p.elapsed_seconds)}`].filter(Boolean).join(' · ');
   const stage=p.event==='idle'?'생성 파일 준비 완료':p.event==='failed'?'생성 실패':p.event==='conditioning_cache_hit'?'프롬프트 캐시 재사용':p.kind==='qwim' && p.stage==='decode_video'?'이미지 디코딩':stages[p.stage] || '생성 진행 중';

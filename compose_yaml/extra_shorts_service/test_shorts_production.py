@@ -116,6 +116,24 @@ class ProductionTests(unittest.TestCase):
             pipeline.checked_narration(self.project,self.plan,self.folder,parent,self.plan,fake,lambda *_:None)
         self.assertEqual([["바람이 불어요."]],calls)
 
+    def test_repeated_ending_retries_only_affected_scene_with_fresh_seed(self):
+        pipeline.save(self.folder/"storyboard.json",self.plan)
+        ref = voice_catalog.get_voice("sohee")
+        batches = []
+        def fake(operation, req):
+            if operation == "speech":
+                batches.append((len(req["texts"]),req["speech_seed"]))
+                return {"model":"drama-rs-q4", "items":[recording(t,4.6) for t in req["texts"]],
+                        "voice_preset":"sohee","reference_sha256":ref["reference_sha256"]}
+            self.assertEqual(operation, "transcribe")
+            heard = req["expected"]
+            if len(batches) == 1 and "바람" in heard:
+                heard += " 불어요."
+            return {"passed":True, "transcript":heard}
+        with patch.object(narrators, "verify", return_value={"passed":True}):
+            pipeline.checked_narration(self.project,self.plan,self.folder,None,{},fake,lambda *_:None)
+        self.assertEqual(batches, [(3,42),(1,100042)])
+
     def test_repeated_voice_drift_never_published(self):
         pipeline.save(self.folder/"storyboard.json",self.plan)
         ref=voice_catalog.get_voice("sohee")

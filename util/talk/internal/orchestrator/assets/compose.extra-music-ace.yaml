@@ -9,7 +9,7 @@ services:
             MUSIC_BACKEND: ace-music
             MUSIC_PORT: "8727"
         gpus: all
-        image: sparktalk-music-ace:1.1.0
+        image: ghcr.io/edp1096/dgx_spark_init/extra-music-ace:1.1.1
         init: true
         ipc: host
         mem_limit: 32g

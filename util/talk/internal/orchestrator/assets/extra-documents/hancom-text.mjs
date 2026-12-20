@@ -1,3 +1,4 @@
+import {exportHwpx} from './hwpx-validation.mjs';
 // Bulk plain-text export avoids thousands of incremental document edit calls.
 // Use the qualified engine's small template for section/style declarations;
 // only authored plain paragraphs are expanded into the standard HWPX XML.
@@ -24,7 +25,7 @@ export async function renderLongHancomText(input,dir){
  for(const [i,text] of content.entries())output.push(numbered((i===0?first[0]:body[0]).replace(i===0?firstMarker:bodyMarker,()=>escaped(text)),index++));
  output.push(original.slice(paragraphs.at(-1).index+paragraphs.at(-1)[0].length));
  zip.file('Contents/section0.xml',output.join(''));
- let bytes=await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
+ let bytes=await exportHwpx(zip);
  let text=(input.title?input.title+'\n\n':'')+content.join('\n\n');
  if(input.format==='hwp'){
   const doc=new HwpDocument(bytes);

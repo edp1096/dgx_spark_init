@@ -43,7 +43,14 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
 let browser;
-const issues=[],samples=[],previews=[],assetPixels=[];
+const issues=[],samples=[],previews=[],assetPixels=[],typographyPixels=[];
+function changedPixels(a,b){
+  let count=0;
+  for(let p=0;p<a.length;p+=3){
+    if(Math.abs(a[p]-b[p])+Math.abs(a[p+1]-b[p+1])+Math.abs(a[p+2]-b[p+2])>30)count++;
+  }
+  return count;
+}
 try{
   browser=await puppeteer.launch({executablePath:process.env.HYPERFRAMES_BROWSER_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']});
   const page=await browser.newPage();await page.setViewport({width:720,height:1280,deviceScaleFactor:1});
@@ -172,6 +179,33 @@ try{
       const screenshot=await page.screenshot({path:resolve(folder,name)});
       previews.push({file:name,time,scene:sceneMoment,steady_title:time===steadyTitle});
       const baseline=await sharp(screenshot).removeAlpha().raw().toBuffer();
+      // A plain text card is valid. Check the visible contribution of timed
+      // SVG artwork separately from the caption and from imported assets.
+      const sceneIndex=spec.scenes.findIndex(s=>s.kind==='typography'&&time>=s.start&&time<s.start+s.duration);
+      if(sceneIndex>=0){
+        const selector='#shorts svg[data-start][data-duration]';
+        const hidden=await page.evaluate((selector,time)=>{
+          const saved=[];
+          document.querySelectorAll(selector).forEach((el,index)=>{
+            const start=Number(el.dataset.start),duration=Number(el.dataset.duration);
+            if(!(time>=start && time<start+duration)||el.closest('.caption,#project-title,.visual'))return;
+            saved.push({index,value:el.style.getPropertyValue('display'),priority:el.style.getPropertyPriority('display')});
+            el.style.setProperty('display','none','important');
+          });
+          return saved;
+        },selector,time);
+        if(hidden.length){
+          const without=await sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
+          await page.evaluate((selector,saved)=>{
+            const els=document.querySelectorAll(selector);
+            for(const {index,value,priority} of saved){
+              if(value)els[index].style.setProperty('display',value,priority);
+              else els[index].style.removeProperty('display');
+            }
+          },selector,hidden);
+          typographyPixels.push({scene:sceneIndex,time,changed_pixels:changedPixels(baseline,without)});
+        }
+      }
       for(let i=0;i<spec.assets.length;i++){
         const asset=spec.assets[i];
         const ids=asset.scene_asset?spec.scenes.flatMap((s,j)=>s.asset_id===asset.id&&time>=s.start&&time<s.start+s.duration?['visual-'+j]:[]):['decoration-'+i];
@@ -180,7 +214,7 @@ try{
           if(saved===null)continue;
           const hidden=await sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
           await page.evaluate(({id,saved})=>{const el=document.getElementById(id);if(saved.previous)el.style.setProperty('display',saved.previous,saved.priority);else el.style.removeProperty('display');},{id,saved});
-          let changed=0;for(let p=0;p<baseline.length;p+=3){if(Math.abs(baseline[p]-hidden[p])+Math.abs(baseline[p+1]-hidden[p+1])+Math.abs(baseline[p+2]-hidden[p+2])>30)changed++;}
+          const changed=changedPixels(baseline,hidden);
           assetPixels.push({asset_id:asset.id,time,changed_pixels:changed});
 
         }
@@ -188,8 +222,13 @@ try{
     }
   }
   for(const asset of spec.assets){if(!assetPixels.some(sample=>sample.asset_id===asset.id&&sample.changed_pixels>=24))issues.push({code:'decoration_not_visible',asset_id:asset.id,message:'Selected asset has no visible pixels in any scene preview. Ensure it appears on screen with contrast; dark Lottie lines with screen blend can disappear.'});}
+  for(const scene of new Set(typographyPixels.map(p=>p.scene))){
+    if(!typographyPixels.some(p=>p.scene===scene&&p.changed_pixels>=24)){
+      issues.push({code:'typography_artwork_invisible',scene,message:'Timed SVG contributes no visible artwork. Check opacity, stroke offsets, contrast and stacking.'});
+    }
+  }
   if(previews.length)await writeFile(resolve(folder,'preview.png'),await readFile(resolve(folder,previews[0].file)));
-  const report={passed:issues.length===0,issues,samples,previews,asset_pixels:assetPixels,external_network_allowed:false};
+  const report={passed:issues.length===0,issues,samples,previews,asset_pixels:assetPixels,typography_pixels:typographyPixels,external_network_allowed:false};
   await writeFile(resolve(folder,'audit.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:report.passed,issues,previews}));
   if(issues.length)process.exitCode=2;
 }catch(error){

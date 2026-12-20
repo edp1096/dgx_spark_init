@@ -41,6 +41,17 @@ func (c Component) SupportSpec() (SupportSpec, bool) {
 	}
 	return SupportSpec{}, false
 }
+func (c Component) publishedSupportImage(image string) bool {
+	spec, ok := c.SupportSpec()
+	if !ok || image != spec.Image {
+		return false
+	}
+	if spec.ID == "extra-documents" {
+		return image == "ghcr.io/edp1096/sparktalk-extra-documents:"+spec.Version
+	}
+	return image == "ghcr.io/edp1096/dgx_spark_init/"+spec.ID+":"+spec.Version
+}
+
 func (c Component) IsSupport() bool { _, ok := c.SupportSpec(); return ok }
 
 // Embedding uses the shared installer, but its model lifetime belongs to its set.

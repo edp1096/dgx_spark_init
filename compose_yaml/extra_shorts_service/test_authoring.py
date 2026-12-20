@@ -8,6 +8,116 @@ import authoring
 from spec import Captions, Headline
 
 
+class HeadlineRepairTests(unittest.TestCase):
+    def test_repair_undersized_headline_and_oversize_box_then_audit(self):
+        from pipeline import audit_artwork
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            spec = {"width": 720, "height": 1280, "title": "제목", "duration": 4,
+                    "headline_rules": Headline(text="세 가지 말").model_dump(),
+                    "caption_rules": Captions().model_dump(), "assets": [],
+                    "scenes": [{"start": 0, "duration": 4, "kind": "typography", "title": "설명",
+                                "voice_duration": 0, "voice_start": 0, "segments": []}],
+                    "captions": [{"id": "caption-0-0", "text": "본문 자막입니다", "start": 0, "duration": 4}]}
+            original = {"css": "#project-title{position:absolute;left:79px;top:960px;width:562px;height:1200px;font-size:24px}"
+                               ".caption{position:absolute;left:80px;bottom:240px;width:560px;font-size:42px}",
+                        "javascript": "tl.fromTo('#project-title',{opacity:.8},{opacity:1,duration:.1},0);"}
+            _, audit = audit_artwork(folder, spec, original)
+            codes = {i["code"] for i in audit["issues"]}
+            self.assertIn("headline_too_small", codes)
+            self.assertIn("headline_outside_safe_area", codes)
+            self.assertLessEqual(codes, {"headline_too_small", "headline_outside_safe_area",
+                                         "headline_caption_overlap", "caption_outside_safe_area"})
+            fixed = authoring.repair_text_position(spec, original, audit)
+            self.assertIsNotNone(fixed)
+            self.assertEqual(original["javascript"], fixed["javascript"])
+            self.assertTrue(fixed["css"].startswith(original["css"]))
+            _, rechecked = audit_artwork(folder, spec, fixed)
+            self.assertTrue(rechecked["passed"], rechecked["issues"])
+            self.assertIsNone(authoring.repair_text_position(spec, fixed, rechecked))
+            audit["issues"].append({"code": "caption_hidden"})
+            self.assertIsNone(authoring.repair_text_position(spec, original, audit))
+
+
+class AssetNormalizationTests(unittest.TestCase):
+    def test_local_font_stack_and_shorthand(self):
+        result = authoring.validate_artwork({"css":
+            '.caption{font-family:"Noto Sans KR",sans-serif}'
+            '.title{font:700 64px/1.2 "Noto Serif KR",serif}'
+            '.body{font-family:Papyrus,sans-serif}'})
+        self.assertIn('font-family:"Noto Sans CJK KR",sans-serif', result["css"])
+        self.assertIn('font:700 64px/1.2 "Noto Serif CJK KR",serif', result["css"])
+        self.assertNotIn("Papyrus", result["css"])
+        self.assertEqual(result, authoring.validate_artwork(result))
+
+    def test_repeatable_particle_draws_leave_literal_text_unchanged(self):
+        raw = {"css": ".caption{font-size:44px;color:white}",
+               "javascript": "const note='Math.random()'; const x=Math.random()*4+Math . random ();"}
+        result = authoring.validate_artwork(raw)
+        self.assertEqual(result, authoring.validate_artwork(raw))
+        self.assertEqual(result, authoring.validate_artwork(result))
+        self.assertIn("note='Math.random()'", result["javascript"])
+        self.assertEqual(result["javascript"].replace(" ", "").count("__shortsRandom("), 2)
+
+
+class TypographyRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.spec = {"width":720, "height":1280, "title":"연결", "duration":4,
+                     "headline_rules":Headline(mode="none").model_dump(),
+                     "caption_rules":Captions().model_dump(), "assets":[],
+                     "scenes":[{"start":0,"duration":4,"kind":"typography","title":"설명",
+                                "voice_duration":0,"voice_start":0,"segments":[]}],
+                     "captions":[{"id":"caption-0-0","text":"이어지는 마음","start":0,"duration":4}]}
+
+    def test_declared_svg_must_contribute_pixels_and_plain_card_is_allowed(self):
+        import pipeline
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            fallback = authoring.recovery_layout(self.spec)
+            plain = dict(fallback, overlays_html="", javascript="")
+            _, audit = pipeline.audit_artwork(folder,self.spec,plain)
+            self.assertTrue(audit["passed"], audit["issues"])
+            hidden = dict(fallback, css=fallback["css"]+"#ribbon-0{opacity:0!important}")
+            _, audit = pipeline.audit_artwork(folder,self.spec,hidden)
+            self.assertFalse(audit["passed"])
+            self.assertEqual(audit["issues"][0]["code"], "typography_artwork_invisible")
+            _, audit = pipeline.audit_artwork(folder,self.spec,fallback)
+            self.assertTrue(audit["passed"],audit["issues"])
+            self.assertGreaterEqual(audit["typography_pixels"][0]["changed_pixels"],24)
+
+    def test_duplicate_design_goes_to_reviewed_fallback_only_for_auto(self):
+        import pipeline, store
+        from unittest.mock import patch
+        project = store.Project(title="시험", session_id="test", duration_seconds=15)
+        rejected = {"css":".caption{position:absolute;opacity:0}"}
+        for mode, accepted in [("redesign",True), ("redesign",False), ("preserve",False)]:
+            with self.subTest(mode=mode, accepted=accepted), tempfile.TemporaryDirectory() as directory:
+                folder=Path(directory)
+                inspected=[]
+                def audit(folder,spec,artwork):
+                    inspected.append(artwork)
+                    good=artwork!=rejected
+                    return {},{"passed":good,"issues":[] if good else [{"code":"caption_hidden"}],
+                               "samples":[], "previews":[]}
+                def call(bridge,project,phase,*args):
+                    if phase=="design":return rejected
+                    self.assertEqual(phase,"review")
+                    return {"passed":accepted,"issues":[] if accepted else ["low contrast"]}
+                def run():
+                    return pipeline.design_project(project.model_copy(update={"design_mode":mode}),
+                        {"design_brief":"차분한 구성"},[],4,[],folder,None,None,lambda *_:None)
+                with patch.object(authoring,"specification",return_value={**self.spec,"caption_safe_pixels":{}}), \
+                     patch.object(pipeline,"audit_artwork",audit), patch.object(pipeline,"call_author",call), \
+                     patch.object(pipeline,"previews",return_value=[]),patch.object(pipeline,"design_media_sheet",return_value=[]):
+                    if accepted:
+                        self.assertEqual(run()[0]["author"],"layout_recovery")
+                    else:
+                        with self.assertRaisesRegex(ValueError,"템플릿 검사"):
+                            run()
+                self.assertEqual(inspected.count(rejected),1)
+                self.assertEqual(len(inspected),1 if mode=="preserve" else 2)
+
+
 class BrowserContractTests(unittest.TestCase):
     def test_opening_repair_uses_current_media_and_measured_text_once(self):
         from PIL import Image

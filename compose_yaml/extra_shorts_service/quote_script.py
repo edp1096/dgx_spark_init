@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Quotation(BaseModel):
+    original: str | None = Field(default=None, min_length=7, max_length=200, exclude_if=lambda value: value is None)
     model_config = ConfigDict(extra="forbid")
     speaker: str = Field(min_length=1,max_length=48)
     text: str = Field(min_length=7,max_length=92)
@@ -46,7 +47,7 @@ def script_quotes(project):
 
 
 def source_records(project):
-    return [item.model_dump() for item in project.verified_quotes]
+    return [item.model_dump(exclude_none=True) for item in project.verified_quotes]
 
 
 def _strings(value):
@@ -131,6 +132,17 @@ def _fit_commentary(text, required):
     return text
 
 
+def _quote_only(project,text):
+    quotes=[q.text for q in project.verified_quotes]
+    has_quote=bool(MARKER.search(text)) or any(q in text for q in quotes)
+    if not has_quote:
+        return False
+    rest=MARKER.sub("",text)
+    for q in quotes:
+        rest=rest.replace(q,"")
+    return not any(char.isalnum() for char in rest)
+
+
 def rewrite(project,plan,texts):
     if not project.verified_quotes:
         return texts
@@ -142,6 +154,8 @@ def rewrite(project,plan,texts):
             raise ValueError("내레이션이 없는 장면과 말하는 장면을 그대로 유지하세요.")
         if MARKER.findall(scene["narration"])!=MARKER.findall(new):
             raise ValueError("길이 조정 중 인용문을 변경하거나 이동했습니다. 기존 인용 기호를 같은 장면에 그대로 두세요.")
+        if _quote_only(project,scene["narration"]) and new!=scene["narration"]:
+            raise ValueError("인용문만 있는 장면은 그대로 유지하세요.")
     for q in script_quotes(project):
         texts=[line.replace(q["marker"],q["text"]) for line in texts]
     if plan["voice"].get("instructions"):
@@ -186,12 +200,19 @@ def needs_expansion(project,plan,target):
 
 def commentary_targets(project,scenes,total):
     spoken=[i for i,s in enumerate(scenes) if s["narration"].strip()]
+    editable=[i for i in spoken if not _quote_only(project,scenes[i]["narration"])]
     targets=[0]*len(scenes)
     remaining=total
     for i in spoken:
         locked=sum(len(q.text) for q in project.verified_quotes if q.text in scenes[i]["narration"])
         targets[i]=locked
         remaining-=locked
-    for i in spoken:
-        targets[i]=min(148,targets[i]+max(0,round(remaining/len(spoken))))
+    # Allocate overflow to the other commentary scenes when one reaches its limit.
+    while editable and remaining > 0:
+        share=max(1,remaining//len(editable))
+        for i in editable:
+            added=min(share,remaining,max(0,148-targets[i]))
+            targets[i]+=added
+            remaining-=added
+        editable=[i for i in editable if targets[i]<148]
     return targets

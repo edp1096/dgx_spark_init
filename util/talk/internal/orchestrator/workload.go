@@ -347,7 +347,13 @@ func (c *Controller) AcquireWorkload(ctx context.Context, bundleID, target strin
 		coldFree = managedAuxiliaryCUDAFreeGiB
 	}
 	deadline := time.Now().Add(30 * time.Second)
+	// Confirm pressure before each eviction. Container exit and CUDA memory
+	// release can be observed at different times on a unified-memory host.
+	confirmPressure := true
 	for {
+		if e := ctx.Err(); e != nil {
+			return fail(e)
+		}
 		// Already resident allocations are reflected in MemAvailable. Reserve
 		// only the remaining peak of the requested services, never the full
 		// cold-start budget a second time.
@@ -411,9 +417,33 @@ func (c *Controller) AcquireWorkload(ctx context.Context, bundleID, target strin
 					return fail(e)
 				}
 				imagePrepared = true
+				confirmPressure = true
 				continue
 			}
 			break
+		}
+		if time.Now().After(deadline) {
+			return fail(fmt.Errorf("작업 전 메모리 재확인 시간 초과: %w", err))
+		}
+		if confirmPressure {
+			confirmPressure = false
+			select {
+			case <-ctx.Done():
+				return fail(ctx.Err())
+			case <-time.After(150 * time.Millisecond):
+			}
+			continue
+		}
+		// If only immediate CUDA pages are short, try cold, closed files
+		// before stopping any idle service. Never credit estimated releases.
+		if memory.AvailableGiB-additional >= minimum && coldCUDA && memory.FreeGiB < max(immediateFreeReserve(minimum), coldFree) && !cacheReclaimed {
+			c.updateOperation(target, progressInfo{Key: "workload:file-cache", Phase: "종료한 부가 모델 파일 캐시 반환"})
+			if reclaimErr := c.reclaimAuxiliaryFileCache(ctx, b); reclaimErr != nil {
+				return fail(reclaimErr)
+			}
+			cacheReclaimed = true
+			confirmPressure = true
+			continue
 		}
 		reclaimed, reclaimErr := c.reclaimIdleAuxiliary(ctx, b, target, false)
 		if reclaimErr != nil {
@@ -435,26 +465,13 @@ func (c *Controller) AcquireWorkload(ctx context.Context, bundleID, target strin
 				return fail(reclaimErr)
 			}
 		}
-		if time.Now().After(deadline) {
-			return fail(fmt.Errorf("작업 전 메모리 확인(유휴 경쟁 서비스 회수 후): %w", err))
-		}
 		if reclaimed {
+			confirmPressure = true
 			continue
 		}
 		// Retained core memory is not advertised as reclaimable. Reject rather
 		// than kill the core or wait for memory that this policy cannot free.
-		if !coldCUDA || cacheReclaimed || memory.AvailableGiB-additional < minimum {
-			return fail(fmt.Errorf("핵심 모델 유지 후 작업 메모리 부족: %w", err))
-		}
-		if coldCUDA && memory.FreeGiB < max(immediateFreeReserve(minimum), coldFree) && !cacheReclaimed {
-			c.updateOperation(target, progressInfo{Key: "workload:file-cache", Phase: "종료한 부가 모델 파일 캐시 반환"})
-			if reclaimErr := c.reclaimAuxiliaryFileCache(ctx, b); reclaimErr != nil {
-				return fail(reclaimErr)
-			}
-			cacheReclaimed = true
-			continue
-		}
-		return fail(err)
+		return fail(fmt.Errorf("핵심 모델 유지 후 작업 메모리 부족: %w", err))
 	}
 	for _, x := range start {
 		if err := ctx.Err(); err != nil {
