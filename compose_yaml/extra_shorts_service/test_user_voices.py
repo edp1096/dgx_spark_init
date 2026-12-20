@@ -143,7 +143,7 @@ class LibraryTests(unittest.TestCase):
         oldkey=hashlib.sha256(json.dumps({'voice':voice['id'],'revision':voice['revision'],'reference':voice['reference_sha256'],'transcript':voice.get('reference_text_sha256'),'input':text,'policy':'native-tags-v1'},sort_keys=True).encode()).hexdigest()
         output=self.root/'preview.wav';output.write_bytes(self.wav.read_bytes())
         (self.root/'generation.json').write_text(json.dumps({'fingerprint':oldkey,'file':'preview.wav','sha256':voice_runner.digest(output)}))
-        response={'voice_preset':voice['id'],'reference_sha256':voice['reference_sha256'],'items':[{'audio':base64.b64encode(self.wav.read_bytes()).decode(),'continuous':True}]}
+        response={'model':'drama-rs-q4','voice_preset':voice['id'],'reference_sha256':voice['reference_sha256'],'items':[{'audio':base64.b64encode(self.wav.read_bytes()).decode(),'continuous':True}]}
         with patch.object(voice_runner,'bridge',return_value=response) as bridge,patch.object(voice_runner,'asr',return_value={'text':text}):
             result=voice_runner.generate({'session_id':'one','id':'test'},request,self.root,voice,False,lambda:None,lambda *a:None)
         self.assertEqual(bridge.call_count,1)

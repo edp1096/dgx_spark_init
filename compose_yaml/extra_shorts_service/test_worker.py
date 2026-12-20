@@ -84,22 +84,17 @@ class AudioTests(unittest.TestCase):
         self.assertGreater((metrics["trim_end_sample"] - metrics["trim_start_sample"]) / 44100, 4.2)
 
     def test_silence_retry_is_bounded_and_raw_failure_retained(self):
-        response = MagicMock()
-        response.headers = {}
-        response.content = pcm(1) + pcm(2.2, False) + pcm(1)
-        with tempfile.TemporaryDirectory() as directory, patch("speech.httpx.Client") as client:
-            client.return_value.__enter__.return_value.post.return_value = response
+        raw = pcm(1) + pcm(2.2, False) + pcm(1)
+        with tempfile.TemporaryDirectory() as directory, patch.object(speech.ReferenceSlot, "render", return_value=raw) as render:
             with self.assertRaisesRegex(ValueError, "시도 3회"):
                 speech.synthesize("잘못된 무음을 검사합니다.", "http://example.test", "ref.wav", Path(directory))
-            self.assertEqual(client.return_value.__enter__.return_value.post.call_count, 3)
+            self.assertEqual(render.call_count, 3)
             self.assertEqual(len(list(Path(directory).glob("*.wav"))), 3)
 
     def test_short_chunks_keep_text_and_actual_segment_timing(self):
         text = "첫 번째 문장입니다. 두 번째 문장입니다."
         self.assertEqual(speech.chunks(text), ["첫 번째 문장입니다.", "두 번째 문장입니다."])
-        response = MagicMock(); response.headers = {}; response.content = pcm(1)
-        with patch("speech.httpx.Client") as client:
-            client.return_value.__enter__.return_value.post.return_value = response
+        with patch.object(speech.ReferenceSlot, "render", return_value=pcm(1)):
             result = speech.synthesize(text, "http://example.test", "ref.wav")
         self.assertAlmostEqual(result["duration"], 2.18)
         self.assertAlmostEqual(result["segments"][1]["start"], 1.18)

@@ -78,7 +78,7 @@ class NarrationFitTests(unittest.TestCase):
         self.requests.append(payload["texts"])
         return {
             "reference_sha256": REFERENCE["reference_sha256"],
-            "voice_preset": "sohee",
+            "model": "drama-rs-q4", "voice_preset": "sohee",
             "items": [dict(self.clips[text]) for text in payload["texts"]],
         }
 
@@ -154,7 +154,7 @@ class NarrationFitTests(unittest.TestCase):
                 return {"narrations": ["도입입니다.", replacement]}
             self.assertEqual(op, "speech")
             calls.append(data["texts"])
-            return {"reference_sha256":REFERENCE["reference_sha256"], "voice_preset":"sohee",
+            return {"reference_sha256":REFERENCE["reference_sha256"], "model":"drama-rs-q4","voice_preset":"sohee",
                     "items":[dict(self.clips[t]) for t in data["texts"]]}
         result = pipeline.make_speech(project, plan, job, None, {}, bridge, lambda *_: None)
         self.assertEqual(calls, [["도입입니다.", "짧은 끝."], "rewrite", [replacement]])

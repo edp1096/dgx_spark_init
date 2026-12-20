@@ -9,9 +9,25 @@ SparkTalk의 부가기능 서비스 모음이다. 기존 Go 서비스와 문서 
 | Media | `sparktalk-extra-media` | `127.0.0.1:8690` | FFmpeg, yt-dlp, Deno를 이용한 미디어 취득·변환 |
 | SSH | `sparktalk-extra-ssh` | `127.0.0.1:8699` | 등록 서버 연결 확인, 호스트 키 검증, 승인된 명령 실행 |
 | DocMS | `sparktalk-extra-documents` | `127.0.0.1:8696` | DOCX·PPTX·XLSX·PDF 생성과 수식 계산 |
+| Embedding | `sparktalk-embedding` | `127.0.0.1:8701` | EmbeddingGemma 2 의미 검색과 BGE 도구 선별 |
 
 Cloudflare 통과나 브라우저 자동화가 필요한 미디어 사이트는 별도의
 `media_access_api`가 담당한다.
+
+## 임베딩과 도구 선별
+
+이미지는 `ghcr.io/edp1096/dgx_spark_init/extra-embedding:0.2.0`이다.
+Talk는 로컬 이미지가 없으면 GHCR에서 받고, 가져오지 못하면 내장 소스로 빌드한다.
+한 컨테이너에서 `/v1/encode`와 `/rerank`를 제공한다. 가중치는 이미지에 포함하지 않는다.
+기본 캐시 경로는 `~/.cache/huggingface/google/embeddinggemma-2`와
+`~/.cache/huggingface/BAAI/bge-reranker-v2-m3`이다. 독립 Compose 사용 시 두 경로에 각각 모델 파일을 준비한다.
+`SPARKTALK_HF_CACHE`로 캐시 루트를 지정할 수 있다. `/health`의 `ready`는 첫 인코딩 이후,
+`reranker_ready`는 BGE 초기화 이후 활성화된다.
+
+Talk는 DeepSeek TP2 프리셋에서 워커의 사설 주소를 사용하고 나머지 기본 프리셋은 로컬에서 실행한다.
+인증이 없는 내부 API이므로 신뢰할 수 있는 장비 사이에서만 8701 포트를 허용한다.
+도구 선별 시 Talk가 후보별 임베딩 유사도와 BGE 점수를 각각 표준화한 뒤 75 대 25로 합산한다.
+시간 초과나 BGE 응답 오류가 발생하면 기존 선별 경로를 사용한다.
 
 ## 실행
 

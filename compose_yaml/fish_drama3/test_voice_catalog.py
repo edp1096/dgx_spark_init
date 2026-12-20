@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 import api
+import speech
 import voice_catalog
 
 
@@ -47,6 +48,29 @@ class Voices(unittest.TestCase):
         with patch.object(api,'reference',side_effect=ValueError('bad reference')):
             with self.assertRaises(api.HTTPException) as error:asyncio.run(api.batch(api.Batch(texts=['one']),Request()))
             self.assertEqual(error.exception.status_code,422)
+        self.assertFalse(api.busy)
+
+
+    def test_rust_switches_voice_and_reuses_only_current_slot(self):
+        payload = api.Batch(texts=["말해요."] * 4, voice=api.Voice(presets=["sohee", "sohee", "ryan", "sohee"]))
+        with patch.object(api, "slot", speech.ReferenceSlot()), patch("speech.httpx.Client") as client:
+            post = client.return_value.__enter__.return_value.post
+            post.return_value.content = speech.wav_bytes(b"\x00\x10" * 44100)
+            result = asyncio.run(api.batch(payload, Request()))
+        self.assertEqual(result["model"], "drama-rs-q4")
+        self.assertEqual([c.args[0] for c in post.call_args_list],
+                         ["/v1/voices", "/v1/speak", "/v1/speak", "/v1/voices", "/v1/speak", "/v1/voices", "/v1/speak"])
+        self.assertEqual(len({c.kwargs["json"]["seed"] for c in post.call_args_list if c.args[0] == "/v1/speak"}), 4)
+
+    def test_disconnect_stops_private_engine(self):
+        class Gone:
+            async def is_disconnected(self):
+                return True
+        with patch.object(api, "stop_backend") as stop, patch.object(api, "synthesize", return_value={}):
+            with self.assertRaises(api.HTTPException) as error:
+                asyncio.run(api.batch(api.Batch(texts=["test"]), Gone()))
+            self.assertEqual(error.exception.status_code, 499)
+            stop.assert_awaited_once()
         self.assertFalse(api.busy)
 
 

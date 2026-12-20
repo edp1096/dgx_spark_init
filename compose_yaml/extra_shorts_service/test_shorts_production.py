@@ -32,6 +32,17 @@ class ProductionTests(unittest.TestCase):
         self.plan["voice"]["reference_revision"] = 1
         self.project = store.Project(session_id="fixture",title="산책",duration_seconds=15,plan=self.plan)
 
+    def test_model_change_invalidates_only_synthesis_cache(self):
+        voice = self.plan["voice"]
+        text = self.plan["scenes"][0]["narration"]
+        with patch.object(pipeline.fish_runtime, "MODEL", "drama-3-int4-koen160"):
+            old_key = pipeline.speech_key(text, voice, "fixture")
+        self.assertNotEqual(old_key, pipeline.speech_key(text, voice, "fixture"))
+        with self.assertRaisesRegex(ValueError, "drama-rs-q4"):
+            pipeline.make_speech(self.project, self.plan, self.folder, None, {},
+                                 lambda *_: {"model":"drama-3-int4-koen160"}, lambda *_:None)
+        self.assertFalse((self.folder/"speech.json").exists())
+
     def test_default_flash_even_if_planner_omits_music_and_opt_out_skips_bridge(self):
         self.assertTrue(self.project.bgm)
         plan = pipeline.plan_project(self.project,self.folder,{},[],None)
@@ -77,7 +88,7 @@ class ProductionTests(unittest.TestCase):
             assignments.extend(req["voice"]["presets"])
             items=[dict(recording(text,4.6),voice_preset=voice,reference_sha256=voice_catalog.get_voice(voice)["reference_sha256"])
                    for voice,text in zip(assignments,req["texts"],strict=True)]
-            return {"items":items,"voice_preset":None,"reference_sha256":None}
+            return {"model":"drama-rs-q4","items":items,"voice_preset":None,"reference_sha256":None}
         result=pipeline.make_speech(project,self.plan,self.folder,None,{},fake,lambda *_:None)
         self.assertEqual(assignments,[v["voice_preset"] for v in result["items"]])
         self.assertEqual(result["items"][1]["fingerprint"],pipeline.speech_key("바람이 불어요.",assigned[1],"fixture"))
@@ -93,7 +104,7 @@ class ProductionTests(unittest.TestCase):
         def fake(operation,req):
             if operation=="speech":
                 calls.append(req["texts"])
-                return {"items":[recording(text,4.6) for text in req["texts"]],"voice_preset":"sohee","reference_sha256":ref["reference_sha256"]}
+                return {"model":"drama-rs-q4","items":[recording(text,4.6) for text in req["texts"]],"voice_preset":"sohee","reference_sha256":ref["reference_sha256"]}
             if operation=="transcribe":
                 return {"passed":True}
             raise AssertionError(operation)
@@ -112,7 +123,7 @@ class ProductionTests(unittest.TestCase):
         def fake(operation,req):
             self.assertEqual("speech",operation)
             calls.append(len(req["texts"]))
-            return {"items":[recording(t,4.6) for t in req["texts"]],"voice_preset":"sohee","reference_sha256":ref["reference_sha256"]}
+            return {"model":"drama-rs-q4","items":[recording(t,4.6) for t in req["texts"]],"voice_preset":"sohee","reference_sha256":ref["reference_sha256"]}
         with patch.object(narrators,"verify",return_value={"passed":False,"rejected":[1]}):
             with self.assertRaisesRegex(ValueError,"2번 장면"):
                 pipeline.checked_narration(self.project,self.plan,self.folder,None,{},fake,lambda *_:None)

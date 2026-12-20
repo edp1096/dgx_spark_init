@@ -1,5 +1,7 @@
 """Bounded Drama3 speech with observable retries; never remove internal silence."""
 import array
+import hashlib
+from pathlib import Path
 import base64
 import io
 import math
@@ -130,29 +132,20 @@ def wav_bytes(pcm: bytes, rate: int = 44100) -> bytes:
     return output.getvalue()
 
 
-def synthesize(text: str, endpoint: str, reference: str, folder=None, prefix="speech", pause=.18, reference_text=REFERENCE_TEXT, continuous=False) -> dict:
+def synthesize(text: str, endpoint: str, reference: str, folder=None, prefix="speech", pause=.18, reference_text=REFERENCE_TEXT, continuous=False, seed=42, slot=None) -> dict:
     records, pieces, segments = [], [], []
+    slot = slot or ReferenceSlot()
     rate = 44100
     for index, sentence in enumerate(chunks(text, continuous=continuous)):
         accepted = False
         for attempt in range(3):
-            payload = {"input": sentence, "references": [{"audio_path": reference, "text": reference_text}],
-                       "response_format": "pcm", "stream": True, "temperature": 1.0, "top_p": .9,
-                       "top_k": 2147483647, "max_new_tokens": 900}
             started = time.monotonic()
-            with httpx.Client(timeout=180) as client:
-                response = client.post(endpoint.rstrip("/") + "/v1/audio/speech", json=payload)
-                response.raise_for_status()
-            rate = int(response.headers.get("x-sample-rate", response.headers.get("x-audio-sample-rate", "44100")))
-            if rate != 44100:
-                raise ValueError("Unexpected Drama3 sample rate")
-            pcm = response.content
-            if len(pcm) % 2:
-                raise ValueError("Truncated PCM response")
+            draw = seed + index + 1000 * attempt
+            pcm = slot.render(endpoint, sentence, reference, reference_text, draw)
             metrics = analyze(pcm, rate)
             reasons = rejection_reasons(metrics, sentence)
             accepted = not reasons
-            record = {"sentence": sentence, "attempt": attempt + 1, "accepted": accepted,
+            record = {"sentence": sentence, "seed": draw, "attempt": attempt + 1, "accepted": accepted,
                       "rejection_reasons": reasons,
                       "generation_seconds": time.monotonic() - started, **metrics}
             records.append(record)
@@ -172,3 +165,43 @@ def synthesize(text: str, endpoint: str, reference: str, folder=None, prefix="sp
     return {"audio": base64.b64encode(wav_bytes(pcm, rate)).decode(), "duration": len(pcm) / 2 / rate,
             "records": records, "segments": segments, "sample_rate": rate, "text": text,
             "spoken_text": spoken_text(text), "native_tags": has_tags(text), "continuous": continuous}
+
+
+class ReferenceSlot:
+    """A serialized batch may switch speakers. Replace the single Rust voice on change."""
+
+    def __init__(self):
+        self.key = None
+
+    def render(self, endpoint, sentence, reference, text, seed):
+        path = Path(reference)
+        if path.stat().st_size > 16 << 20 or not text or len(text) > 1500:
+            raise ValueError("Invalid reference")
+        data = path.read_bytes()
+        key = hashlib.sha256(data).digest(), text
+        with httpx.Client(base_url=endpoint, timeout=180, trust_env=False) as client:
+            if self.key != key:
+                self.key = None
+                result = client.post("/v1/voices", params={"name": "slot", "text": text},
+                                     content=data, headers={"Content-Type": "audio/wav"})
+                if not result.is_success:
+                    raise ValueError(f"Voice registration failed: {result.status_code}")
+                self.key = key
+            # Talk owns splitting and retries. Rust's internal retry can append
+            # stalled frames to the WAV before repeating a sentence.
+            response = client.post("/v1/speak", json={
+                "text": sentence, "voice": "slot", "stream": False, "split": False,
+                "temperature": 1.0, "top_k": 30, "top_p": .9, "max_new": 900, "seed": seed,
+            })
+            response.raise_for_status()
+        try:
+            with wave.open(io.BytesIO(response.content)) as audio:
+                if (audio.getnchannels(), audio.getframerate(), audio.getsampwidth()) != (1, 44100, 2):
+                    raise ValueError("Invalid Drama3 WAV format")
+                n = audio.getnframes()
+                raw = audio.readframes(n)
+                if len(raw) != 2 * n:
+                    raise ValueError("Truncated Drama3 WAV")
+                return raw
+        except (wave.Error, EOFError) as error:
+            raise ValueError("Invalid Drama3 WAV") from error

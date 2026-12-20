@@ -17,6 +17,65 @@ model = None
 busy = False
 quiescing = False
 last_used = 0.0
+reranker = None
+retry_after = 0.0
+
+
+def get_reranker():
+    # Caller holds the worker lock. Back off after a missing checkpoint or OOM
+    # so ordinary embedding requests are not continually blocked by retries.
+    global reranker, retry_after
+    if reranker is not None:
+        return reranker
+    if time.monotonic() < retry_after:
+        raise RuntimeError("reranker unavailable")
+    try:
+        from prepare import BGE_MODEL, BGE_REVISION, bge_dir
+        from huggingface_hub import snapshot_download
+        path = bge_dir()
+        if not (path / "model.safetensors").is_file() and not os.environ.get("BGE_MODEL_DIR"):
+            path = snapshot_download(BGE_MODEL, revision=BGE_REVISION, local_files_only=True)
+        if not (Path(path) / "model.safetensors").is_file():
+            raise FileNotFoundError("missing BGE checkpoint")
+        import torch
+        from transformers import AutoTokenizer, AutoModelForSequenceClassification
+        if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+            raise RuntimeError("CUDA with native BF16 support is required")
+        tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+        classifier = AutoModelForSequenceClassification.from_pretrained(
+            path, local_files_only=True, trust_remote_code=False, use_safetensors=True,
+            dtype=torch.bfloat16).cuda().eval()
+        reranker = (tokenizer, classifier)
+        return reranker
+    except Exception as exc:
+        retry_after = time.monotonic() + 60
+        print(f"BGE unavailable ({type(exc).__name__}), embedding remains available", flush=True)
+        raise RuntimeError("reranker unavailable") from exc
+
+
+def validate_rerank(data):
+    query, candidates = data["query"], data["candidates"]
+    if not isinstance(query, str) or not query.strip() or len(query) > 32000:
+        raise ValueError("invalid query")
+    if not isinstance(candidates, list) or not 1 <= len(candidates) <= 32 or any(
+            not isinstance(c, str) or not c.strip() or len(c) > 2048 for c in candidates):
+        raise ValueError("invalid candidates")
+    return query, candidates
+
+
+def rerank(query, candidates):
+    tokenizer, classifier = get_reranker()
+    import torch
+    scores = []
+    with torch.inference_mode():
+        for i in range(0, len(candidates), 10):
+            batch = candidates[i:i+10]
+            tokens = tokenizer([query] * len(batch), batch, padding=True, truncation=True,
+                               max_length=512, return_tensors="pt").to("cuda")
+            scores.extend(classifier(**tokens).logits.flatten().float().tolist())
+    if len(scores) != len(candidates) or not all(math.isfinite(x) for x in scores):
+        raise RuntimeError("invalid reranker output")
+    return scores
 
 
 def get_model():
@@ -93,12 +152,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ("/health", "/v1/runtime/memory"):
             self.reply(404, {"error": "not found"}); return
         metrics = {}
-        if model is not None:
+        if model is not None or reranker is not None:
             import torch
             metrics = {"cuda_allocated_gib": torch.cuda.memory_allocated() / 2**30,
                        "cuda_reserved_gib": torch.cuda.memory_reserved() / 2**30,
                        "cuda_peak_reserved_gib": torch.cuda.max_memory_reserved() / 2**30}
         self.reply(200, {**metrics, "status": "ok", "busy": busy, "active": int(busy), "ready": model is not None,
+                         "reranker_ready": reranker is not None,
                          "profile": PROFILE, "dimensions": DIMENSIONS, "device": "cuda", "dtype": "bf16",
                          "quiescing": quiescing, "queued": 0, "idle_for_seconds": max(0, time.monotonic() - last_used) if last_used else 0})
 
@@ -137,22 +197,25 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 lock.release()
             return
-        if self.path != "/v1/encode":
+        if self.path not in ("/v1/encode", "/rerank"):
             self.reply(404, {"error": "not found"}); return
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 256 * 1024:
                 raise ValueError("invalid request size")
             data = json.loads(self.rfile.read(size))
-            inputs = data["inputs"]
-            task = data["task"]
-            if task not in ("query", "document") or not isinstance(inputs, list) or not 1 <= len(inputs) <= 2:
-                raise ValueError("invalid task or batch size")
-            if any(not isinstance(i, dict) or not isinstance(i.get("text"), str) or not i["text"].strip()
-                   or len(i["text"]) > 32000 or len(i.get("title", "")) > 1000 for i in inputs):
-                raise ValueError("invalid input")
-            if task == "query" and len(inputs) != 1:
-                raise ValueError("query batch must contain one input")
+            if self.path == "/rerank":
+                query, candidates = validate_rerank(data)
+            else:
+                inputs = data["inputs"]
+                task = data["task"]
+                if task not in ("query", "document") or not isinstance(inputs, list) or not 1 <= len(inputs) <= 2:
+                    raise ValueError("invalid task or batch size")
+                if any(not isinstance(i, dict) or not isinstance(i.get("text"), str) or not i["text"].strip()
+                       or len(i["text"]) > 32000 or len(i.get("title", "")) > 1000 for i in inputs):
+                    raise ValueError("invalid input")
+                if task == "query" and len(inputs) != 1:
+                    raise ValueError("query batch must contain one input")
         except (ValueError, KeyError, TypeError) as e:
             self.reply(400, {"error": str(e)}); return
         if not lock.acquire(blocking=False):
@@ -162,6 +225,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(409, {"error": "worker quiescing"}); return
         busy = True
         try:
+            if self.path == "/rerank":
+                self.reply(200, {"scores": rerank(query, candidates)})
+                return
             started = time.monotonic()
             result = encode(inputs, task)
             self.reply(200, {"profile": PROFILE, "dimensions": DIMENSIONS, "data": result,
@@ -175,4 +241,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if os.environ.get("BGE_PRELOAD", "0").lower() in ("1", "true", "yes", "on"):
+        try:
+            rerank("오늘의 날씨", ["뉴스와 날씨 검색"])
+        except Exception as exc:
+            print(f"BGE warmup skipped ({type(exc).__name__})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8701"))), Handler).serve_forever()

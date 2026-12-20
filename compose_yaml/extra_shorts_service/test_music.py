@@ -22,7 +22,7 @@ from store import Project
 RATE = 48000
 
 
-def wav(seconds, *, quiet=None, rate=RATE, channels=2, empty_right=False):
+def wav(seconds, *, quiet=None, rate=RATE, channels=2, empty_right=False, width=2):
     frames = round(seconds * rate)
     seconds_at = np.arange(frames) / rate
     samples = np.stack([np.cos(2*np.pi*hz*seconds_at) for hz in (317, 601)], axis=1)
@@ -33,9 +33,14 @@ def wav(seconds, *, quiet=None, rate=RATE, channels=2, empty_right=False):
     binary = io.BytesIO()
     with wave.open(binary, "wb") as f:
         f.setnchannels(channels)
-        f.setsampwidth(2)
+        f.setsampwidth(width)
         f.setframerate(rate)
-        f.writeframes((samples[:, :channels] * 5000).astype("<i2").tobytes())
+        scaled = samples[:, :channels] * 5000
+        if width == 3:
+            packed = (scaled * 256).astype("<i4").view(np.uint8).reshape(-1, 4)
+            f.writeframes(packed[:, :3].tobytes())
+        else:
+            f.writeframes(scaled.astype("<i2").tobytes())
     return binary.getvalue()
 
 
@@ -55,6 +60,20 @@ class MusicTests(unittest.TestCase):
     def test_health_advertises_loaded_music_contract(self):
         import api
         self.assertEqual(api.health()["music_model"], "ace-music-v1-flash")
+        self.assertTrue(api.health()["music_pcm24"])
+
+    def test_pcm24_master_roundtrip_and_signal(self):
+        master = wav(3, width=3)
+        record = self.produce(3, lambda op, payload: response(master))
+        raw = self.folder / "music-original.wav"
+        self.assertEqual(raw.read_bytes(), master)
+        with wave.open(str(self.folder / "bgm.wav")) as mixed:
+            self.assertEqual(mixed.getsampwidth(), 3)
+        self.assertAlmostEqual(music.validate_music(raw, 3)["rms"], 5000 / 32768 / np.sqrt(2), places=6)
+        self.assertGreater(record["mix_quality"]["active_fraction"], .92)
+        raw.write_bytes(wav(3, width=3, empty_right=True))
+        with self.assertRaisesRegex(ValueError, "무음 채널"):
+            music.validate_music(raw, 3)
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

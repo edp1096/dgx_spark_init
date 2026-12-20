@@ -1,17 +1,22 @@
 ARG FISH_BASE_IMAGE=ghcr.io/edp1096/sglang-qwen38-qad:sm121-v5@sha256:c79141f03a89b8888920f629ac638a6915eec5abb0dabe75688977c3c58b75f5
-FROM ${FISH_BASE_IMAGE}
-ENV PYTHONPATH=""
-RUN git clone https://github.com/sgl-project/sglang-omni.git /opt/fish-omni
-WORKDIR /opt/fish-omni
-RUN git checkout 1240a6993c8073593aa0ad074859ccee2797adff
-RUN pip install --no-cache-dir --no-deps sglang==0.5.21 sglang-kernel==0.4.7 flashinfer-python==0.6.18 descript-audiotools==0.7.2 descript-audio-codec==1.0.0 \
- && pip install --no-cache-dir --no-deps flashinfer-cubin==0.6.18 --index-url https://flashinfer.ai/whl \
- && pip install --no-cache-dir --no-deps flashinfer-jit-cache==0.6.18+cu130 --index-url https://flashinfer.ai/whl/cu130 \
- && pip install --no-cache-dir accelerate==1.15.0 hydra-core==1.3.7 librosa==1.0.0 soundfile==0.13.1 pyloudnorm==0.2.0 julius==0.2.8 argbind==0.3.9 flatten-dict==0.5.0 markdown2==2.5.5 randomname==0.2.1 ffmpy==1.0.0 pystoi==0.4.1 tensorboard==2.21.0 torch-stoi==0.2.3 silero-vad==6.2.3 onnxruntime==1.31.0 importlib-resources==7.1.0 transformers==5.12.1 tokenizers==0.22.2 \
- && pip install --no-cache-dir --no-deps -e .
-COPY patches/ sglang_omni/models/fishaudio_drama3/
+FROM ${FISH_BASE_IMAGE} AS builder
+WORKDIR /build/drama
+ARG DRAMA_REV=3dd8d74dc23c5d361820dbf690a74ae44b9a13d2
+ENV CUDA_PATH=/usr/local/cuda DRAMA_CUDA_ARCH=sm_121 CARGO_PROFILE_RELEASE_DEBUG=0
+RUN git init -q && git fetch --depth 1 https://github.com/apiplant/drama-rs.git "$DRAMA_REV" \
+ && git checkout -q --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = "$DRAMA_REV" \
+ && cargo build --release --locked --bin drama \
+ && mkdir /fish-bin && cp target/release/drama LICENSE /fish-bin/ \
+ && cp -L /usr/local/cuda/lib64/libcudart.so.13 /usr/local/cuda/lib64/libcublas.so.13 /usr/local/cuda/lib64/libcublasLt.so.13 /fish-bin/
+FROM python:3.12-slim@sha256:7a8b475003c4fe15a2cd4e55e5cfc2f3560bdc9333d624f24cdd6d4340fd7a17
+RUN pip install --no-cache-dir fastapi==0.141.1 httpx==0.28.1 pydantic==2.13.4 uvicorn==0.52.3
+ENV NVIDIA_VISIBLE_DEVICES=all NVIDIA_DRIVER_CAPABILITIES=compute,utility PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY --from=builder /fish-bin/*.so.13 /usr/local/lib/
+COPY --from=builder /fish-bin/LICENSE /usr/share/doc/drama-rs/LICENSE
+COPY --from=builder /fish-bin/drama /bin/drama
+RUN ldconfig && /bin/drama --version
+RUN ln -s /checkpoint/snapshots/1fce9bd21d46a0311294aebfad19f994df90902f /models
 WORKDIR /opt/fish
-COPY api.py speech.py voice_catalog.py config.json reference.wav reference-uncle-fu.wav ./
 COPY voices/ ./voices/
-ENV PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 HF_HOME=/hf DRAMA3_HADAMARD8=1 OMP_NUM_THREADS=8
+COPY api.py speech.py voice_catalog.py reference.wav reference-uncle-fu.wav ./
 ENTRYPOINT ["python", "api.py"]

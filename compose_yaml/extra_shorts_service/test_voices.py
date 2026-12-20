@@ -64,13 +64,15 @@ class VoiceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'대화'): voice_tools.execute('two','apply','ryan',old['id'])
         with self.assertRaisesRegex(ValueError,'완성'): voice_tools.execute('one','apply','ryan',revised['id'])
 
-    def test_unchanged_old_references_keep_audio_cache_keys(self):
+    def test_unchanged_old_references_get_runtime_specific_cache_keys(self):
         for preset in ['sohee','uncle_fu']:
             voice=Voice(preset=preset).model_dump()
             old=fingerprint({'text':'same','preset':preset,'speed':voice['speed'],'pause':voice['sentence_pause'],'version':2})
-            self.assertEqual(speech_key('same',voice),old)
+            current=speech_key('same',voice)
+            self.assertNotEqual(current,old)
+            self.assertEqual(current,speech_key('same',voice))
             with patch.object(voice_catalog,'get_voice',return_value={'reference_sha256':'changed','cache_version':2}):
-                self.assertNotEqual(speech_key('same',voice),old)
+                self.assertNotEqual(speech_key('same',voice),current)
         v=Voice(preset='ryan').model_dump();a=speech_key('same',v)
         with patch.object(voice_catalog,'get_voice',return_value={'reference_sha256':'changed'}):
             self.assertNotEqual(a,speech_key('same',v))
@@ -84,7 +86,7 @@ class VoiceTests(unittest.TestCase):
         project=store.Project(session_id='one',title='title',duration_seconds=15)
         voice=Voice(preset='ryan').model_dump()
         plan={'voice':voice,'scenes':[{'narration':'음성 검사'}]}
-        def wrong_voice(*args):return {'voice_preset':'sohee','reference_sha256':'wrong','items':[]}
+        def wrong_voice(*args):return {'model':'drama-rs-q4','voice_preset':'sohee','reference_sha256':'wrong','items':[]}
         with self.assertRaisesRegex(ValueError,'참조 음성'):
             make_speech(project,plan,store.ROOT,None,{},wrong_voice,lambda *args:None)
 
@@ -99,7 +101,7 @@ class VoiceTests(unittest.TestCase):
         calls=[]
         def bridge(kind,payload):
             calls.append(kind)
-            return {'voice_preset':'ryan','reference_sha256':voice_catalog.get_voice('ryan')['reference_sha256'],'items':[{'audio':base64.b64encode(data.getvalue()).decode(),'duration':16,'segments':[{'text':'원래 대본','start':0,'end':16}],'records':[]}]}
+            return {'model':'drama-rs-q4','voice_preset':'ryan','reference_sha256':voice_catalog.get_voice('ryan')['reference_sha256'],'items':[{'audio':base64.b64encode(data.getvalue()).decode(),'duration':16,'segments':[{'text':'원래 대본','start':0,'end':16}],'records':[]}]}
         result=make_speech(project,plan,store.ROOT,None,{},bridge,lambda *args:None)
         self.assertEqual(calls,['speech']);self.assertTrue(result['pace_fitted'])
         self.assertGreater(result['voice']['speed'],1);self.assertLessEqual(result['voice']['speed'],1.2)

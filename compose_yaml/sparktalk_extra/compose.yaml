@@ -199,13 +199,14 @@ services:
   embedding:
     build:
       context: ./embedding
-    image: sparktalk-embedding:0.1.1
+    image: ghcr.io/edp1096/dgx_spark_init/extra-embedding:0.2.0
     container_name: sparktalk-embedding
     restart: "no"
     init: true
     gpus: all
     ports: ["${SPARKTALK_EMBEDDING_BIND_ADDR:-127.0.0.1}:${SPARKTALK_EMBEDDING_PORT:-8701}:8701"]
     environment:
+      BGE_MODEL_DIR: /hf/BAAI/bge-reranker-v2-m3
       MODEL_DIR: /hf/google/embeddinggemma-2
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
@@ -214,8 +215,8 @@ services:
     user: "${PUID:-1000}:${PGID:-1000}"
     read_only: true
     tmpfs: ["/tmp:rw,nosuid,size=128m"]
-    mem_limit: 4g
-    memswap_limit: 4g
+    mem_limit: 6g
+    memswap_limit: 6g
     cpus: 2
     pids_limit: 128
     security_opt: ["no-new-privileges:true"]
@@ -228,7 +229,7 @@ services:
       start_period: 10s
 
   shorts:
-    image: sparktalk-extra-shorts:0.4.12
+    image: sparktalk-extra-shorts:0.4.14
     build:
       context: ../extra_shorts_service
       dockerfile: Dockerfile
@@ -249,30 +250,34 @@ services:
     - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/voices:/voices
 
   fish:
-    image: sparktalk-fish-drama3:0.4.0
+    image: sparktalk-fish-drama3:0.5.0
     build:
       context: ../fish_drama3
       dockerfile: Dockerfile
+    pull_policy: never
     container_name: sparktalk-fish-drama3
     gpus: all
-    ipc: host
-    network_mode: host
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:${SPARKTALK_PORT:-8726}:8726"
     init: true
-    restart: 'no'
-    mem_limit: 42g
-    memswap_limit: 42g
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 32g
+    memswap_limit: 32g
     environment:
-      HF_HOME: /hf
-      HF_HUB_OFFLINE: '1'
-      DRAMA3_HADAMARD8: '1'
+      HOME: /tmp
       VOICE_LIBRARY_DIR: /opt/fish/user-voices
     volumes:
-    - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}:/hf:ro
-    - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/fish-kernels:/root/.cache/sglang
-    - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/voices:/opt/fish/user-voices:ro
+      - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/hub/models--apiplant--drama-q4:/checkpoint:ro
+      - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/voices:/opt/fish/user-voices:ro
 
   music-ace:
-    image: sparktalk-music-ace:1.0.0
+    image: sparktalk-music-ace:1.1.0
     build:
       context: ../ace_music
       dockerfile: Dockerfile.ace
@@ -288,7 +293,5 @@ services:
       MUSIC_BACKEND: ace-music
       MUSIC_PORT: "8727"
       HF_HUB_OFFLINE: "1"
-      TRANSFORMERS_OFFLINE: "1"
-      ACEMUSIC_COMPILE: "0"
     volumes:
       - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/music-studio/ace-music-v1-flash:/models/ace-music-v1-flash:ro

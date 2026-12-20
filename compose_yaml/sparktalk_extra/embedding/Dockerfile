@@ -4,5 +4,5 @@ WORKDIR /app
 RUN python -m pip install --no-cache-dir sentence-transformers==6.1.0 transformers==5.19.0 huggingface-hub==1.33.0 hf-xet==1.7.0 \
     && python -c "import torch; assert torch.version.cuda is not None; from transformers import EmbeddingGemma2Model"
 COPY server.py prepare.py ./
-ENV PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+ENV BGE_PRELOAD=1 PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 CMD ["python", "/app/server.py"]

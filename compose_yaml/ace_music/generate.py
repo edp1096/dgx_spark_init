@@ -1,11 +1,15 @@
-"""Run one ACE Music v1 Flash session. Only the two child workers own CUDA."""
+"""Run one ACE Music v1 Flash session. A per-request Tensa child owns CUDA."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
-import runpy
+import os
+import io
+from http.client import HTTPConnection
+import signal
+import socket
 import subprocess
-import sys
+from urllib.parse import quote
 from tempfile import TemporaryDirectory
 import time
 
@@ -22,72 +26,93 @@ class MusicQualityError(ValueError):
     """Only audio quality failures can be retried by the Shorts director."""
 
 
-def model_worker():
-    """Record the actual PyTorch peaks of each isolated CUDA process."""
-    _, _, stats, module, *args = sys.argv
-    sys.argv = [module, *args]
-    import torch
-    if not torch.cuda.is_available():
-        raise RuntimeError("ACE Music requires a CUDA GPU")
+def payload_for(request):
+    lyrics = (request.get("lyrics") or "").strip()
+    payload = {"prompt": request["prompt"], "durationSecs": request["duration_seconds"],
+               "seed": request["seed"], "useAbc": bool(lyrics)}
+    if request.get("bpm") is not None:
+        payload["bpm"] = request["bpm"]
+    if lyrics:
+        payload["lyrics"] = lyrics
+        if request.get("language"):
+            payload["language"] = request["language"]
+    return payload
+
+
+def local_request(port, path, payload=None, *, wav=False):
+    conn = HTTPConnection("127.0.0.1", port, timeout=30)
     try:
-        runpy.run_module(module, run_name="__main__")
+        body = json.dumps(payload).encode() if payload is not None else None
+        conn.request("POST" if body else "GET", path, body, {"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        if not 200 <= resp.status < 300:
+            raise RuntimeError(f"Tensa HTTP {resp.status}: {resp.read(1024).decode(errors='replace')}")
+        if wav:
+            return resp.read()
+        return json.load(resp)
     finally:
-        Path(stats).write_text(json.dumps({
-            "allocated_gib": torch.cuda.max_memory_allocated() / 2**30,
-            "reserved_gib": torch.cuda.max_memory_reserved() / 2**30,
-        }))
+        conn.close()
+
+
+def generate_job(port, process, payload):
+    deadline = time.monotonic() + 120
+    while True:
+        if process.poll() is not None:
+            raise RuntimeError(f"Tensa exited during startup ({process.returncode})")
+        try:
+            local_request(port, "/v1/music/presets")
+            break
+        except ConnectionRefusedError:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Tensa startup timed out") from None
+            time.sleep(.1)
+    job = local_request(port, "/v1/music/generations", payload)
+    path = "/v1/jobs/" + quote(job["id"], safe="")
+    while True:
+        job = local_request(port, path)
+        if job["state"] == "completed":
+            break
+        if job["state"] in ("failed", "cancelled"):
+            raise RuntimeError(f"Tensa job {job['state']}: {job.get('error', '')}")
+        time.sleep(.25)
+    data = local_request(port, "/v1/artifacts/" + quote(job["artifactId"], safe=""), wav=True)
+    with sf.SoundFile(io.BytesIO(data)) as stream:
+        if (stream.format, stream.samplerate, stream.channels, stream.subtype) != ("WAV", RATE, 2, "PCM_24"):
+            raise MusicQualityError("Expected a 48 kHz stereo PCM24 Tensa WAV")
+        pcm = stream.read(dtype="float32", always_2d=True)
+    return pcm, ((job.get("metadata") or {}).get("result") or job.get("result") or {})
 
 
 def render(request, folder):
-    from acemusic.backend import add_model_arguments, worker_commands
-    from acemusic.host.logging_setup import configure
-    from acemusic.options import validate_options
-    from acemusic.pipeline import Pipeline
-    from acemusic.session import Session
-
-    configure("music")
-    parser = argparse.ArgumentParser()
-    add_model_arguments(parser)
-    args = parser.parse_args([
-        "--models", str(CHECKPOINT), "--backend", "pytorch",
-        "--lm-backend", "nanovllm", "--bits", "16",
-        "--lm-device", "cuda", "--audio-device", "cuda",
-    ])
-    options = validate_options({
-        "caption": request["prompt"], "lyrics": request.get("lyrics") or "",
-        "language": request.get("language"), "bpm": request.get("bpm"),
-        "duration": request["duration_seconds"], "seed": request["seed"],
-        "abc": bool(request.get("lyrics")), "music": True, "cfg_scale": 1, "fixed_window": True,
-        "streaming": True,
-    })
-    session = Session(folder, options)
-    commands = worker_commands(args)
-    for name, command in commands.items():
-        if command[1] != "-m":
-            raise RuntimeError("Unexpected ACE Music worker command")
-        command[1:2] = [str(Path(__file__).resolve()), "--worker", str(folder / (name + ".peak"))]
-    pipeline = Pipeline(commands, session.directory / "logs")
-    try:
-        pipeline.run(session)
-    finally:
-        pipeline.close()
-    if session.status != "complete":
-        error = next((e["message"] for e in reversed(session.events) if e["event"] == "error"), "")
-        raise RuntimeError(f"ACE Music session {session.status}: {error}")
-    stages = {
-        event["stage"]: {key: event[key] for key in ("reason", "tokens", "seconds") if key in event}
-        for event in session.events if event["event"] == "stage_end"
-    }
-    peaks = {name: json.loads((folder / (name + ".peak")).read_text()) for name in commands
-             if (folder / (name + ".peak")).exists()}
-    return session.pcm, {
+    payload = payload_for(request)
+    with TemporaryDirectory(dir=folder, prefix="tensa-") as temp:
+        home = str(Path(temp).resolve())
+        env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CACHE_HOME=home,
+                   XDG_CONFIG_HOME=home, TMPDIR=home)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        # Inherit the outer worker's process group so Talk cancellation reaches CUDA.
+        process = subprocess.Popen([
+            "/tensa", "serve", "--bind", f"127.0.0.1:{port}", "--music-model-dir",
+            str(CHECKPOINT), "--memory-budget-gib", "12",
+        ], cwd=home, env=env)
+        try:
+            pcm, result = generate_job(port, process, payload)
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+    return pcm, {
         "backend": "ace-music", "config": "ACE-Music-V1-Flash",
         "source_revision": Path("/opt/flash/SOURCE").read_text().strip(),
-        "weights_revision": WEIGHTS, "lm_backend": "nanovllm", "lm_bits": 16,
-        "instrumental": not bool(options["lyrics"]), "score_requested": options["abc"],
-        "stages": stages,
-        "music_tokens": len(session.state["music_tokens"]),
-        "cuda_worker_peaks": peaks,
+        "weights_revision": WEIGHTS, "lm_backend": "tensa", "lm_bits": 8, "pcm_bits": 24,
+        "instrumental": not payload["useAbc"], "score_requested": payload["useAbc"],
+        "engine_result": {k: result[k] for k in ("bpm", "language", "mode", "durationSecs",
+                          "ttfaMs", "elapsedMs") if k in result},
     }
 
 
@@ -106,7 +131,6 @@ def fit_duration(samples, seconds, folder):
 
 def publish(pcm, seconds, output):
     """Keep the decoded stereo track, including its last window. Never loop or pad."""
-    from acemusic.audio_output import BLOCK, processed_range, track_gain
     expected = RATE * seconds
     missing = expected - len(pcm)
     if len(pcm.shape) != 2 or pcm.shape[1] != 2 or not len(pcm) or not np.isfinite(pcm).all():
@@ -117,11 +141,8 @@ def publish(pcm, seconds, output):
         raise MusicQualityError(f"Flash duration mismatch ({len(pcm) / RATE:.3f}s for {seconds}s)")
     if np.max(np.abs(pcm)) < 1e-5:
         raise MusicQualityError("Empty Flash waveform")
-    gain = track_gain(pcm)
-    samples = np.empty_like(pcm, dtype=np.float32, subok=False)
-    for start in range(0, len(pcm), BLOCK):
-        end = min(start + BLOCK, len(pcm))
-        samples[start:end] = processed_range(pcm, start, end, gain)
+    # Tensa has already mastered the stereo track to -16 LUFS.
+    samples = np.array(pcm, dtype=np.float32, copy=True)
     if missing:
         samples = fit_duration(samples, seconds, Path(output).parent)
     # Record levels before either our taper or the Shorts mixer can mask the ending.
@@ -141,8 +162,9 @@ def publish(pcm, seconds, output):
     if not np.isfinite(peak) or peak < 1e-5:
         raise MusicQualityError("Invalid processed audio")
     # Leave some headroom for downstream AAC encoding.
-    samples *= min(1.0, .89 / peak)
-    sf.write(output, samples, RATE, subtype="PCM_16", format="WAV")
+    gain = min(1.0, .89 / peak)
+    samples *= gain
+    sf.write(output, samples, RATE, subtype="PCM_24", format="WAV")
     return {"decoded_seconds": len(pcm) / RATE, "sample_adjustment": missing,
             "duration_method": "rubberband-r3" if missing else "native",
             "tail_ramp_seconds": last / RATE, "gain": gain,
@@ -175,8 +197,13 @@ def measure(output, seconds):
     }
 
 
+def cancel_generation(signum, _frame):
+    # Unwind through render() even if Tensa is still draining a long GPU job.
+    raise SystemExit(128 + signum)
+
+
 def main():
-    from acemusic.audio_output import committed_pcm
+    signal.signal(signal.SIGTERM, cancel_generation)
     parser = argparse.ArgumentParser(description="ACE Music · https://acemusic.ai")
     parser.add_argument("request", type=Path)
     parser.add_argument("output", type=Path)
@@ -186,16 +213,13 @@ def main():
         raise ValueError("Unsupported model or duration")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
-    path, details = render(request, args.output.parent)
+    pcm, details = render(request, args.output.parent)
     seconds = request["duration_seconds"]
-    details.update(publish(committed_pcm(path), seconds, args.output))
+    details.update(publish(pcm, seconds, args.output))
     details.update(measure(args.output, seconds))
     metadata = {**request, **details, "generation_seconds": time.monotonic() - start}
     args.output.with_suffix(".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--worker"]:
-        model_worker()
-    else:
-        main()
+    main()

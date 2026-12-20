@@ -1,0 +1,153 @@
+diff --git a/apps/cli/src/plugins.rs b/apps/cli/src/plugins.rs
+index c4929fc..632a5a0 100644
+--- a/apps/cli/src/plugins.rs
++++ b/apps/cli/src/plugins.rs
+@@ -636,7 +636,7 @@ impl CapabilityPlugin for AceMusicPlugin {
+         let loader = Arc::new(tensa_server::music::AceMusicLoader::new(
+             Arc::clone(&self.backend),
+             dir.clone(),
+-            ace_music_rs_core::WeightPrecision::Int4,
++            ace_music_rs_core::WeightPrecision::Int8,
+             ace_music_rs_core::LoopDepth::Two,
+         ));
+         ctx.models.register_model(
+diff --git a/crates/server/src/music.rs b/crates/server/src/music.rs
+index cb836c5..4a5f970 100644
+--- a/crates/server/src/music.rs
++++ b/crates/server/src/music.rs
+@@ -370,6 +370,9 @@ struct MusicGenerationApiRequest {
+     /// Optional lyrics (empty produces instrumental music).
+     #[serde(default)]
+     lyrics: Option<String>,
++    /// Optional two- or three-letter vocal language code, e.g. "ko".
++    #[serde(default)]
++    language: Option<String>,
+     /// Optional target duration in seconds (`1..=600`).
+     #[serde(default, alias = "duration_secs")]
+     duration_secs: Option<u16>,
+@@ -478,6 +481,16 @@ async fn handle_create_music_job(
+         Ok(l) => l,
+         Err(err) => return api_error(StatusCode::BAD_REQUEST, "invalid_lyrics", err.to_string()),
+     };
++    let language = req.language.filter(|_| !lyrics.is_instrumental());
++    if let Some(code) = &language
++        && (!(2..=3).contains(&code.len()) || !code.bytes().all(|c| c.is_ascii_lowercase()))
++    {
++        return api_error(
++            StatusCode::BAD_REQUEST,
++            "invalid_language",
++            "language must be a two- or three-letter lowercase code",
++        );
++    }
+     let duration = match req
+         .duration_secs
+         .or_else(|| preset.map(|p| p.default_duration_secs))
+@@ -510,6 +523,7 @@ async fn handle_create_music_job(
+     let gen_req = GenerationRequest::builder()
+         .caption(caption)
+         .lyrics(lyrics)
++        .language(language)
+         .duration(duration)
+         .bpm(bpm)
+         .use_abc(req.use_abc)
+diff --git a/models/ace-music/crates/core/src/types.rs b/models/ace-music/crates/core/src/types.rs
+index 51e0efe..1cdf63f 100644
+--- a/models/ace-music/crates/core/src/types.rs
++++ b/models/ace-music/crates/core/src/types.rs
+@@ -516,6 +516,10 @@ pub struct GenerationRequest {
+     #[builder(default)]
+     #[serde(default)]
+     pub lyrics: Lyrics,
++    /// Optional vocal language code for the LM plan and DiT lyric conditioning.
++    #[builder(default)]
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub language: Option<String>,
+     /// Optional explicit target duration (`1..=600` seconds).
+     #[builder(default)]
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+diff --git a/models/ace-music/crates/lm/src/stages.rs b/models/ace-music/crates/lm/src/stages.rs
+index 36f524d..2a30ac2 100644
+--- a/models/ace-music/crates/lm/src/stages.rs
++++ b/models/ace-music/crates/lm/src/stages.rs
+@@ -66,6 +66,8 @@ pub struct PlanOverrides {
+     pub duration: Option<DurationSecs>,
+     /// Optional forced key/scale string (e.g. `"C major"`).
+     pub keyscale: Option<String>,
++    /// Optional forced vocal language code.
++    pub language: Option<String>,
+     /// Optional forced time signature (e.g. `"4"`).
+     pub timesignature: Option<String>,
+ }
+@@ -189,7 +191,7 @@ pub fn parse_plan_yaml(raw_output: &str, fallback_caption: &str) -> LmResult<Pla
+     })
+ }
+ 
+-/// Applies explicit user overrides (duration, bpm, keyscale, timesignature) onto a parsed
++/// Applies explicit user overrides (duration, bpm, keyscale, language, timesignature) onto a parsed
+ /// [`PlanMetadata`], rewrites `duration:` inside `raw_think_block` when duration is pinned, and
+ /// enforces [`MIN_AUTOMATIC_DURATION_SECS`] (`30s`) for unpinned automatic durations.
+ pub fn apply_plan_overrides(plan: &mut PlanMetadata, overrides: &PlanOverrides) {
+@@ -202,6 +204,20 @@ pub fn apply_plan_overrides(plan: &mut PlanMetadata, overrides: &PlanOverrides)
+     if let Some(ref ts) = overrides.timesignature {
+         plan.timesignature = Some(ts.clone());
+     }
++    if let Some(language) = &overrides.language {
++        plan.language = Some(language.clone());
++        // ABC and acoustic token generation consume the raw block, while DiT reads the field.
++        // Replace all stale or duplicate language entries, preserving the YAML field order.
++        let mut lines: Vec<&str> = plan.raw_think_block.lines().filter(|line| {
++            !matches!(line.split_once(':'), Some((key, _)) if key.trim() == "language")
++        }).collect();
++        let pos = lines.iter().position(|line| {
++            line.trim() == "</think>" || line.trim_start().starts_with("timesignature:")
++        }).unwrap_or(lines.len());
++        let field = format!("language: {language}");
++        lines.insert(pos, &field);
++        plan.raw_think_block = lines.join("\n");
++    }
+     if let Some(dur) = overrides.duration {
+         let secs = dur.get();
+         plan.duration_secs = secs;
+@@ -317,6 +333,21 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn vocal_language_overrides_both_plan_and_lm_prefix() -> LmResult<()> {
++        for field in ["", "language: en\n", "language: en\nlanguage: ja\n"] {
++            let raw = format!("<think>\nduration: 12\n{field}timesignature: 4\n</think>");
++            let mut plan = parse_plan_yaml(&raw, "song")?;
++            apply_plan_overrides(&mut plan, &PlanOverrides {
++                language: Some("ko".to_owned()),
++                ..PlanOverrides::default()
++            });
++            assert_eq!(plan.language.as_deref(), Some("ko"));
++            assert_eq!(plan.raw_think_block, "<think>\nduration: 12\nlanguage: ko\ntimesignature: 4\n</think>");
++        }
++        Ok(())
++    }
++
+     #[test]
+     fn test_should_truncate_unclosed_abc_or_fallback_when_no_bar() {
+         let unclosed = "X:1\nM:4/4\nK:C\nC D E F | G A B c | d e";
+diff --git a/models/ace-music/crates/pipeline/src/engine.rs b/models/ace-music/crates/pipeline/src/engine.rs
+index 87dc4b8..a0a8d14 100644
+--- a/models/ace-music/crates/pipeline/src/engine.rs
++++ b/models/ace-music/crates/pipeline/src/engine.rs
+@@ -357,7 +357,7 @@ impl MetalMusicEngine {
+             Arc::clone(ctx),
+             &dit_reader,
+             &text_cfg,
+-            WeightPrecision::Int4,
++            WeightPrecision::Int8,
+         )?;
+         let dit = DitModel::from_safetensors(
+             Arc::clone(ctx),
+@@ -415,6 +415,7 @@ impl MetalMusicEngine {
+             bpm: request.bpm,
+             duration: request.duration,
+             keyscale: None,
++            language: request.language.clone(),
+             timesignature: None,
+         };
+         let plan_prefix = build_plan_prefix(&overrides);

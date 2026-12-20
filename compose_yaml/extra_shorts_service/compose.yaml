@@ -1,6 +1,6 @@
 services:
   runtime:
-    image: sparktalk-extra-shorts:0.4.12
+    image: sparktalk-extra-shorts:0.4.14
     build: .
     container_name: sparktalk-extra-shorts
     restart: unless-stopped

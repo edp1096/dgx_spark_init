@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock, patch
 
 import numpy as np
 import soundfile as sf
@@ -16,6 +17,46 @@ class WaveformTests(unittest.TestCase):
         x = np.arange(music.RATE * 3) / music.RATE
         self.wave = np.stack([.4 * np.sin(2 * np.pi * f * x) for f in (220, 440)], axis=1).astype("float32")
 
+    def test_tensa_payload_and_vocal_options(self):
+        request = dict(prompt="Warm piano", duration_seconds=3, seed=0, language="ko")
+        self.assertEqual(music.payload_for(request), dict(prompt="Warm piano", durationSecs=3,
+                                                         seed=0, useAbc=False))
+        request.update(lyrics="오늘은", bpm=120)
+        self.assertEqual(music.payload_for(request), dict(prompt="Warm piano", durationSecs=3,
+                         seed=0, useAbc=True, lyrics="오늘은", language="ko", bpm=120))
+
+    def test_tensa_artifact_and_failure(self):
+        child = Mock()
+        child.poll.return_value = None
+        for subtype in ("PCM_24", "PCM_16"):
+            sf.write(self.output, self.wave, music.RATE, subtype=subtype)
+            with patch.object(music, "local_request", side_effect=[
+                {}, {"id": "song"}, {"state": "completed", "artifactId": "track"}, self.output.read_bytes()
+            ]) as http:
+                if subtype == "PCM_24":
+                    pcm, _ = music.generate_job(1234, child, {})
+                    self.assertEqual(pcm.shape, self.wave.shape)
+                    http.assert_called_with(1234, "/v1/artifacts/track", wav=True)
+                else:
+                    with self.assertRaises(music.MusicQualityError):
+                        music.generate_job(1234, child, {})
+        with patch.object(music, "local_request", side_effect=[
+            {}, {"id": "song"}, {"state": "failed", "error": "failed to load"}
+        ]):
+            with self.assertRaisesRegex(RuntimeError, "failed to load"):
+                music.generate_job(1234, child, {})
+
+    def test_failed_job_reaps_child_and_removes_private_files(self):
+        with patch.object(music.subprocess, "Popen") as spawn, patch.object(
+                music, "generate_job", side_effect=RuntimeError("test failure")):
+            with self.assertRaisesRegex(RuntimeError, "test failure"):
+                music.render(dict(prompt="Piano", duration_seconds=3, seed=1), self.output.parent)
+            self.assertFalse(spawn.call_args.kwargs.get("start_new_session"))
+            self.assertIn("12", spawn.call_args.args[0])
+            spawn.return_value.terminate.assert_called_once()
+            spawn.return_value.wait.assert_called_once()
+            self.assertFalse(Path(spawn.call_args.kwargs["cwd"]).exists())
+
     def test_short_eos_rounding_preserves_stereo_and_declared_frames(self):
         for drop in (0, 300):
             details = music.publish(self.wave[:len(self.wave)-drop], 3, self.output)
@@ -26,7 +67,7 @@ class WaveformTests(unittest.TestCase):
             self.assertGreater(np.abs(audio[:, 0]-audio[:, 1]).max(), .01)
             self.assertLess(np.max(np.abs(audio[-1])), .001)
             self.assertGreater(stats["last_second_rms"], .001)
-            self.assertEqual(sf.info(self.output).subtype, "PCM_16")
+            self.assertEqual(sf.info(self.output).subtype, "PCM_24")
 
     def test_pitch_and_ending_survive_small_early_stops(self):
         for duration, missing in ((1, 1920), (3, 4608)):
