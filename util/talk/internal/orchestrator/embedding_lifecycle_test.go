@@ -82,3 +82,66 @@ func TestResidentEmbeddingUsesSharedQueueAndStopsOutsideItsSet(t *testing.T) {
 		t.Fatal("embedding restarted after set stop")
 	}
 }
+
+func TestDeepSeekEmbeddingPlacementAndMemory(t *testing.T) {
+	c, dir, _ := offlineAuxiliaryController(t)
+	t.Cleanup(c.Close)
+	ctx := context.Background()
+	cat := c.Catalog()
+	x, ok := cat.ResolveComponent("ds41", "extra-embedding")
+	if !ok || c.local(x) || !x.KeepResident || !x.StartAfterLLM || x.Host != "worker" || x.BindAddress != cat.Hosts["worker"].Address {
+		t.Fatalf("incorrect worker placement %+v", x)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(`#!/bin/sh
+case "$*" in
+ *meminfo*) printf 'MemTotal: 127533036 kB\nMemFree: 11534336 kB\nMemAvailable: 11534336 kB\n';;
+ *State.Status*) if test -f "$AUX_TEST_ROOT/worker"; then echo running; else echo exited; fi;;
+ *stop*) rm -f "$AUX_TEST_ROOT/worker";;
+ *) exit 1;;
+esac
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	c.memoryProbe = func() SystemMemory { return SystemMemory{AvailableGiB: 1, FreeGiB: 1} }
+	if err := c.checkEmbeddingMemory(ctx, x, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.checkEmbeddingMemory(ctx, x, 6); err == nil {
+		t.Fatal("worker reserve ignored")
+	}
+	b, _ := cat.Bundle("ds41")
+	seedAuxiliary(t, dir, x.Container, "worker")
+	if err := c.stopUnselectedEmbedding(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, x.Container)); !os.IsNotExist(err) {
+		t.Fatal("local embedding survived DS41 switch")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "worker")); err != nil {
+		t.Fatal("worker stopped for DS41")
+	}
+	b, _ = cat.Bundle("qwen38fn_exl3")
+	if err := c.stopUnselectedEmbedding(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "worker")); !os.IsNotExist(err) {
+		t.Fatal("remote embedding survived Qwen switch")
+	}
+}
+
+func TestRemoteEmbeddingRejectsWildcardBind(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, ok := cat.ResolveComponent("ds41", "extra-embedding")
+	if !ok {
+		t.Fatal("worker not selected")
+	}
+	for _, addr := range []string{"", "0.0.0.0", "::", "127.0.0.1"} {
+		x.BindAddress = addr
+		if validateDeployment(cat, x) == nil {
+			t.Fatalf("accepted %q as worker embedding bind", addr)
+		}
+	}
+}

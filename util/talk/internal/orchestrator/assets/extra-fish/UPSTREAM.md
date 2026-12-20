@@ -1,20 +1,15 @@
-Drama3: `watchpen/drama-3-int4-koen160@fd0147b1bb988ea26718ee75e95de8b07a07c156`.
-SGLang Omni: `1240a6993c8073593aa0ad074859ccee2797adff` (Apache-2.0).
-Sampling fixes: `ca9e8789fcd84ed6f7272276cb99447eec751787`: retain the top-p crossing token and cap acoustic codebooks at top-k 30 independently of semantic sampling. Included source files retain upstream notices.
-Hadamard8: supplied with the pinned KoEn160 model; optional unpublished route-statistics hook removed.
-Reference voice: synthetic Qwen3-TTS Sohee, generated locally; no recorded human voice.
-Default base: published ARM64 CUDA/PyTorch image pinned by digest in the Dockerfile. The first local build reused the same tested stack through `FISH_BASE_IMAGE=local/drama3-omni:1240a69-trial4`.
+# Fish Drama 3 · Rust Q4
 
-Source: https://github.com/sgl-project/sglang-omni
-Source: https://huggingface.co/watchpen/drama-3-int4-koen160
-Source: https://huggingface.co/fishaudio/drama-3
+- [drama-rs 0.3.2](https://github.com/apiplant/drama-rs/tree/3dd8d74dc23c5d361820dbf690a74ae44b9a13d2) is built with Cargo.lock for SM121. The image includes the upstream Apache-2.0 license.
+- [apiplant/drama-q4](https://huggingface.co/apiplant/drama-q4/tree/1fce9bd21d46a0311294aebfad19f994df90902f) uses a separate [model license](https://huggingface.co/apiplant/drama-q4/blob/1fce9bd21d46a0311294aebfad19f994df90902f/LICENSE). Weights stay in the host Hugging Face cache.
+- The adapter exposes port 8726 on host loopback. Rust listens on container loopback at 8794. Keep the latter private. The adapter serializes voice registration and synthesis and validates reference hashes before loading audio.
+- The former Omni configuration and Hadamard8 patches are preserved for comparison with image 0.4.0. The Rust image does not load them.
 
 Voice catalog: `voices/catalog.json` contains nine synthetic Qwen3-TTS 0.6B
 CustomVoice references, their exact transcripts and SHA256 hashes. Sohee and
 Uncle Fu retain their original reference bytes. The other seven references are
 selected from locally generated candidates after duration, clipping and Korean
-ASR checks. Fish receives the selected WAV and its matching transcript on every
-synthesis request; this is reference conditioning, with no weight updates.
+ASR checks. Fish registers the WAV and its transcript when the reference changes; this is reference conditioning, with no weight updates.
 `voices/previews` contains actual Fish synthesis of a shared preview script.
 Run `python3 sync_voice_assets.py` after updating the catalog/audio to synchronize
 the Shorts build context, then package Talk support assets and rebuild both images.

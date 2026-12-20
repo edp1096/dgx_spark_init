@@ -43,9 +43,8 @@ services:
             - /tmp:size=${SPARKTALK_EXTRA_MEDIA_TMPFS_SIZE:-512m},mode=1777
         user: ${PUID:-1000}:${PGID:-1000}
         volumes:
-            - type: bind
-              # Persistent host files: yt-dlp and yt-dlp.previous (one rollback).
+            - bind:
+                create_host_path: false
               source: ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/extra/media/bin
               target: /var/lib/sparktalk-extra/media/bin
-              bind:
-                create_host_path: false
+              type: bind

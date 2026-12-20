@@ -90,10 +90,10 @@ esac
 		}
 		actions = append(actions, r.Method+" "+r.URL.Path)
 		if r.URL.Path == "/health" && r.URL.Host == "extra-shorts.test" {
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"status":"ok","music_model":"ace-music-v1-flash"}`))}, nil
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"status":"ok","music_model":"ace-music-v1-flash","music_pcm24":true}`))}, nil
 		}
 		if r.URL.Path == "/health" && r.URL.Host == "extra-music-ace.test" {
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"status":"ok","backend":"ace-music","model":"ace-music-v1-flash","busy":false}`))}, nil
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"status":"ok","backend":"ace-music","runtime":"tensa-int8-pcm24","model":"ace-music-v1-flash","busy":false}`))}, nil
 		}
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"status":"ok","model":%q,"ok":true,"backend":"tensorfold","context_length":1048576,"core_ready":true,"ready":true,"busy":false,"active":0,"workspace_gib":4.5}`, model)))}, nil
 	})

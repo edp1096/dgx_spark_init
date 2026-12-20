@@ -153,3 +153,33 @@ func TestShortsImageUsesConfiguredBackendSize(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestShortsSpeechForwardsRustBatchContract(t *testing.T) {
+	const reply = `{"model":"drama-rs-q4","items":[{"voice_preset":"sohee","audio":"YWJj","reference_sha256":"abc"}],"voice_preset":"sohee","reference_sha256":"abc"}`
+	fish := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/audio/batch" || r.Method != http.MethodPost {
+			t.Errorf("unexpected Fish request %s %s", r.Method, r.URL.Path)
+		}
+		var payload struct {
+			Texts []string       `json:"texts"`
+			Voice map[string]any `json:"voice"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Error(err)
+		}
+		if len(payload.Texts) != 1 || payload.Texts[0] != "안녕하세요." || payload.Voice["preset"] != "sohee" || payload.Voice["session_id"] != "session" || payload.Voice["pinned_reference"] != nil {
+			t.Errorf("unexpected batch %+v", payload)
+		}
+		io.WriteString(w, reply)
+	}))
+	defer fish.Close()
+	s := &Server{}
+	s.cfg.Runtime.Catalog = &orchestrator.Catalog{Components: []orchestrator.Component{{ID: "extra-fish", Endpoint: fish.URL}}}
+	got, err := s.shortsSpeech(context.Background(), shortsRequest{Texts: []string{"안녕하세요."}, SessionID: "session", Voice: json.RawMessage(`{"preset":"sohee","session_id":"ignored","pinned_reference":true}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, ok := got.(json.RawMessage); !ok || string(raw) != reply {
+		t.Fatalf("unexpected batch reply %s", got)
+	}
+}

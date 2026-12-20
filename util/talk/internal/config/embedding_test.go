@@ -58,3 +58,50 @@ func TestEmbeddingMigrationPreservesCoreAndScopesSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeepSeekWorkerEmbeddingMigration(t *testing.T) {
+	for _, custom := range []bool{false, true} {
+		cat, err := orchestrator.LoadCatalog()
+		if err != nil {
+			t.Fatal(err)
+		}
+		host := cat.Hosts["worker"]
+		host.Address = "192.168.10.72"
+		cat.Hosts["worker"] = host
+		for i := range cat.Components {
+			if cat.Components[i].ID == "extra-embedding" {
+				cat.Components[i].MemoryGiB = 4
+				if custom {
+					cat.Components[i].MemoryGiB = 7
+				}
+			}
+		}
+		for i := range cat.Bundles {
+			b := &cat.Bundles[i]
+			if b.ID == "ds41" {
+				d := orchestrator.Deployment{}
+				if custom {
+					local := "local"
+					d.Host = &local
+				}
+				b.Bindings["extra-embedding"] = d
+			}
+		}
+		c := Config{Runtime: RuntimeConfig{Mode: "managed", ActiveBundle: "ds41", Catalog: &cat, BuiltinRevision: 56}}
+		c.Embedding.Enabled = true
+		c.Normalize()
+		c.Normalize()
+		x, ok := c.Runtime.Catalog.ResolveComponent("ds41", "extra-embedding")
+		address, hostID, budget := "192.168.10.72", "worker", 6.0
+		if custom {
+			address, hostID, budget = "127.0.0.1", "local", 7
+		}
+		if !ok || x.Host != hostID || x.MemoryGiB != budget || x.BindAddress != address || x.Endpoint != "http://"+address+":8701" || x.HealthURL != x.Endpoint+"/health" || c.Embedding.Endpoint != x.Endpoint || !c.SemanticSearchEnabled() {
+			t.Fatalf("migration custom=%t: %+v, endpoint %s", custom, x, c.Embedding.Endpoint)
+		}
+		c.SelectManagedBundle("qwen38fn_exl3")
+		if c.Embedding.Endpoint != "http://127.0.0.1:8701" {
+			t.Fatal("worker address leaked to Qwen")
+		}
+	}
+}

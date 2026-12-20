@@ -3,8 +3,11 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"io"
 	"math"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -151,4 +154,84 @@ func (s *Server) routeScores(ctx context.Context, query string, descriptions map
 		scores[group] = rawCosine(queryVector, vectors[text])
 	}
 	return scores, nil
+}
+
+// Keep all ten catalog entries in the calibration population even when a
+// tool is disabled. planTools can only retain tools from the allowed registry.
+var routeScoreOrder = []string{"web", "document", "media", "code", "history", "memory", "knowledge", "session", "ssh", "browser"}
+
+func routeStandardize(values []float64) bool {
+	var sum, variance float64
+	for _, v := range values {
+		sum += v
+	}
+	mean := sum / float64(len(values))
+	for _, v := range values {
+		variance += (v - mean) * (v - mean)
+	}
+	sd := math.Sqrt(variance / float64(len(values)))
+	if sd < 1e-8 || math.IsNaN(sd) || math.IsInf(sd, 0) {
+		return false
+	}
+	for i, v := range values {
+		values[i] = (v - mean) / sd
+	}
+	return true
+}
+
+func (s *Server) hybridRoute(ctx context.Context, text string, scores map[string]float64, selected map[string]bool) bool {
+	if len(scores) != len(routeScoreOrder) || ctx.Err() != nil {
+		return false
+	}
+	candidates := make([]string, len(routeScoreOrder))
+	cosines := make([]float64, len(routeScoreOrder))
+	for i, id := range routeScoreOrder {
+		candidates[i] = routeDescriptions[id]
+		cosines[i] = scores[id]
+	}
+	if !routeStandardize(cosines) {
+		return false
+	}
+	cfg, _ := s.snapshot()
+	if !cfg.Embedding.Enabled || !cfg.SemanticSearchEnabled() || strings.TrimSpace(cfg.Embedding.Endpoint) == "" {
+		return false
+	}
+	logits, err := embedding.Rerank(ctx, cfg.Embedding.Endpoint, semanticQueryExcerpt(text), candidates)
+	if err != nil || ctx.Err() != nil || !routeStandardize(logits) {
+		return false
+	}
+	// Scores are normalized per request. Add to explicit rules; no top-k cap.
+	for i, id := range routeScoreOrder {
+		if .75*cosines[i]+.25*logits[i] >= 1.4 {
+			selected[id] = true
+		}
+	}
+	return true
+}
+
+func (s *Server) warmRouteDescriptions(parent context.Context, endpoint string) bool {
+	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(endpoint, "/")+"/health", nil)
+	if err != nil {
+		return false
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	var state struct {
+		Ready, Busy, Quiescing bool
+		Profile                string
+	}
+	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&state) != nil || !state.Ready || state.Busy || state.Quiescing || state.Profile != embedding.Profile {
+		return false
+	}
+	texts := make([]string, 0, len(routeScoreOrder))
+	for _, name := range routeScoreOrder {
+		texts = append(texts, routeDescriptions[name])
+	}
+	_, err = s.retrieval.routeEmbedding.descriptions(ctx, endpoint, texts)
+	return err == nil
 }

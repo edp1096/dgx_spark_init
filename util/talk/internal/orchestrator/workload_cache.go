@@ -212,8 +212,7 @@ if 'image' in scopes:
   ('models--Comfy-Org--MiniMax-H3','e5eb578a89295337b8ff433a035929ce0279e0b6')):
   roots.append(Path('/qwen-image-cache/hub')/repo/'snapshots'/revision)
 if 'fish' in scopes:
- root=Path('/qwen-image-cache/hub/models--watchpen--drama-3-int4-koen160/snapshots/fd0147b1bb988ea26718ee75e95de8b07a07c156')
- roots.append(root);paths.append(root/'codec.pth')
+ roots.append(Path('/qwen-image-cache` + fishQ4Snapshot + `'))
 if 'asr' in scopes:
  paths.extend([Path('/asr/nemotron-3.5-asr-streaming-0.6b.q5_k.gguf'),Path('/asr/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf'),Path('/asr/Nemotron-3-Diarization.q8_0.gguf')])
 if 'tts' in scopes:

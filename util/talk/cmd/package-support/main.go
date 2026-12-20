@@ -95,7 +95,7 @@ func run(check bool) error {
 			return e
 		})
 	}
-	for _, name := range []string{"go.mod", "go.sum", "Dockerfile.media", "Dockerfile.collector", "Dockerfile.ssh", "THIRD_PARTY_NOTICES.md"} {
+	for _, name := range []string{"go.mod", "go.sum", "Dockerfile.media", "Dockerfile.collector", "Dockerfile.ssh", "THIRD_PARTY_NOTICES.md", "scripts/prepare-media-bin.sh"} {
 		if err = copyFile(name, filepath.Join("support-services", name)); err != nil {
 			return err
 		}
@@ -168,7 +168,7 @@ func run(check bool) error {
 			service["volumes"] = []string{"${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/extra/ssh/keys:/run/sparktalk-extra/keys", "${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/extra/ssh/state:/var/lib/sparktalk-extra"}
 		}
 		out := map[string]any{"services": map[string]any{"runtime": service}}
-		if s.Key == "media" {
+		if s.Key == "media" && compose["volumes"] != nil {
 			out["volumes"] = compose["volumes"]
 		}
 		b, e := yaml.Marshal(out)

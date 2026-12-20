@@ -215,9 +215,9 @@ func TestStoppedNativeH3AndFishCacheAdviceExcludesLanguageModel(t *testing.T) {
 	root := t.TempDir()
 	files := []string{
 		"hub/models--lilcheaty--MiniMax-H3-NVFP4/snapshots/8c5abfed61e1b6a170240792b65253fba1a65b7b/native.safetensors",
-		"hub/models--watchpen--drama-3-int4-koen160/snapshots/fd0147b1bb988ea26718ee75e95de8b07a07c156/model-00001.safetensors",
-		"hub/models--watchpen--drama-3-int4-koen160/snapshots/fd0147b1bb988ea26718ee75e95de8b07a07c156/codec.pth",
-		"hub/models--watchpen--drama-3-int4-koen160/snapshots/unrelated/model.safetensors",
+		"hub/models--apiplant--drama-q4/snapshots/1fce9bd21d46a0311294aebfad19f994df90902f/layer39.safetensors",
+		"hub/models--apiplant--drama-q4/snapshots/1fce9bd21d46a0311294aebfad19f994df90902f/codec.safetensors",
+		"hub/models--apiplant--drama-q4/snapshots/unrelated/model.safetensors",
 		"hub/models--Qwen--Qwen3.8/snapshots/resident/model.safetensors",
 	}
 	for _, name := range files {
@@ -246,5 +246,79 @@ func TestStoppedNativeH3AndFishCacheAdviceExcludesLanguageModel(t *testing.T) {
 	}
 	if managedColdCUDAFreeGiB(Component{ComposeAsset: "compose.extra-fish.yaml"}) < 16 {
 		t.Fatal("insufficient multi-process bootstrap reserve")
+	}
+}
+
+func TestFishQ4ModelSnapshot(t *testing.T) {
+	catalog, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, ok := catalog.Component("extra-fish")
+	if !ok || x.Model != "drama-rs-q4" || x.MemoryGiB != 28 || x.Name != "Fish Drama3 Rust Q4" {
+		t.Fatal(x)
+	}
+	items := componentModelAssets(x)
+	if len(items) != 1 {
+		t.Fatal(items)
+	}
+	a := items[0]
+	if a.Repo != "apiplant/drama-q4" || !a.HubCache || a.Revision != "1fce9bd21d46a0311294aebfad19f994df90902f" || a.Path != "/hf/hub/models--apiplant--drama-q4/snapshots/"+a.Revision || len(a.Files) != 49 {
+		t.Fatal(a)
+	}
+	names := map[string]bool{}
+	for _, file := range a.Files {
+		names[file] = true
+	}
+	if len(names) != 49 {
+		t.Fatal("duplicate file", a.Files)
+	}
+	for _, file := range []string{"drama.json", "codec.safetensors", "globals.safetensors", "tower.safetensors", "layer00.safetensors", "layer39.safetensors", "tokenizer.json", "LICENSE", "NOTICE"} {
+		if !names[file] {
+			t.Fatal("missing", file)
+		}
+	}
+}
+
+func TestLocalBundleReclaimsBeforeLLMAndRemeasures(t *testing.T) {
+	c, dir, _ := offlineAuxiliaryController(t)
+	defer c.Close()
+	b, _ := c.Catalog().Bundle("qwen38fn_exl3")
+	b = c.Catalog().StartBundleMembers(b)
+	stub := filepath.Join(dir, "docker")
+	raw, err := os.ReadFile(stub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := strings.Replace(string(raw), "case \"$*\" in", "case \"$*\" in\n run*) echo reclaim >> \"$AUX_TEST_ROOT/reclaims\";;", 1)
+	if err = os.WriteFile(stub, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	calls := func() int {
+		log, _ := os.ReadFile(filepath.Join(dir, "reclaims"))
+		return strings.Count(string(log), "reclaim")
+	}
+	mem := SystemMemory{TotalGiB: 122, AvailableGiB: 119, FreeGiB: 2}
+	c.memoryProbe = func() SystemMemory { return mem }
+	if err = c.CheckBundleStart(context.Background(), b.ID, 4); err == nil || calls() != 0 {
+		t.Fatalf("probe: %v, reclaims %d", err, calls())
+	}
+	if err = c.waitForBundleHeadroom(b, 4, "test", 0); err == nil || calls() != 1 {
+		t.Fatalf("still low: %v, reclaims %d", err, calls())
+	}
+	c.memoryProbe = func() SystemMemory {
+		if calls() >= 2 {
+			mem.FreeGiB = 12
+		}
+		return mem
+	}
+	if err = c.waitForBundleHeadroom(b, 4, "test", 0); err != nil || calls() != 2 {
+		t.Fatalf("recovery: %v, reclaims %d", err, calls())
+	}
+	mem.AvailableGiB = 5
+	mem.FreeGiB = 2
+	c.memoryProbe = func() SystemMemory { return mem }
+	if err = c.waitForBundleHeadroom(b, 4, "test", 0); err == nil || calls() != 2 {
+		t.Fatalf("capacity: %v, reclaims %d", err, calls())
 	}
 }

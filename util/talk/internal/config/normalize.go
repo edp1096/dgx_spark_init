@@ -7,7 +7,17 @@ import (
 	"strings"
 )
 
+func DefaultAvatarCrop() AvatarCrop { return AvatarCrop{Zoom: 1, X: 0.5, Y: 0.5} }
+func (v AvatarCrop) normalized() AvatarCrop {
+	if !(v.Zoom >= 1 && v.Zoom <= 6 && v.X >= 0 && v.X <= 1 && v.Y >= 0 && v.Y <= 1) {
+		return DefaultAvatarCrop()
+	}
+	return v
+}
+
 func (c *Config) Normalize() {
+	c.Appearance.AssistantCrop = c.Appearance.AssistantCrop.normalized()
+	c.Appearance.UserCrop = c.Appearance.UserCrop.normalized()
 	c.Attachments = c.Attachments.Normalized()
 	if c.Embedding.Endpoint == "" {
 		c.Embedding.Endpoint = "http://127.0.0.1:8701"
@@ -311,6 +321,10 @@ func (c *Config) Normalize() {
 	if c.Runtime.BuiltinRevision < 56 {
 		c.addLocalPreset("gemma4-26b-a4b")
 		c.Runtime.BuiltinRevision = 56
+	}
+	if c.Runtime.BuiltinRevision < 57 {
+		orchestrator.MigrateEmbeddingPlacement(c.Runtime.Catalog)
+		c.Runtime.BuiltinRevision = 57
 	}
 	c.removeRetiredMusicSupport()
 	c.removeRetiredRuntimes()

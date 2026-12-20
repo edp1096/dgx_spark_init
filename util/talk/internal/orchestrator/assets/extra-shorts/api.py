@@ -145,7 +145,7 @@ async def bounded_voice_upload(request, call_next):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "0.6.0", "music_model": MUSIC_MODEL, "renderers": ["hyperframes", "manim", "lottie", "svg"], "durable_jobs": True, "model_authored_templates": True, "reviewed_image_to_video": True, "native_tag_delivery": True}
+    return {"status": "ok", "version": "0.6.0", "music_model": MUSIC_MODEL, "music_pcm24": True, "renderers": ["hyperframes", "manim", "lottie", "svg"], "durable_jobs": True, "model_authored_templates": True, "reviewed_image_to_video": True, "native_tag_delivery": True}
 
 
 @app.get("/v1/runtime/memory")

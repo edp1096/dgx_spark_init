@@ -74,6 +74,13 @@ func TestMusicToolOnlyOffersFlashAndRejectsInvalidRequestsBeforeWork(t *testing.
 	}
 }
 
+func TestMusicWAVLimitIncludesFullPCM24Master(t *testing.T) {
+	const fullWAV = 120*48000*2*3 + 44
+	if maxMusicWAVBytes < fullWAV || base64.StdEncoding.EncodedLen(maxMusicWAVBytes)+65536 > 48<<20 {
+		t.Fatal("music attachment and base64 transport limits must cover 120 seconds of PCM24")
+	}
+}
+
 func TestMusicFlashToolAndShortsBridge(t *testing.T) {
 	requests := make(chan musicRequest, 4)
 	s, reg := musicFixture(t, func(w http.ResponseWriter, r *http.Request) {

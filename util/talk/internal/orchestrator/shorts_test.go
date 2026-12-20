@@ -20,12 +20,13 @@ func TestShortsWorkerChecksFlashWithoutReplacingRunningContainer(t *testing.T) {
 		stale bool
 		ready bool
 	}{
+		{"pcm16-only", 200, `{"status":"ok","music_model":"ace-music-v1-flash"}`, true, false},
 		{"previous", 200, `{"status":"ok","version":"0.6.0"}`, true, false},
 		{"busy", 200, `{"status":"ok","music_model":"ace-xl","busy":true,"queued":1}`, true, false},
 		{"malformed", 200, `{}`, true, false},
 		{"starting", 503, `{}`, false, false},
-		{"warming", 200, `{"status":"starting","music_model":"ace-music-v1-flash"}`, false, false},
-		{"ready", 200, `{"status":"ok","music_model":"ace-music-v1-flash"}`, false, true},
+		{"warming", 200, `{"status":"starting","music_model":"ace-music-v1-flash","music_pcm24":true}`, false, false},
+		{"ready", 200, `{"status":"ok","music_model":"ace-music-v1-flash","music_pcm24":true}`, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, dir := residentAuxiliaryController(t)

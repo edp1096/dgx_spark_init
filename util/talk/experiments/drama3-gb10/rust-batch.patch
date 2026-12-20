@@ -1,0 +1,93 @@
+--- a/api.py
++++ b/api.py
+@@ -25,7 +25,7 @@
+ @contextlib.asynccontextmanager
+ async def lifespan(app):
+     global backend
+-    backend = subprocess.Popen(["sgl-omni", "serve", "--config", "/opt/fish/config.json", "--host", "127.0.0.1", "--port", "8794", "--allowed-local-media-path", "/opt/fish"], start_new_session=True)
++    backend = subprocess.Popen(["/bin/drama", "serve", "--addr", "127.0.0.1:8794", "--experts", "q4", "--model", "/models", "--max-len", "4096", "--max-new", "900", "--no-split", "--seed", "42"], start_new_session=True)
+     try:
+         yield
+     finally:
+@@ -50,7 +50,7 @@
+             raise ValueError("not ready")
+     except Exception as error:
+         raise HTTPException(503, "Fish model warming up") from error
+-    return {"status": "ok", "model": "watchpen/drama-3-int4-koen160", "sampler": "ca9e878-codebook30-crossing-token", "speech_policy": "native-tags-v1"}
++    return {"status": "ok", "model": "apiplant/drama-q4", "sampler": "drama-rs-0.3.2-topk30", "speech_policy": "native-tags-v1"}
+ 
+ 
+ @app.get("/v1/runtime/memory")
+@@ -128,7 +128,7 @@
+                 raise HTTPException(499, "Client disconnected")
+             await asyncio.sleep(.25)
+         reported = selected[0] if len(set(selected)) == 1 else None
+-        return {"items": await task, "model": "drama-3-int4-koen160", "temperature": 1.0, "top_p": .9, "codebook_top_k": 30, "voice_preset": reported, "reference_sha256": metadata[0]["reference_sha256"] if reported else None, "reference_revision": metadata[0]["revision"] if reported else None, "reference_source": metadata[0].get("reference_source", "음성 참조") if reported else "multiple references"}
++        return {"items": await task, "model": "drama-rs-q4", "temperature": 1.0, "top_p": .9, "codebook_top_k": 30, "voice_preset": reported, "reference_sha256": metadata[0]["reference_sha256"] if reported else None, "reference_revision": metadata[0]["revision"] if reported else None, "reference_source": metadata[0].get("reference_source", "음성 참조") if reported else "multiple references"}
+     except ValueError as error:
+         raise HTTPException(422, str(error)) from error
+     finally:
+@@ -137,4 +137,4 @@
+ 
+ 
+ if __name__ == "__main__":
+-    uvicorn.run(app, host="127.0.0.1", port=8726)
++    uvicorn.run(app, uds="/sock/api.sock")
+--- a/speech.py
++++ b/speech.py
+@@ -136,19 +136,8 @@
+     for index, sentence in enumerate(chunks(text, continuous=continuous)):
+         accepted = False
+         for attempt in range(3):
+-            payload = {"input": sentence, "references": [{"audio_path": reference, "text": reference_text}],
+-                       "response_format": "pcm", "stream": True, "temperature": 1.0, "top_p": .9,
+-                       "top_k": 2147483647, "max_new_tokens": 900}
+             started = time.monotonic()
+-            with httpx.Client(timeout=180) as client:
+-                response = client.post(endpoint.rstrip("/") + "/v1/audio/speech", json=payload)
+-                response.raise_for_status()
+-            rate = int(response.headers.get("x-sample-rate", response.headers.get("x-audio-sample-rate", "44100")))
+-            if rate != 44100:
+-                raise ValueError("Unexpected Drama3 sample rate")
+-            pcm = response.content
+-            if len(pcm) % 2:
+-                raise ValueError("Truncated PCM response")
++            pcm = render(endpoint, sentence, reference, reference_text, 42 + index + 1000 * attempt)
+             metrics = analyze(pcm, rate)
+             reasons = rejection_reasons(metrics, sentence)
+             accepted = not reasons
+@@ -172,3 +161,34 @@
+     return {"audio": base64.b64encode(wav_bytes(pcm, rate)).decode(), "duration": len(pcm) / 2 / rate,
+             "records": records, "segments": segments, "sample_rate": rate, "text": text,
+             "spoken_text": spoken_text(text), "native_tags": has_tags(text), "continuous": continuous}
++
++# Private slot; the batch endpoint serializes requests.
++_active = None
++
++def render(endpoint, sentence, reference, text, seed):
++    import hashlib
++    from pathlib import Path
++    global _active
++    path = Path(reference)
++    if path.stat().st_size > 16 << 20 or not text or len(text) > 1500:
++        raise ValueError("Invalid reference")
++    data = path.read_bytes()
++    key = hashlib.sha256(data).digest(), text
++    with httpx.Client(base_url=endpoint, timeout=180, trust_env=False) as c:
++        if _active != key:
++            _active = None
++            result = c.post("/v1/voices", params={"name": "slot", "text":text}, content=data, headers={"Content-Type":"audio/wav"})
++            if not result.is_success:
++                raise ValueError(f"Voice registration failed: {result.status_code}")
++            _active = key
++        response = c.post("/v1/speak", json={"text":sentence, "voice":"slot", "stream":False, "split":False, "temperature":1., "top_k":30, "top_p":.9, "max_new":900, "seed":seed})
++        if not response.is_success:
++            raise ValueError(f"Speech generation failed: {response.status_code}")
++    with wave.open(io.BytesIO(response.content)) as audio:
++        if (audio.getnchannels(), audio.getframerate(), audio.getsampwidth()) != (1,44100,2):
++            raise ValueError("Invalid WAV format")
++        n = audio.getnframes()
++        raw = audio.readframes(n)
++        if len(raw) != 2*n:
++            raise ValueError("Truncated WAV")
++        return raw

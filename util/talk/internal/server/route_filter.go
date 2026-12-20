@@ -43,7 +43,9 @@ func (r *completionToolRegistry) stableToolPrefix() {
 	if len(r.definitions) == 0 {
 		return
 	}
-	core := func(name string) bool { return name == "context_read" || name == "skill_view" }
+	core := func(name string) bool {
+		return name == "talk_control" || name == "context_read" || name == "skill_view"
+	}
 	defs := make([]llm.Tool, 0, len(r.definitions))
 	prompts := make([]string, 0, len(r.prompts))
 	owners := make(map[int][]string)

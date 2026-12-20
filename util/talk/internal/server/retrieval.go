@@ -128,6 +128,8 @@ func (s *Server) startEmbeddingIndexer() {
 		ticker := time.NewTicker(250 * time.Millisecond)
 		defer ticker.Stop()
 		profile := ""
+		var warmed string
+		var retryAfter time.Time
 		for {
 			select {
 			case <-ctx.Done():
@@ -137,6 +139,14 @@ func (s *Server) startEmbeddingIndexer() {
 			cfg, _ := s.snapshot()
 			if !cfg.SemanticSearchEnabled() || s.retrieval.queries.Load() > 0 {
 				continue
+			}
+			// Prime only the static tool descriptions on an already resident worker.
+			// Never launch an idle model or send conversation data from this path.
+			if cfg.Tools.Selection == "adaptive" && cfg.Runtime.Mode == "managed" && cfg.Embedding.Endpoint != "" && warmed != cfg.Embedding.Endpoint && time.Now().After(retryAfter) {
+				retryAfter = time.Now().Add(15 * time.Second)
+				if s.warmRouteDescriptions(ctx, cfg.Embedding.Endpoint) {
+					warmed = cfg.Embedding.Endpoint
+				}
 			}
 			if profile != embedding.Profile {
 				if err := s.db.EnsureEmbeddingJobs(embedding.Profile); err != nil {

@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 
+import fish_runtime
 import speech
 import voice_analysis
 import voice_catalog
@@ -72,7 +73,7 @@ def generate(job,request,root,voice,reference_pending,check,stage):
     model_input=speech.directed_text(text,request.instructions if request.action=='generate' else '')
     expected=speech.spoken_text(text)
     continuous=request.continuous or request.action=='prepare'
-    fingerprint=hashlib.sha256(json.dumps({'voice':voice['id'],'revision':voice['revision'],'reference':voice['reference_sha256'],'transcript':voice.get('reference_text_sha256'),'input':model_input,'policy':'native-tags-v1',**({'continuous':True} if continuous else {})},sort_keys=True).encode()).hexdigest()
+    fingerprint=hashlib.sha256(json.dumps({'model':fish_runtime.MODEL,'voice':voice['id'],'revision':voice['revision'],'reference':voice['reference_sha256'],'transcript':voice.get('reference_text_sha256'),'input':model_input,'policy':'native-tags-v1',**({'continuous':True} if continuous else {})},sort_keys=True).encode()).hexdigest()
     final=read(root/'generation.json')
     if final and final.get('fingerprint')==fingerprint and (root/final['file']).is_file() and digest(root/final['file'])==final['sha256']:
         return final
@@ -83,13 +84,14 @@ def generate(job,request,root,voice,reference_pending,check,stage):
         if not data or data.get('fingerprint')!=fingerprint or not wav_path.is_file() or digest(wav_path)!=data.get('sha256'):
             response=bridge('/api/shorts/speech',{'session_id':job['session_id'],'job_id':job['id'],'texts':[model_input],
                              'voice':{'preset':voice['id'],'reference_revision':voice['revision'],'preparing_reference':reference_pending,'sentence_pause':.18,'continuous':continuous}})
+            fish_runtime.check_model(response)
             if response.get('voice_preset')!=voice['id'] or response.get('reference_sha256')!=voice['reference_sha256']:
                 raise ValueError('요청한 참조 음성과 실제 생성 음성이 일치하지 않습니다')
             if len(response.get('items',[]))!=1:raise ValueError('음성 생성 결과 개수가 다릅니다')
             item=response['items'][0];audio=base64.b64decode(item.pop('audio'),validate=True);wav_path.write_bytes(audio)
             with wave.open(str(wav_path)) as wav:
                 if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate())!=(1,2,44100):raise ValueError('생성 음성 규격이 올바르지 않습니다')
-            data={'fingerprint':fingerprint,'sha256':digest(wav_path),'generation':item,'attempt':attempt}
+            data={'model':fish_runtime.MODEL,'fingerprint':fingerprint,'sha256':digest(wav_path),'generation':item,'attempt':attempt}
             voice_jobs.atomic_json(meta_path,data)
         check();stage('생성한 대사를 음성 인식으로 확인',80+(attempt-1)*8)
         validation_path=root/f'attempt-{attempt}-validation.json';validation=read(validation_path)

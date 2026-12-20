@@ -299,7 +299,7 @@ func (c *Controller) StartBundle(ctx context.Context, bundleID string, reserveGi
 	err := c.checkBundleStart(ctx, bundle, reserveGiB)
 	var coldCache *cudaStartMemoryError
 	if errors.As(err, &coldCache) {
-		if attempted, reclaimErr := c.reclaimClusterStartupCache(ctx, bundle); attempted {
+		if attempted, reclaimErr := c.reclaimStartupCache(ctx, bundle); attempted {
 			err = reclaimErr
 			if err == nil {
 				err = c.checkBundleStart(ctx, bundle, reserveGiB)
@@ -698,13 +698,43 @@ func (c *Controller) componentNeedsStart(ctx context.Context, component Componen
 	return errors.As(c.checkSGLangCapacity(ctx, component), &capacity)
 }
 
+// Only actual starts may release clean checkpoint pages. Keep capacity
+// checks read-only and always remeasure after advising the kernel.
+func (c *Controller) reclaimStartupCache(ctx context.Context, bundle Bundle) (bool, error) {
+	if attempted, err := c.reclaimLocalStartupCache(ctx, bundle); attempted {
+		return true, err
+	}
+	return c.reclaimClusterStartupCache(ctx, bundle)
+}
+
+func (c *Controller) reclaimLocalStartupCache(ctx context.Context, bundle Bundle) (bool, error) {
+	for _, x := range c.Catalog().ModelComponents(bundle.ID) {
+		if c.local(x) && x.Role == "llm" && x.Controller == "compose" && x.WorkerHost == "" {
+			c.updateOperation("", progressInfo{Key: "reclaim:local", Phase: "CUDA 기동용 부가 모델 파일 캐시 반환", Progress: .04})
+			return true, c.reclaimAuxiliaryFileCache(ctx, bundle)
+		}
+	}
+	return false, nil
+}
+
 func (c *Controller) waitForBundleHeadroom(bundle Bundle, reserveGiB float64, phase string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	var lastErr error
+	reclaimed := false
 	for {
 		memory := c.startupMemory()
 		plan := c.bundleMemoryPlan(context.Background(), bundle)
 		lastErr = c.validateBundleStartupMemory(bundle, memory, plan, c.localMemoryReserve(bundle, reserveGiB))
+		var cold *cudaStartMemoryError
+		if !reclaimed && errors.As(lastErr, &cold) {
+			reclaimed = true
+			if attempted, err := c.reclaimLocalStartupCache(context.Background(), bundle); attempted {
+				if err != nil {
+					return fmt.Errorf("%w (파일 캐시 반환 실패: %w)", lastErr, err)
+				}
+				continue
+			}
+		}
 		if lastErr == nil {
 			lastErr = c.checkRemoteMemory(context.Background(), bundle, reserveGiB, false)
 		}
@@ -834,7 +864,7 @@ func (c *Controller) componentStatus(ctx context.Context, component Component, g
 	if component.Controller == "compose" && c.local(component) {
 		status.RequestMemoryGiB, _ = supportRequestMemoryGiB(component)
 	}
-	if status.Status == "running" && component.Role == "llm" && component.Controller == "compose" && !c.local(component) {
+	if status.Status == "running" && (component.Role == "llm" || component.ServiceRole() == "embedding") && component.Controller == "compose" && !c.local(component) {
 		status.GPUMemoryGiB, status.HostMemoryGiB, status.MemoryMeasured = measureRemoteLLM(ctx, c.host(component.Host), component.Container)
 		status.ResidentMemoryGiB = status.GPUMemoryGiB + status.HostMemoryGiB
 	}
@@ -1110,8 +1140,7 @@ func containerPIDs(ctx context.Context, container string) []int {
 	return pids
 }
 
-// Only an actual GLM start may reclaim caches; status/probe checks stay read-only.
-// Its existing launcher also drops filesystem caches before loading the model.
+// The total fits, but CUDA needs more immediately free pages.
 type cudaStartMemoryError struct{ message string }
 
 func (e *cudaStartMemoryError) Error() string { return e.message }

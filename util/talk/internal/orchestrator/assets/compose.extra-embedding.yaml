@@ -8,6 +8,7 @@ services:
         container_name: sparktalk-embedding
         cpus: 2
         environment:
+            BGE_MODEL_DIR: /hf/BAAI/bge-reranker-v2-m3
             HF_HUB_OFFLINE: "1"
             HOME: /tmp
             MODEL_DIR: /hf/google/embeddinggemma-2
@@ -23,10 +24,10 @@ services:
                 - -c
                 - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8701/health',timeout=2)
             timeout: 5s
-        image: sparktalk-embedding:0.1.1
+        image: ghcr.io/edp1096/dgx_spark_init/extra-embedding:0.2.0
         init: true
-        mem_limit: 4g
-        memswap_limit: 4g
+        mem_limit: 6g
+        memswap_limit: 6g
         pids_limit: 128
         ports:
             - ${SPARKTALK_BIND_ADDR:-127.0.0.1}:${SPARKTALK_PORT:-8701}:8701

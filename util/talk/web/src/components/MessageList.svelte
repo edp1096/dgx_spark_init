@@ -30,7 +30,9 @@
   export let element;
   export let assistantName = 'SparkTalk';
   export let userName = '나';
+  export let assistantCrop = null;
   export let assistantAvatar = 'preset:spark';
+  export let userCrop = null;
   export let userAvatar = 'preset:person-blue';
   export let onViewAvatar = () => {};
   export let variantIndices = () => [];
@@ -294,6 +296,9 @@
     if (tool.name === 'browser_reviews') return '구매후기';
     if (tool.name === 'browser') return '브라우저';
     if (tool.name === 'ssh_exec') return 'SSH 실행';
+    if (tool.name === 'user_avatar') return '내 프로필 사진 변경';
+    if (tool.name === 'assistant_avatar') return 'AI 프로필 사진 변경';
+    if (tool.name === 'talk_control') return '도구 불러오기';
     if (tool.name === 'ssh_download') return '파일 가져오기';
     if (tool.name === 'document_generate') return '문서 생성';
     if (tool.name === 'media_import') return '미디어 가져오기';
@@ -424,14 +429,14 @@
 
 <section class="messages" bind:this={element} use:codeCardActions onscroll={handleScroll}>
   {#if !messages.length}
-    <div class="welcome"><button type="button" class="mark large profile-avatar" aria-label="AI 아바타 크게 보기" title="AI 아바타 크게 보기" onclick={() => onViewAvatar('assistant')}><Avatar value={assistantAvatar} alt={assistantName} /></button><h1>무엇을 도와드릴까요?</h1><p>{assistantName}에게 메시지를 보내세요.</p></div>
+    <div class="welcome"><button type="button" class="mark large profile-avatar" aria-label="AI 아바타 크게 보기" title="AI 아바타 크게 보기" onclick={() => onViewAvatar('assistant')}><Avatar crop={assistantCrop} value={assistantAvatar} alt={assistantName} /></button><h1>무엇을 도와드릴까요?</h1><p>{assistantName}에게 메시지를 보내세요.</p></div>
   {/if}
   {#if topSpacerHeight > 0}<div class="message-virtual-spacer" style:height={`${topSpacerHeight}px`} aria-hidden="true"></div>{/if}
   {#each visibleMessages as message, offset (messageKey(message, visibleStart + offset))}
     {@const index = visibleStart + offset}
     {@const messageArtifacts = artifactsFromMessage(message, index)}
     <article class:mine={message.role === 'user'} class:message-failed={message.status === 'failed'} class:message-cancelled={message.status === 'cancelled'} data-message-id={message.id || ''} data-message-index={index}>
-      <button type="button" class="avatar profile-avatar" aria-label={message.role === 'user' ? '사용자 아바타 크게 보기' : 'AI 아바타 크게 보기'} title={message.role === 'user' ? '사용자 아바타 크게 보기' : 'AI 아바타 크게 보기'} onclick={() => onViewAvatar(message.role)}><Avatar value={message.role === 'user' ? userAvatar : assistantAvatar} fallback={message.role === 'user' ? 'person-blue' : 'spark'} alt={message.role === 'user' ? userName : assistantName} /></button>
+      <button type="button" class="avatar profile-avatar" aria-label={message.role === 'user' ? '사용자 아바타 크게 보기' : 'AI 아바타 크게 보기'} title={message.role === 'user' ? '사용자 아바타 크게 보기' : 'AI 아바타 크게 보기'} onclick={() => onViewAvatar(message.role)}><Avatar crop={message.role === 'user' ? userCrop : assistantCrop} value={message.role === 'user' ? userAvatar : assistantAvatar} fallback={message.role === 'user' ? 'person-blue' : 'spark'} alt={message.role === 'user' ? userName : assistantName} /></button>
       <div class="message-body">
         <div class="speaker-name">{message.role === 'user' ? userName : assistantName}</div>
         {#if message.reasoning_content}

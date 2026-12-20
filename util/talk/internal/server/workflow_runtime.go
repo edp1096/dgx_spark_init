@@ -63,6 +63,7 @@ func (r *completionToolRegistry) addWorkflowStart(s *Server, enabled bool, messa
 	var available []workflows.Definition
 	for _, item := range items {
 		if r.workflowAvailable(item) {
+			r.customWorkflows = r.customWorkflows || !item.Builtin
 			available = append(available, item)
 			names[item.Name] = true
 		}

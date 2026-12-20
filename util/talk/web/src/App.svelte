@@ -1064,6 +1064,14 @@
       if (run) run.lastEventAt = performance.now();
       publishMessages(sessionId, messageList);
     });
+    handlers.assistantAvatar = data => updateAvatar('assistant', data);
+    handlers.userAvatar = data => updateAvatar('user', data);
+    function updateAvatar(role, data) {
+      if (data.session_id !== sessionId || !/^\/api\/images\/[0-9a-f]{32}$/.test(data.url)) return;
+      appearance = { ...appearance, [role + '_avatar']: data.url,
+        ...(data.changed ? { [role + '_crop']: { zoom: 1, x: 0.5, y: 0.5 } } : {}) };
+      if (settings) settings = { ...settings, appearance };
+    };
     handlers.sessionTitle = data => {
       if (data.session_id !== sessionId || !data.changed || typeof data.title !== 'string') return;
       refreshSessions().catch(() => {});
@@ -1346,7 +1354,7 @@
       {activeId}
       {sessionRuns}
       {assistantName}
-      assistantAvatar={appearance.assistant_avatar}
+      assistantAvatar={appearance.assistant_avatar} assistantCrop={appearance.assistant_crop}
       onclose={closeSidebar}
       onAddSession={addSession}
       onAddGroup={addGroup}
@@ -1426,9 +1434,9 @@
       bind:editInput
       bind:element={messagePane}
       {assistantName}
-      assistantAvatar={appearance.assistant_avatar}
+      assistantAvatar={appearance.assistant_avatar} assistantCrop={appearance.assistant_crop}
       userName={appearance.user_name || '나'}
-      userAvatar={appearance.user_avatar}
+      userAvatar={appearance.user_avatar} userCrop={appearance.user_crop}
       onViewAvatar={role => avatarPreviewRole = role}
       {variantIndices}
       {variantPosition}
@@ -1511,7 +1519,7 @@
 
 {#if avatarPreviewRole}
   {@const role = avatarPreviewRole}
-  <AvatarPreview
+  <AvatarPreview crop={appearance[role + "_crop"]}
     value={role === 'user' ? appearance.user_avatar : appearance.assistant_avatar}
     fallback={role === 'user' ? 'person-blue' : 'spark'}
     name={role === 'user' ? (appearance.user_name || '나') : assistantName}

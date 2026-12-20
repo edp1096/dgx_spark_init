@@ -5,17 +5,16 @@ import os
 import signal
 import subprocess
 import time
-from pathlib import Path
 
 import httpx
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
-from typing import Literal
 
-from speech import chunks, synthesize
+from speech import ReferenceSlot, chunks, synthesize
 
 backend = None
+slot = ReferenceSlot()
 busy = False
 quiescing = False
 last_used = time.monotonic()
@@ -24,18 +23,29 @@ BACKEND = "http://127.0.0.1:8794"
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
-    global backend
-    backend = subprocess.Popen(["sgl-omni", "serve", "--config", "/opt/fish/config.json", "--host", "127.0.0.1", "--port", "8794", "--allowed-local-media-path", "/opt/fish"], start_new_session=True)
+    global backend, slot
+    slot = ReferenceSlot()
+    backend = subprocess.Popen([
+        "/bin/drama", "serve", "--addr", "127.0.0.1:8794", "--experts", "q4", "--model", "/models",
+        "--max-len", "4096", "--max-new", "900", "--no-split", "--seed", "42",
+    ], start_new_session=True)
     try:
         yield
     finally:
-        if backend.poll() is None:
-            os.killpg(backend.pid, signal.SIGTERM)
-            try:
-                await asyncio.to_thread(backend.wait, timeout=15)
-            except subprocess.TimeoutExpired:
-                os.killpg(backend.pid, signal.SIGKILL)
-                await asyncio.to_thread(backend.wait)
+        await stop_backend()
+
+
+async def stop_backend():
+    if backend is None or backend.poll() is not None:
+        return
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(backend.pid, signal.SIGTERM)
+    try:
+        await asyncio.to_thread(backend.wait, timeout=10)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(backend.pid, signal.SIGKILL)
+        await asyncio.to_thread(backend.wait)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -44,13 +54,13 @@ app = FastAPI(lifespan=lifespan)
 @app.get("/health")
 async def health():
     try:
-        async with httpx.AsyncClient(timeout=2) as client:
+        async with httpx.AsyncClient(timeout=2, trust_env=False) as client:
             response = await client.get(BACKEND + "/health")
         if response.status_code != 200:
             raise ValueError("not ready")
     except Exception as error:
         raise HTTPException(503, "Fish model warming up") from error
-    return {"status": "ok", "model": "watchpen/drama-3-int4-koen160", "sampler": "ca9e878-codebook30-crossing-token", "speech_policy": "native-tags-v1"}
+    return {"status": "ok", "model": "drama-rs-q4", "sampler": "drama-rs-0.3.2-topk30", "speech_policy": "native-tags-v1"}
 
 
 @app.get("/v1/runtime/memory")
@@ -59,7 +69,7 @@ def memory():
 
 
 @app.post("/v1/runtime/{operation}")
-def lifecycle(operation: str):
+async def lifecycle(operation: str):
     global quiescing
     if operation not in ("quiesce", "resume"):
         raise HTTPException(404)
@@ -86,6 +96,7 @@ class Voice(BaseModel):
 class Batch(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=16)
     voice: Voice = Field(default_factory=Voice)
+    seed: int = Field(default=42, ge=0, le=2**32 - 1)
 
 
 @app.post("/v1/audio/batch")
@@ -113,7 +124,9 @@ async def batch(payload: Batch, request: Request):
     def generate():
         items = []
         for text, voice_id, (path, transcript), voice_data in zip(payload.texts, selected, references, metadata):
-            item = synthesize(text, BACKEND, str(path), pause=payload.voice.sentence_pause, reference_text=transcript, continuous=payload.voice.continuous)
+            item = synthesize(text, BACKEND, str(path), pause=payload.voice.sentence_pause,
+                              reference_text=transcript, continuous=payload.voice.continuous,
+                              seed=payload.seed + len(items) * 4096, slot=slot)
             item.update(voice_preset=voice_id, reference_sha256=voice_data['reference_sha256'], reference_revision=voice_data['revision'])
             items.append(item)
         return items
@@ -124,17 +137,26 @@ async def batch(payload: Batch, request: Request):
             if await request.is_disconnected():
                 # Closing the HTTP connection alone does not guarantee CUDA work
                 # stops. Kill the private model group; Talk then removes it.
-                os.killpg(backend.pid, signal.SIGTERM)
                 raise HTTPException(499, "Client disconnected")
-            await asyncio.sleep(.25)
+            await asyncio.wait({task}, timeout=.25)
         reported = selected[0] if len(set(selected)) == 1 else None
-        return {"items": await task, "model": "drama-3-int4-koen160", "temperature": 1.0, "top_p": .9, "codebook_top_k": 30, "voice_preset": reported, "reference_sha256": metadata[0]["reference_sha256"] if reported else None, "reference_revision": metadata[0]["revision"] if reported else None, "reference_source": metadata[0].get("reference_source", "음성 참조") if reported else "multiple references"}
-    except ValueError as error:
+        return {"items": await task, "model": "drama-rs-q4", "temperature": 1.0, "top_p": .9, "codebook_top_k": 30, "voice_preset": reported, "reference_sha256": metadata[0]["reference_sha256"] if reported else None, "reference_revision": metadata[0]["revision"] if reported else None, "reference_source": metadata[0].get("reference_source", "음성 참조") if reported else "multiple references"}
+    except (ValueError, OSError) as error:
         raise HTTPException(422, str(error)) from error
+    except httpx.TimeoutException as error:
+        await stop_backend()
+        raise HTTPException(504, "Fish synthesis timed out") from error
+    except httpx.HTTPError as error:
+        slot.key = None
+        raise HTTPException(502, "Fish inference failed") from error
+    except (asyncio.CancelledError, HTTPException):
+        await stop_backend()
+        await asyncio.gather(task, return_exceptions=True)
+        raise
     finally:
         busy = False
         last_used = time.monotonic()
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8726)
+    uvicorn.run(app, host="0.0.0.0", port=8726)

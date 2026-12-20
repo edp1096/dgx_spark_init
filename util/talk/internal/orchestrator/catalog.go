@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"strings"
@@ -85,6 +86,7 @@ func LoadCatalog() (Catalog, error) {
 	if err := json.Unmarshal(data, &catalog); err != nil {
 		return Catalog{}, fmt.Errorf("parse embedded runtime catalog: %w", err)
 	}
+	MigrateEmbeddingPlacement(&catalog)
 	return ValidateCatalog(catalog)
 }
 
@@ -291,8 +293,14 @@ func composeAsset(name string) ([]byte, error) {
 }
 
 func validateDeployment(catalog Catalog, component Component) error {
-	if component.KeepResident && (component.Controller != "compose" || (component.Host != "" && component.Host != "local") || (component.Role != "image" && component.Role != "asr" && component.Role != "tts" && component.ServiceRole() != "embedding")) {
-		return fmt.Errorf("component %q: keep_resident requires a local managed image, ASR, TTS or embedding service", component.ID)
+	if component.KeepResident && (component.Controller != "compose" || (component.Host != "" && component.Host != "local" && component.ServiceRole() != "embedding") || (component.Role != "image" && component.Role != "asr" && component.Role != "tts" && component.ServiceRole() != "embedding")) {
+		return fmt.Errorf("component %q: keep_resident requires a local managed image, ASR, TTS or a managed embedding service", component.ID)
+	}
+	if component.ServiceRole() == "embedding" && component.Controller == "compose" && component.Host != "local" && component.Host != "" {
+		ip := net.ParseIP(component.BindAddress)
+		if ip == nil || !ip.IsGlobalUnicast() {
+			return fmt.Errorf("component %q: remote embedding must bind to a specific worker IP", component.ID)
+		}
 	}
 	if err := validateRecipeOptions(component); err != nil {
 		return err

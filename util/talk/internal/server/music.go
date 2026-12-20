@@ -20,6 +20,9 @@ import (
 
 const musicModelID = orchestrator.ACEMusicV1Flash
 
+// Allow a 120-second stereo PCM24 master at 48 kHz and room for WAV headers.
+const maxMusicWAVBytes = 120*48000*2*3 + (64 << 10)
+
 var musicLanguage = regexp.MustCompile(`^[a-z]{2,3}$`)
 
 type musicRequest struct {
@@ -131,7 +134,7 @@ func (s *Server) registerMusicTool(reg *completionToolRegistry) {
 			return registeredToolResult{}, err
 		}
 		data, err := base64.StdEncoding.DecodeString(result.Audio)
-		if err != nil || len(data) > 32<<20 {
+		if err != nil || len(data) > maxMusicWAVBytes {
 			return registeredToolResult{}, fmt.Errorf("음악 WAV 응답 오류")
 		}
 		var metadata struct {
@@ -140,7 +143,7 @@ func (s *Server) registerMusicTool(reg *completionToolRegistry) {
 		if json.Unmarshal(result.Metadata, &metadata) != nil || metadata.SHA256 != fmt.Sprintf("%x", sha256.Sum256(data)) {
 			return registeredToolResult{}, fmt.Errorf("생성한 음악의 WAV 파일 해시가 일치하지 않습니다")
 		}
-		attachment, err := s.media.SaveReader(bytes.NewReader(data), "Generated-music.wav", "audio/wav", 32<<20)
+		attachment, err := s.media.SaveReader(bytes.NewReader(data), "Generated-music.wav", "audio/wav", maxMusicWAVBytes)
 		if err != nil {
 			return registeredToolResult{}, err
 		}

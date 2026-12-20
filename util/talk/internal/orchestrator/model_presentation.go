@@ -24,7 +24,7 @@ var runtimeNames = map[string]runtimeName{
 	"dreamlite":            {"DreamLite Mobile (시험)", nil},
 	"nemotron-asr":         {"Nemotron 3.5 ASR", []string{"Nemotron ASR", "Nemotron ASR Q5_K"}},
 	"qwen3-tts":            {"Qwen3-TTS 0.6B", []string{"Qwen3-TTS 0.6B Q8"}},
-	"extra-music-ace":      {"ACE Music v1 Flash", []string{"ACE-Step 1.5", "ACE-Step 1.5 Turbo", "ACE-Step XL Base", "ace-turbo", "ace-xl"}},
+	"extra-music-ace":      {"Ace Music V1 Flash", []string{"ACE Music v1 Flash", "ACE-Step 1.5", "ACE-Step 1.5 Turbo", "ACE-Step XL Base", "ace-turbo", "ace-xl"}},
 	"extra-media":          {"Extra Media", nil}, "extra-ssh": {"Extra SSH", nil},
 	"extra-digitizer": {"Unlimited OCR", []string{"Document Digitizer"}},
 	"extra-collector": {"Extra Collector", nil}, "extra-documents": {"Extra Documents", nil},
@@ -139,7 +139,7 @@ func modelPresentation(c Component) *ModelPresentation {
 		case "compose.qwen3-tts.yaml":
 			format = "Q8_0 본체 · Q8_0 오디오 codec"
 		case "compose.extra-fish.yaml":
-			label, format = "경량화", "INT4 · KoEn160"
+			label, format = "경량화", "Q4 · drama-rs"
 		case "compose.extra-embedding.yaml":
 			format = "BF16 · 텍스트 270M · 768차원"
 		case "compose.dreamlite.yaml":

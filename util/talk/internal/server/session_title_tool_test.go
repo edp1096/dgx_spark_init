@@ -243,3 +243,62 @@ func TestSessionTitleLiveGPU(t *testing.T) {
 	}
 	t.Logf("GPU forced title call: %q", generated)
 }
+
+func TestCombinedOrganizationRetryOnce(t *testing.T) {
+	s := titleTestServer(t)
+	if _, err := s.db.CreateGroup("news", "뉴스"); err != nil {
+		t.Fatal(err)
+	}
+	const q = "오늘 주요 뉴스 날씨 완료후 리네임 폴더 이동"
+	var requests int
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		var req struct {
+			Messages []llm.Message `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		switch requests {
+		case 1, 3:
+			n, a := "session_title", map[string]string{"title": "뉴스 요약", "user_request": q}
+			if requests == 3 {
+				n, a = "session_folder", map[string]string{"action": "move", "group_id": "news", "user_request": q}
+				text, _ := req.Messages[len(req.Messages)-1].Content.(string)
+				if !strings.Contains(text, "session_folder") || strings.Contains(text, "session_title") {
+					t.Errorf("bad reminder: %s", text)
+				}
+			}
+			b, _ := json.Marshal(a)
+			fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"id-%d\",\"type\":\"function\",\"function\":{\"name\":%q,\"arguments\":%q}}]}}]}\n", requests, n, string(b))
+		case 2:
+			fmt.Fprintln(w, `data: {"choices":[{"delta":{"content":"직접 이동하세요"}}]}`)
+		default:
+			fmt.Fprintln(w, `data: {"choices":[{"delta":{"content":"뉴스와 날씨 정리 완료"}}]}`)
+		}
+		fmt.Fprintln(w, "data: [DONE]")
+	}))
+	defer backend.Close()
+	var deltas strings.Builder
+	out, err := runCompletionLoopForSession(s, "current", context.Background(), llm.New(backend.URL, "model", ""), []llm.Message{{Role: "user", Content: q}}, "model", "none", "", config.ToolsConfig{Selection: "rules", MaxRounds: 4}, false, func(e string, v any) error {
+		if e == "delta" {
+			deltas.WriteString(v.(map[string]string)["delta"])
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := s.db.Session("current")
+	if err != nil || requests != 4 || row.GroupID != "news" || row.Title != "뉴스 요약" || len(out.ToolTrace) != 2 || deltas.String() != out.Content || out.Content != "뉴스와 날씨 정리 완료" {
+		t.Fatalf("row=%v err=%v calls=%d trace=%v text=%q", row, err, requests, out.ToolTrace, deltas.String())
+	}
+}
+func TestOrganizationDoesNotRetryQuestionsOrNegations(t *testing.T) {
+	for _, q := range []string{"방제 리네임 폴더 이동 기능도 있어?", "방제 리네임 폴더 이동 하지 마", "파일 리네임 폴더 이동", "방제 리네임과 폴더 이동은 한번에 제대로 못하노."} {
+		if wantsSessionOrganization(q) {
+			t.Error(q)
+		}
+	}
+}

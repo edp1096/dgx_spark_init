@@ -1,12 +1,19 @@
 <script>
   import { uploadImage } from '../../api.js';
-  import { avatarPresets, avatarURL } from '../../lib/avatars.js';
+  import Avatar from '../Avatar.svelte';
+  import AvatarCrop from './AvatarCrop.svelte';
+  import { avatarPresets } from '../../lib/avatars.js';
 
   export let appearance;
   export let role = 'user';
   export let onnotify = () => {};
   export let onuploaded = () => {};
 
+  let editing = false;
+  const centered = { zoom: 1, x: 0.5, y: 0.5 };
+  function setCrop(crop) {
+    appearance = { ...appearance, [role + '_crop']: crop };
+  }
   let assistantInput;
   let userInput;
   let uploadingRole = '';
@@ -19,7 +26,8 @@
   }
 
   function select(role, id) {
-    appearance = { ...appearance, [`${role}_avatar`]: `preset:${id}` };
+    appearance = { ...appearance, [`${role}_avatar`]: `preset:${id}`, [role + '_crop']: centered };
+    editing = false;
     expandedRole = '';
   }
 
@@ -32,7 +40,8 @@
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
       const attachment = await uploadImage(file, controller.signal);
-      appearance = { ...appearance, [`${role}_avatar`]: attachment.url };
+      appearance = { ...appearance, [`${role}_avatar`]: attachment.url, [role + '_crop']: centered };
+      editing = true;
       expandedRole = '';
       onuploaded(attachment.id);
       onnotify(`${role === 'assistant' ? 'AI' : '내'} 커스텀 아바타를 올렸습니다. 설정 저장을 누르면 반영됩니다.`);
@@ -51,7 +60,7 @@
     {@const selected = appearance[`${section.role}_avatar`]}
     <div class="avatar-setting-section">
       <div class="avatar-setting-summary">
-        <img src={avatarURL(selected, section.fallback)} alt={`${section.title} 미리보기`} />
+        <span style="width:40px;height:40px;border-radius:32%"><Avatar value={selected} fallback={section.fallback} crop={appearance[role + '_crop']} alt={`${section.title} 미리보기`} /></span>
         <span class="avatar-setting-label">
           <strong>{section.title}</strong>
           <small>{selectedName(selected, section.fallback)}</small>
@@ -63,6 +72,12 @@
           onclick={() => expandedRole = expandedRole === section.role ? '' : section.role}
         >{expandedRole === section.role ? '닫기' : '변경'}</button>
       </div>
+      <button type="button" class="avatar-upload" aria-expanded={editing} onclick={() => editing = !editing}>{editing ? '영역 조절 닫기' : '표시 영역 조절'}</button>
+      {#if editing}
+        {#key selected}
+          <AvatarCrop value={selected} crop={appearance[role + '_crop'] || centered} onchange={setCrop} />
+        {/key}
+      {/if}
       {#if expandedRole === section.role}
         <div class="avatar-picker">
           <div class="avatar-preset-grid">

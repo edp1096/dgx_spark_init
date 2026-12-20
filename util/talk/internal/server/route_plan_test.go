@@ -43,6 +43,8 @@ func TestSelectionContract(t *testing.T) {
 		q                  string
 		required, excluded []string
 	}{
+		{"오늘 주요 뉴스 날씨 완료후 리네임 폴더 이동", []string{"web_search", "web_fetch", "session_title", "session_folder"}, nil},
+		{"방제 리네임, 폴더 이동.", []string{"session_title", "session_folder"}, nil},
 		{"서울 날씨를 찾아서 워드로 만들어", []string{"web_search", "document_generate"}, nil},
 		{"오늘 서울 날씨랑 뉴스 찾아서 엑셀로 정리해", []string{"web_search", "document_generate"}, nil},
 		{"웹 검색하지 말고 뉴스 원고를 PDF로 만들어", []string{"document_generate"}, []string{"web_search", "web_fetch", "web_collect"}},

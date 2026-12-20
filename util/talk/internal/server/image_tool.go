@@ -230,6 +230,9 @@ func (s *Server) executeImageGenerateTool(ctx context.Context, sessionID string,
 	if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 		return registeredToolResult{}, errors.New("image_generate received invalid arguments")
 	}
+	if id := linkedImageID(args.SourceImageID); id != "" {
+		args.SourceImageID = id
+	}
 	args.Operation = strings.ToLower(strings.TrimSpace(args.Operation))
 	if args.Operation == "" {
 		args.Operation = "generate"
@@ -315,6 +318,9 @@ func (s *Server) executeImageGenerateTool(ctx context.Context, sessionID string,
 	}
 	attachments, err := s.sessionImageAttachmentsForContext(ctx, sessionID)
 	if err != nil {
+		return registeredToolResult{}, err
+	}
+	if err := s.applyImageExample(ctx, sessionID, &args, attachments); err != nil {
 		return registeredToolResult{}, err
 	}
 	if err := expandReferenceGroups(&args); err != nil {

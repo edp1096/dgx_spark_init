@@ -372,8 +372,20 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 	if embeddedBuildAsset(component.ComposeAsset) != "" {
 		image := service["image"].(string)
 		if _, err := executeHost(ctx, host, nil, "docker", "image", "inspect", image); err != nil {
-			if _, err := executeHost(ctx, host, nil, "docker", "compose", "-p", "sparktalk-"+component.ID, "-f", configPath, "build", "runtime"); err != nil {
-				return fmt.Errorf("build embedded runtime: %w", err)
+			// A worker may have no GHCR credentials. Keep the packaged source
+			// build available there without persisting credentials on that host.
+			var pullErr error
+			published := component.ComposeAsset == "compose.extra-embedding.yaml" && strings.HasPrefix(image, "ghcr.io/edp1096/dgx_spark_init/extra-embedding:")
+			if published {
+				_, pullErr = executeHost(ctx, host, nil, "docker", "pull", image)
+			}
+			if !published || pullErr != nil {
+				if _, err := executeHost(ctx, host, nil, "docker", "compose", "-p", "sparktalk-"+component.ID, "-f", configPath, "build", "runtime"); err != nil {
+					if pullErr != nil {
+						return fmt.Errorf("pull %s: %v; build embedded runtime: %w", image, pullErr, err)
+					}
+					return fmt.Errorf("build embedded runtime: %w", err)
+				}
 			}
 		}
 	}

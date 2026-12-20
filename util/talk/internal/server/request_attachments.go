@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"net/netip"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -21,20 +24,68 @@ type conversationAttachment struct {
 // The selected retry/edit branch is immutable during completion. Tool outputs
 // are added separately so every stage can use them before the response commits.
 type attachmentRequest struct {
-	mu        sync.Mutex
-	sessionID string
-	inputs    []conversationAttachment
-	outputs   []conversationAttachment
+	mu                        sync.Mutex
+	sessionID                 string
+	ratioSource, ratioExample string
+	uploadID                  string
+	multipleUploads           bool
+	linked                    []string
+	inputs                    []conversationAttachment
+	outputs                   []conversationAttachment
 }
 
 func withRequestAttachments(ctx context.Context, sessionID string, messages []db.Message) context.Context {
 	request := &attachmentRequest{sessionID: sessionID}
+	request.ratioSource, request.ratioExample = ratioExample(messages)
 	for _, message := range messages {
 		for index, attachment := range message.Attachments {
 			request.inputs = append(request.inputs, conversationAttachment{attachment, message.Role, message.ID, index + 1})
 		}
 	}
+	// Only the latest human request may opt an older generated image back in.
+	if i := len(messages) - 1; i >= 0 && messages[i].Role == "user" && messages[i].SessionID == sessionID {
+		request.multipleUploads = len(messages[i].Attachments) > 1
+		if len(messages[i].Attachments) == 1 && strings.HasPrefix(messages[i].Attachments[0].MIME, "image/") {
+			request.uploadID = messages[i].Attachments[0].ID
+		}
+		ids := linkedImageIDs(userTurnContent(messages[i]))
+		if len(ids) > 0 {
+			request.includeLinkedImages(messages[:i+1], ids)
+		}
+	}
 	return context.WithValue(ctx, attachmentRequestKey{}, request)
+}
+
+func (r *attachmentRequest) includeLinkedImages(messages []db.Message, ids []string) {
+	wanted := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	found := map[string]conversationAttachment{}
+	for _, m := range messages {
+		if m.SessionID != r.sessionID {
+			continue
+		}
+		collect := func(items []db.Attachment) {
+			for j, a := range items {
+				if wanted[a.ID] && a.URL == "/api/images/"+a.ID && strings.HasPrefix(a.MIME, "image/") {
+					found[a.ID] = conversationAttachment{a, m.Role, m.ID, j + 1}
+				}
+			}
+		}
+		collect(m.Attachments)
+		if m.Role == "assistant" {
+			for _, v := range m.Variants {
+				collect(v.Attachments)
+			}
+		}
+	}
+	for _, id := range ids {
+		if item, ok := found[id]; ok {
+			r.inputs = append(r.inputs, item)
+			r.linked = append(r.linked, id)
+		}
+	}
 }
 
 func recordRequestAttachments(ctx context.Context, sessionID, origin string, attachments []db.Attachment) {
@@ -104,4 +155,52 @@ func (s *Server) sessionImageAttachmentsForContext(ctx context.Context, sessionI
 		}
 	}
 	return items, nil
+}
+
+// Treat a Talk URL as an attachment identifier only. Never fetch it. Membership
+// is checked against structured metadata, never links in assistant prose.
+var talkImagePath = regexp.MustCompile(`^/api/images/([0-9a-f]{32})$`)
+var talkImageLink = regexp.MustCompile(`(?:^|[[:space:]<("'])((?:https?://[^/[:space:]]+)?/api/images/[0-9a-f]{32})`)
+
+func linkedImageID(value string) string {
+	u, err := url.Parse(value)
+	if err != nil || u.User != nil || u.RawPath != "" || (u.Host == "" && u.Scheme != "") {
+		return ""
+	}
+	if u.Host != "" {
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return ""
+		}
+		ip, _ := netip.ParseAddr(u.Hostname())
+		if u.Hostname() != "localhost" && !ip.IsLoopback() && !ip.IsPrivate() {
+			return ""
+		}
+	}
+	if match := talkImagePath.FindStringSubmatch(u.Path); match != nil {
+		return match[1]
+	}
+	return ""
+}
+
+func linkedImageIDs(text string) []string {
+	var ids []string
+	seen := map[string]bool{}
+	for _, loc := range talkImageLink.FindAllStringSubmatchIndex(text, 32) {
+		if loc[3] < len(text) && !strings.ContainsRune(" \t\r\n?#>),.\"'!", rune(text[loc[3]])) {
+			continue
+		}
+		if id := linkedImageID(text[loc[2]:loc[3]]); id != "" && !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
+	}
+	return ids
+}
+
+func linkedImagePrompt(ctx context.Context, sessionID string) string {
+	req, _ := ctx.Value(attachmentRequestKey{}).(*attachmentRequest)
+	if req == nil || req.sessionID != sessionID || len(req.linked) == 0 {
+		return ""
+	}
+	return "The current user linked these existing Talk image IDs in order: " + strings.Join(req.linked, ", ") + ". Use attachment_read for inspection or image_generate with the linked source_image_id for edits. Do not fetch these links via web, media_import, or SSH. Do not substitute a later retry."
 }

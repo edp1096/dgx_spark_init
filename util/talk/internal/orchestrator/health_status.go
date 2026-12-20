@@ -15,8 +15,8 @@ const healthProbeInterval = 2 * time.Second
 const healthGrace = 45 * time.Second
 const healthFailureThreshold = 3
 
-var errMusicUpgrade = errors.New("실행 중인 음악 서비스가 ACE Music v1 Flash와 일치하지 않습니다. 진행 중인 작업이 끝나면 지원 서비스에서 음악 서비스를 중지하고 새 버전을 설치한 뒤 시작하세요")
-var errShortsUpgrade = errors.New("실행 중인 쇼츠 서비스가 ACE Music v1 Flash를 지원하지 않습니다. 진행 중이거나 대기 중인 작업이 끝나면 지원 서비스에서 쇼츠를 중지하고 새 버전을 설치한 뒤 시작하세요")
+var errMusicUpgrade = errors.New("실행 중인 음악 서비스가 Ace Music V1 Flash INT8 PCM24와 일치하지 않습니다. 진행 중인 작업이 끝나면 지원 서비스에서 음악 서비스를 중지하고 새 버전을 설치한 뒤 시작하세요")
+var errShortsUpgrade = errors.New("실행 중인 쇼츠 서비스가 Ace Music V1 Flash PCM24를 지원하지 않습니다. 진행 중이거나 대기 중인 작업이 끝나면 지원 서비스에서 쇼츠를 중지하고 새 버전을 설치한 뒤 시작하세요")
 
 func (c *Controller) localFlashMusic(x Component) bool {
 	return x.ID == "extra-music-ace" && x.Controller == "compose" && x.Model == ACEMusicV1Flash && isManagedMusic(x) && c.local(x)
@@ -36,10 +36,12 @@ func checkFlashWorker(x Component, body io.Reader) error {
 		Backend    string `json:"backend"`
 		Model      string `json:"model"`
 		MusicModel string `json:"music_model"`
+		Runtime    string `json:"runtime"`
+		MusicPCM24 bool   `json:"music_pcm24"`
 	}
 	err := json.NewDecoder(io.LimitReader(body, 4096)).Decode(&state)
 	if x.ID == "extra-shorts" {
-		if err != nil || state.MusicModel != ACEMusicV1Flash {
+		if err != nil || state.MusicModel != ACEMusicV1Flash || !state.MusicPCM24 {
 			return errShortsUpgrade
 		}
 		if state.Status != "ok" {
@@ -47,11 +49,11 @@ func checkFlashWorker(x Component, body io.Reader) error {
 		}
 		return nil
 	}
-	if err != nil || state.Backend != "ace-music" || state.Model != ACEMusicV1Flash {
+	if err != nil || state.Backend != "ace-music" || state.Model != ACEMusicV1Flash || state.Runtime != "tensa-int8-pcm24" {
 		return errMusicUpgrade
 	}
 	if state.Status != "ok" {
-		return errors.New("ACE Music v1 Flash 서비스가 준비되지 않았습니다")
+		return errors.New("Ace Music V1 Flash 서비스가 준비되지 않았습니다")
 	}
 	return nil
 }

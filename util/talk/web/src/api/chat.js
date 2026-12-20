@@ -43,6 +43,8 @@ export async function consumeSSE(response, handlers) {
       const data = JSON.parse(raw);
       if (event === 'response_status') handlers.responseStatus?.(data);
       if (event === 'turn_started') handlers.turnStarted?.(data);
+      if (event === 'user_avatar') handlers.userAvatar?.(data);
+      if (event === 'assistant_avatar') handlers.assistantAvatar?.(data);
       if (event === 'session_title') handlers.sessionTitle?.(data);
       if (event === 'session_folder') handlers.sessionFolder?.(data);
       if (event === 'steering_applied') handlers.steeringApplied?.(data);

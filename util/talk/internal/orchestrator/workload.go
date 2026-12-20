@@ -171,7 +171,7 @@ func (c *Controller) AcquireWorkload(ctx context.Context, bundleID, target strin
 		}
 	}
 	if ok {
-		if image, found := c.Catalog().ResolveSupport(b.ID, target); found && ((image.ComposeAsset == "compose.extra-embedding.yaml" && c.local(image)) || isQwenImage21(image) || ((isManagedTTS(image) || isManagedMusic(image)) && c.local(image))) && image.Controller == "compose" {
+		if image, found := c.Catalog().ResolveSupport(b.ID, target); found && (image.ComposeAsset == "compose.extra-embedding.yaml" || isQwenImage21(image) || ((isManagedTTS(image) || isManagedMusic(image)) && c.local(image))) && image.Controller == "compose" {
 			return c.acquireManagedWorkload(ctx, c.workloadBundle(b), image, reserve, requestedPeak...)
 		}
 	}

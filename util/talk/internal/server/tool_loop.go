@@ -174,6 +174,11 @@ func runCompletionLoopForSessionWithMedia(
 	original := registry
 	filtered := plan.apply(&registry)
 	useTools := len(original.definitions) > 0
+	organize := !inStage && registry.handlers["session_title"] != nil && registry.handlers["session_folder"] != nil && wantsSessionOrganization(currentTitleRequestText(messages))
+	if organize {
+		systemPrompt += "\n" + organizeHint
+	}
+	checkedOrganization := false
 	// SGLang accepts only one system message and requires it at index zero.
 	referencePolicy, _ := ctx.Value(referencePolicyKey{}).(bool)
 	conversation := assembleModelConversation(systemPrompt, messages, registry.prompts, toolConfig.MaxRounds*3, referencePolicy)
@@ -184,13 +189,9 @@ func runCompletionLoopForSessionWithMedia(
 
 	// Restore the original allowed tools only once. Preserve every completed
 	// tool result and every steering input. Re-budget in the normal request path.
-	expand := func(history []llm.Message) []llm.Message {
-		if !filtered {
-			return history
-		}
-		filtered = false
-		registry = original
-		full := assembleModelConversation(systemPrompt, messages, original.prompts, 0, referencePolicy)
+	replaceTools := func(history []llm.Message, next completionToolRegistry) []llm.Message {
+		registry = next
+		full := assembleModelConversation(systemPrompt, messages, registry.prompts, 0, referencePolicy)
 		if len(full) > 0 && full[0].Role == "system" {
 			if len(history) > 0 && history[0].Role == "system" {
 				history[0] = full[0]
@@ -199,6 +200,13 @@ func runCompletionLoopForSessionWithMedia(
 			}
 		}
 		return history
+	}
+	expand := func(history []llm.Message) []llm.Message {
+		if !filtered {
+			return history
+		}
+		filtered = false
+		return replaceTools(history, original)
 	}
 	refs := make(map[string]int64)
 	toolRounds := 0
@@ -264,7 +272,10 @@ func runCompletionLoopForSessionWithMedia(
 	})
 	var routedClip *llm.ToolCall
 	routedDocumentID := ""
-	if !inStage && server != nil && registry.handlers["document_task"] != nil {
+	if !inStage && (registry.handlers["assistant_avatar"] != nil || registry.handlers["user_avatar"] != nil) && ctx.Value(steeringContinuationKey{}) != true && len(turnFrom(ctx).appliedInputs()) == 0 {
+		routedClip = directAvatarCall(ctx, sessionID, currentTitleRequestText(messages))
+	}
+	if !inStage && server != nil && routedClip == nil && registry.handlers["document_task"] != nil {
 		var err error
 		routedClip, err = server.routeDocumentIntent(ctx, sessionID, messages, client, model)
 		if err != nil {
@@ -362,7 +373,11 @@ func runCompletionLoopForSessionWithMedia(
 			conversation = append(conversation, llm.Message{Role: "user", Content: "No more work-tool rounds are available. Submit workflow_report now using existing evidence. If this stage is incomplete, report blocked or failed honestly."})
 		}
 		pendingHead := pendingHeadCall(ctx)
-		guardHeadCompletion := pendingHead != nil || headPlanFailureNotice(ctx) != ""
+		pendingOrganization := ""
+		if organize && !checkedOrganization && pendingHead == nil && len(turnFrom(ctx).appliedInputs()) == 0 && !turnFrom(ctx).hasPending() {
+			pendingOrganization = missingOrganization(trace)
+		}
+		guardHeadCompletion := pendingHead != nil || headPlanFailureNotice(ctx) != "" || pendingOrganization != ""
 		modelEmitter := textEmitter(emit)
 		if guardHeadCompletion {
 			modelEmitter = func(kind, text string) error {
@@ -460,6 +475,13 @@ func runCompletionLoopForSessionWithMedia(
 		if inStage && toolRounds >= toolConfig.MaxRounds && len(result.ToolCalls) > 0 {
 			return completionResult{Reasoning: allReasoning.String(), ToolTrace: trace}, fmt.Errorf("단계의 도구 실행 한도에 도달했습니다")
 		}
+		if len(result.ToolCalls) == 0 && pendingOrganization != "" && len(turnFrom(ctx).appliedInputs()) == 0 && !turnFrom(ctx).hasPending() && headPlanFailureNotice(ctx) == "" {
+			checkedOrganization = true
+			// Discard the premature final draft before it reaches the UI. Reuse
+			// completed tool results and the original, unmodified user instruction.
+			conversation = append(conversation, llm.Message{Role: "user", ReferenceContext: true, Content: "Completion check: missing " + pendingOrganization + ". Recheck the original request. If explicitly requested and unambiguous, call only the missing operations. Never repeat completed work. Then give the full answer using the existing results. If unsure, ask for clarification."})
+			continue
+		}
 		if len(result.ToolCalls) == 0 {
 			if allReasoning.Len() > 0 && result.Reasoning != "" {
 				allReasoning.WriteString("\n\n")
@@ -489,6 +511,7 @@ func runCompletionLoopForSessionWithMedia(
 		deferred := []*workflows.Run{}
 		deferredEvidence := []string{}
 		finalToolContent := ""
+		var loadFamilies []string
 		var batch []webOutcome
 		for i, call := range result.ToolCalls {
 			if len(batch) == 0 {
@@ -529,6 +552,9 @@ func runCompletionLoopForSessionWithMedia(
 				batch = batch[1:]
 			} else {
 				execution, toolErr = executeTurnTool(ctx, call, conversation, toolEmit, execute)
+			}
+			if toolErr == nil && execution.loadFamily != "" {
+				loadFamilies = append(loadFamilies, execution.loadFamily)
 			}
 			if toolErr == nil && len(result.ToolCalls) == 1 && !inStage {
 				finalToolContent = execution.FinalContent
@@ -643,9 +669,18 @@ func runCompletionLoopForSessionWithMedia(
 		// multi-tool response would produce an invalid role sequence.
 		conversation = append(conversation, toolFollowups...)
 		conversation = retainLatestVideoInput(conversation)
+		if filtered && len(loadFamilies) > 0 {
+			plan = plan.withFamilies(loadFamilies)
+			next := original
+			if plan.apply(&next) {
+				conversation = replaceTools(conversation, next)
+			} else {
+				conversation = expand(conversation)
+			}
+		}
 		onlySkills := len(result.ToolCalls) > 0
 		for _, call := range result.ToolCalls {
-			if call.Function.Name != "skill_view" {
+			if call.Function.Name != "skill_view" && (call.Function.Name != "talk_control" || len(loadFamilies) == 0) {
 				onlySkills = false
 			}
 		}

@@ -84,7 +84,7 @@ func TestSavedMusicDeploymentMigratesToFlashOnce(t *testing.T) {
 	for range 2 {
 		cfg.Normalize()
 		component, ok := cfg.Runtime.Catalog.Component(id)
-		if !ok || component.Model != "ace-music-v1-flash" || component.Name != "ACE Music v1 Flash" || component.Endpoint != "http://custom-worker:8727" || component.MemoryGiB != 29 {
+		if !ok || component.Model != "ace-music-v1-flash" || component.Name != "Ace Music V1 Flash" || component.Endpoint != "http://custom-worker:8727" || component.MemoryGiB != 29 {
 			t.Fatal("invalid migrated deployment", component)
 		}
 		bound, ok := cfg.Runtime.Catalog.ResolveComponent(b.ID, id)
@@ -121,5 +121,34 @@ func TestMusicAndShortsSendToTheAcquiredEndpoint(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTensaMusicLocalBudget(t *testing.T) {
+	for _, tc := range []struct {
+		endpoint  string
+		old, want float64
+	}{
+		{"", 24, 12}, {"", 18, 18}, {"http://custom:8727", 24, 24},
+	} {
+		cat, err := orchestrator.LoadCatalog()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range cat.Components {
+			x := &cat.Components[i]
+			if x.ID == "extra-music-ace" {
+				x.MemoryGiB = tc.old
+				if tc.endpoint != "" {
+					x.Endpoint = tc.endpoint
+				}
+			}
+		}
+		cfg := Config{Runtime: RuntimeConfig{Catalog: &cat, BuiltinRevision: 56}}
+		cfg.Normalize()
+		x, _ := cfg.Runtime.Catalog.Component("extra-music-ace")
+		if x.MemoryGiB != tc.want {
+			t.Errorf("%+v: got %v", tc, x.MemoryGiB)
+		}
 	}
 }

@@ -21,6 +21,9 @@ type modelAsset struct {
 	LocalOnly bool              `json:"local_only,omitempty"`
 }
 
+const fishQ4Revision = "1fce9bd21d46a0311294aebfad19f994df90902f"
+const fishQ4Snapshot = "/hub/models--apiplant--drama-q4/snapshots/" + fishQ4Revision
+
 func componentModelAssets(c Component) []modelAsset {
 	switch c.ComposeAsset {
 	case "compose.gemma4-26b-a4b.yaml":
@@ -46,11 +49,21 @@ func componentModelAssets(c Component) []modelAsset {
 		}
 		return items
 	case "compose.extra-fish.yaml":
-		return []modelAsset{{Repo: "watchpen/drama-3-int4-koen160", Revision: "fd0147b1bb988ea26718ee75e95de8b07a07c156", Path: "/hf/hub/models--watchpen--drama-3-int4-koen160/snapshots/fd0147b1bb988ea26718ee75e95de8b07a07c156", HubCache: true}}
+		// drama-rs uses drama.json and separate layer files, not a Transformers index.
+		files := []string{".gitattributes", "LICENSE", "NOTICE", "README.md", "drama.json", "tokenizer.json", "codec.safetensors", "globals.safetensors", "tower.safetensors"}
+		for i := 0; i < 40; i++ {
+			files = append(files, fmt.Sprintf("layer%02d.safetensors", i))
+		}
+		return []modelAsset{{Repo: "apiplant/drama-q4", Revision: fishQ4Revision, Path: "/hf" + fishQ4Snapshot, HubCache: true, Files: files}}
 	case "compose.qwen-fp4-local.yaml":
 		return []modelAsset{qwenFP4LocalRelease}
 	case "compose.extra-embedding.yaml":
-		return []modelAsset{{Repo: "google/embeddinggemma-2", Revision: "914f7f89142e33e77833254d9c9b90c3cef7303b", Path: "/hf/google/embeddinggemma-2", Files: []string{"model.safetensors", "config.json", "config_sentence_transformers.json", "modules.json", "1_Pooling/config.json", "2_Normalize/config.json", "sentence_bert_config.json", "tokenizer.json", "tokenizer.model", "tokenizer_config.json", "preprocessor_config.json", "processor_config.json", "chat_template.jinja"}, SHA256: map[string]string{"model.safetensors": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"}}}
+		return []modelAsset{
+			{Repo: "google/embeddinggemma-2", Revision: "914f7f89142e33e77833254d9c9b90c3cef7303b", Path: "/hf/google/embeddinggemma-2", Files: []string{"model.safetensors", "config.json", "config_sentence_transformers.json", "modules.json", "1_Pooling/config.json", "2_Normalize/config.json", "sentence_bert_config.json", "tokenizer.json", "tokenizer.model", "tokenizer_config.json", "preprocessor_config.json", "processor_config.json", "chat_template.jinja"}, SHA256: map[string]string{"model.safetensors": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"}},
+			{Repo: "BAAI/bge-reranker-v2-m3", Revision: "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e", Path: "/hf/BAAI/bge-reranker-v2-m3",
+				Files:  []string{"config.json", "model.safetensors", "sentencepiece.bpe.model", "special_tokens_map.json", "tokenizer.json", "tokenizer_config.json"},
+				SHA256: map[string]string{"model.safetensors": "d9e3e081faff1eefb84019509b2f5558fd74c1a05a2c7db22f74174fcedb5286"}},
+		}
 
 	case "compose.qwen38fn_exl3_q4.yaml":
 		return []modelAsset{{Repo: "alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6", Revision: "e884d3e5e38d53e3b50a59e02d1b7a4cb1e5d75e", Path: "/hf/hub/models--alesha-pro--Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6/snapshots/e884d3e5e38d53e3b50a59e02d1b7a4cb1e5d75e", HubCache: true}}

@@ -5,20 +5,23 @@ services:
             dockerfile: Dockerfile
         container_name: sparktalk-fish-drama3
         environment:
-            DRAMA3_HADAMARD8: "1"
-            HF_HOME: /hf
-            HF_HUB_OFFLINE: "1"
+            HOME: /tmp
             VOICE_LIBRARY_DIR: /opt/fish/user-voices
         gpus: all
-        image: sparktalk-fish-drama3:0.4.0
+        image: sparktalk-fish-drama3:0.5.0
         init: true
-        ipc: host
-        mem_limit: 42g
-        memswap_limit: 42g
-        network_mode: host
+        mem_limit: 32g
+        memswap_limit: 32g
+        network_mode: bridge
+        ports:
+            - ${SPARKTALK_BIND_ADDR:-127.0.0.1}:${SPARKTALK_PORT:-8726}:8726
         pull_policy: never
+        read_only: true
         restart: "no"
+        security_opt:
+            - no-new-privileges:true
+        tmpfs:
+            - /tmp:size=256m
         volumes:
-            - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}:/hf:ro
-            - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/fish-kernels:/root/.cache/sglang
+            - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/hub/models--apiplant--drama-q4:/checkpoint:ro
             - ${SPARKTALK_DATA_DIR:-${HOME}/.local/share/sparktalk}/voices:/opt/fish/user-voices:ro

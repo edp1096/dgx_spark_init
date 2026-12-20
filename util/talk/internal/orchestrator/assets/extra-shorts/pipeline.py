@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 import assets
 import audio_mix
 import authoring
+import fish_runtime
 import music
 import store
 import speech as speech_input
@@ -210,7 +211,7 @@ def select_assets(project, plan, folder, bridge):
 
 def speech_key(text, voice, session_id=None):
     reference = voice_catalog.get_voice(voice["preset"], session_id, voice.get('reference_revision'), allow_history=bool(voice.get('reference_revision')))
-    payload = {"text":text,"preset":voice["preset"],"speed":voice["speed"],"pause":voice["sentence_pause"],"version":2 if voice_catalog.LEGACY_REFERENCES.get(voice["preset"]) == reference["reference_sha256"] else 3}
+    payload = {"model":fish_runtime.MODEL,"text":text,"preset":voice["preset"],"speed":voice["speed"],"pause":voice["sentence_pause"],"version":2 if voice_catalog.LEGACY_REFERENCES.get(voice["preset"]) == reference["reference_sha256"] else 3}
     if speech_input.has_tags(text) or voice.get('instructions'):
         payload["version"] = 4
     if voice.get('instructions'):
@@ -302,6 +303,7 @@ def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage):
                 request["presets"] = presets
             texts = [speech_input.directed_text(scenes[i]["narration"],voice.get("instructions","")) for i in missing]
             raw = bridge("speech", {"session_id":project.session_id,"job_id":folder.name,"texts":texts,"voice":request})
+            fish_runtime.check_model(raw)
             if "presets" not in request:
                 ref = voice_catalog.get_voice(presets[0],project.session_id,request["reference_revision"],allow_history=True)
                 if raw.get("voice_preset") != presets[0] or raw.get("reference_sha256") != ref["reference_sha256"]:
@@ -318,7 +320,7 @@ def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage):
                 prepared["fingerprint"] = speech_key(scenes[index]["narration"].strip(),selected,project.session_id)
                 items[index] = prepared
         reference = voice_catalog.get_voice(voice["preset"], project.session_id, voice.get('reference_revision'), allow_history=bool(voice.get('reference_revision')))
-        speech = {"items":items,"voice":voice,"reference_source":reference.get('reference_source', '음성 참조'),"reference_sha256":reference['reference_sha256'],"reference_revision":reference['revision']}
+        speech = {"model":fish_runtime.MODEL,"items":items,"voice":voice,"reference_source":reference.get('reference_source', '음성 참조'),"reference_sha256":reference['reference_sha256'],"reference_revision":reference['revision']}
         if not missing and current.get("pace_fitted") and current["items"] == items:
             speech["pace_fitted"] = True
         save(folder/"speech.json", speech)
@@ -698,7 +700,7 @@ def produce(job_id, bridge, render_frames):
     sources={"renderer":"https://github.com/heygen-com/hyperframes","template_author":"selected local model","animations":records,"content_sources":quote_script.source_records(project) or plan["sources"],"music":music_record}
     if project.narration_enabled:
         quality["speech"] = coverage
-        sources.update(tts_model="https://huggingface.co/watchpen/drama-3-int4-koen160", voice_reference=speech["reference_source"])
+        sources.update(tts_model=fish_runtime.WEIGHTS, tts_runtime=speech["model"], voice_reference=speech["reference_source"])
     save(folder/"quality.json",quality)
     save(folder/"sources.json",sources)
     if project.preview_only:

@@ -74,6 +74,9 @@ func requestedOriginalImages(s *Server, sessionID string) map[string]bool {
 }
 
 func requestedOriginalImagesInMessages(messages []db.Message) map[string]bool {
+	if source, _ := ratioExample(messages); source != "" {
+		return map[string]bool{source: true}
+	}
 	latest := -1
 	for i := len(messages) - 1; i >= 0; i-- {
 		if messages[i].Role == "user" {

@@ -42,7 +42,7 @@ class Generation(BaseModel):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "backend": backend, "model": "ace-music-v1-flash", "busy": busy}
+    return {"status": "ok", "backend": backend, "runtime": "tensa-int8-pcm24", "model": "ace-music-v1-flash", "busy": busy}
 
 
 @app.get("/v1/runtime/memory")

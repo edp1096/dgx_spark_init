@@ -24,6 +24,8 @@ func TestMusicBundlePreparationIncludesNestedCheckpoints(t *testing.T) {
 
 func TestMusicWorkerIdentityMismatchLeavesActiveServicesAlone(t *testing.T) {
 	for _, body := range []string{
+		`{"status":"ok","backend":"ace-music","model":"ace-music-v1-flash"}`,
+		`{"status":"ok","backend":"ace-music","model":"ace-music-v1-flash","runtime":"different"}`,
 		`{"status":"ok","backend":"ace","busy":false}`,
 		`{"status":"ok","backend":"ace","busy":true}`,
 		`{"status":"ok","backend":"ace-music","model":"different","queued":1}`,
@@ -92,7 +94,7 @@ func TestMusicLeaseRestoresImageAndPreservesLLM(t *testing.T) {
 			container := "sparktalk-music-" + suffix
 			seedAuxiliary(t, dir, container)
 			c.memoryProbe = func() SystemMemory {
-				available := 20.0
+				available := 12.0
 				if _, err := os.Stat(filepath.Join(dir, "sparktalk-qwen-image21")); os.IsNotExist(err) {
 					available = 90
 				}
@@ -132,7 +134,7 @@ func TestMusicCatalogAndAssetsExcludeRetiredBackend(t *testing.T) {
 		t.Fatal("retired compose still packaged")
 	}
 	music, ok := catalog.Component("extra-music-ace")
-	if !ok || music.Model != "ace-music-v1-flash" || music.Name != "ACE Music v1 Flash" || !isManagedMusic(music) {
-		t.Fatal("missing ACE Music v1 Flash service", music)
+	if !ok || music.Model != "ace-music-v1-flash" || music.Name != "Ace Music V1 Flash" || !isManagedMusic(music) {
+		t.Fatal("missing Ace Music V1 Flash service", music)
 	}
 }

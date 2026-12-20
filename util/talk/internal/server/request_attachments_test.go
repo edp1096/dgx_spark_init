@@ -341,3 +341,28 @@ func TestRequestAttachmentsKeepSessionIsolationAndIgnoreFailedOutputs(t *testing
 		t.Fatalf("failed output became available: %v %v", items, err)
 	}
 }
+
+func TestExplicitRetryImageScope(t *testing.T) {
+	id := strings.Repeat("a", 32)
+	a := db.Attachment{ID: id, URL: "/api/images/" + id, MIME: "image/png"}
+	link := "http://192.168.100.61:8585" + a.URL
+	for _, tc := range []struct {
+		role, session, text string
+		ok                  bool
+	}{
+		{"assistant", "local", link + " 프레임만 지워", true},
+		{"assistant", "local", a.URL, true},
+		{"assistant", "local", "이전 그림 보여줘", false},
+		{"assistant", "local", link + "7", false},
+		{"assistant", "other", link, false},
+		{"user", "local", link, false},
+		{"assistant", "local", "https://example.org" + a.URL, false},
+	} {
+		msgs := []db.Message{{SessionID: tc.session, Role: tc.role, Variants: []db.ResponseVariant{{Attachments: []db.Attachment{a}}}}, {SessionID: "local", Role: "user", Content: tc.text}}
+		ctx := withRequestAttachments(context.Background(), "local", msgs)
+		got, err := (&Server{}).sessionImageAttachmentsForContext(ctx, "local")
+		if err != nil || (got[id].ID == id) != tc.ok || (linkedImagePrompt(ctx, "local") != "") != tc.ok {
+			t.Errorf("%+v: %v %v", tc, got, err)
+		}
+	}
+}

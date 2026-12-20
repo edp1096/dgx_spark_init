@@ -45,7 +45,7 @@ func TestQwenTensorFoldUpgradePreservesDeploymentAndSelection(t *testing.T) {
 		t.Fatal("retired 4bit deployment returned")
 	}
 	cfg.Normalize()
-	if cfg.Runtime.BuiltinRevision != 56 {
+	if cfg.Runtime.BuiltinRevision != 57 {
 		t.Fatal("migration did not settle")
 	}
 }

@@ -117,3 +117,12 @@ test('repetition retry rolls back only the failed generation during live or resu
   assert.equal(message.tool_trace.length, 1);
   assert.equal(message.tool_trace[0].result, '검색 내용');
 });
+
+test('assistant avatar event does not become reply text', async () => {
+  let avatar, text = '';
+  await consumeSSE(response('event: assistant_avatar\ndata: {"session_id":"one","url":"/api/images/abc"}\n\nevent: done\ndata: {}\n\n'), {
+    assistantAvatar: data => { avatar = data; }, delta: delta => {text += delta;},
+  });
+  assert.equal(avatar.url, '/api/images/abc');
+  assert.equal(text, '');
+});

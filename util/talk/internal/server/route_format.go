@@ -65,8 +65,8 @@ var routeFormatPatterns = []struct {
 	{"hwpx", regexp.MustCompile(`\bhwpx\b`)},
 	{"hwp", regexp.MustCompile(`\bhwp\b|한글\s*(?:파일|문서|포맷|형식)|한컴(?:\s*오피스|\s*한글)?|아래아\s*한글`)},
 	{"docx", regexp.MustCompile(`\b(?:microsoft\s+|ms\s+)?(?:docx|doc|word)\b|(?:ms\s+|마이크로소프트\s+)?워드`)},
-	{"pptx", regexp.MustCompile(`\b(?:microsoft\s+|ms\s+)?(?:pptx|ppt|powerpoint|power\s*point|presentations?|slides?)\b|(?:ms\s+|마이크로소프트\s+)?(?:파워포인트|프레젠테이션|슬라이드|피피티)`)},
-	{"xlsx", regexp.MustCompile(`\b(?:microsoft\s+|ms\s+)?(?:xlsx|xls|excel|spreadsheets?|workbooks?)\b|(?:ms\s+|마이크로소프트\s+|구글\s+|google\s+)?(?:엑셀|엑스엘|스프레드시트)`)},
+	{"pptx", regexp.MustCompile(`\b(?:microsoft\s+|ms\s+)?(?:pptx|ppt|powerpoint|power\s*point|presentations?|slides?)\b|(?:ms\s+|마이크로소프트\s+)?(?:파워포인트|프레젠테이션|슬라이드|피피티|발표\s*자료)`)},
+	{"xlsx", regexp.MustCompile(`\b(?:microsoft\s+|ms\s+)?(?:xlsx|xls|excel|spreadsheets?|workbooks?)\b|(?:ms\s+|마이크로소프트\s+|구글\s+|google\s+)?(?:엑셀|엑스엘|스프레드시트|표\s*계산)`)},
 	{"pdf", regexp.MustCompile(`\b(?:adobe\s+)?pdfs?\b|피디에프`)},
 }
 
@@ -108,9 +108,9 @@ var (
 
 	routeFormatCreationIntent = regexp.MustCompile(`만들|생성|작성|제작|정리|저장|출력|내보내|써\s*(?:줘|주세요|라)|\b(?:create|make|generate|write|produce|build|prepare|draft|put(?:\s+together)?|organi[sz]e|arrange|compile|save|format|want|need|would\s+like|i'd\s+like|give\s+me|provide)\b`)
 
-	routeFormatKoreanOutputSuffix = regexp.MustCompile(`^\s*(?:(?:파일|문서|형식|포맷|양식|버전)\s*)?(?:로|으로)`)
+	routeFormatKoreanOutputSuffix = regexp.MustCompile(`^\s*(?:(?:파일|문서|보고서|서식|형식|포맷|양식|버전)\s*)?(?:로|으로)`)
 
-	routeFormatKoreanObjectCreation = regexp.MustCompile(`^\s*(?:(?:파일|문서|보고서|리포트|자료|요약본|요약|양식|표|결과물|산출물|버전)\s*)?(?:을|를)?\s*(?:만들|생성|작성|제작|저장|써\s*(?:줘|주세요|라))`)
+	routeFormatKoreanObjectCreation = regexp.MustCompile(`^\s*(?:(?:파일|문서|보고서|리포트|자료|요약본|요약|양식|서식|표|결과물|산출물|버전)\s*)?(?:(?:이|가)\s*필요해[.!? ]|(?:을|를)?\s*(?:만들|생성|작성|제작|저장|써\s*(?:줘|주세요|라)))`)
 
 	routeFormatEnglishDirectOutput = regexp.MustCompile(`(?:\b(?:i|we)\s+)?\b(?:create|make|generate|write|produce|build|prepare|draft|put(?:\s+together)?|give|want|need|would\s+like|i'd\s+like|provide|request)\s+(?:(?:me|us|a|an|the|some|one|single|new|full|complete|short|brief|simple|detailed|clean|professional|polished|final|proper|separate|standalone|well[- ]formatted)\s+){0,6}$`)
 

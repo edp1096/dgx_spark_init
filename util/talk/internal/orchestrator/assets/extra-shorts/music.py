@@ -59,16 +59,25 @@ def validate_music(path, duration):
     """Measure both channels across the actual video interval, including the final partial window."""
     frames = round(duration * RATE)
     with wave.open(str(path)) as audio:
-        if (audio.getframerate(), audio.getnchannels(), audio.getsampwidth()) != (RATE, 2, 2):
-            raise ValueError("음악 WAV는 48 kHz 스테레오 PCM16이어야 합니다")
+        width = audio.getsampwidth()
+        if (audio.getframerate(), audio.getnchannels()) != (RATE, 2) or width not in (2, 3):
+            raise ValueError("음악 WAV는 48 kHz 스테레오 PCM16 또는 PCM24여야 합니다")
         count = audio.getnframes()
         pcm = audio.readframes(count)
-    if len(pcm) != count * 4 or count < frames:
-        raise ValueError(f"생성 음악 길이가 부족합니다. {len(pcm) / (4 * RATE):.3f}초 / {duration:.3f}초")
+    frame_bytes = 2 * width
+    if len(pcm) != count * frame_bytes or count < frames:
+        raise ValueError(f"생성 음악 길이가 부족합니다. {len(pcm) / (frame_bytes * RATE):.3f}초 / {duration:.3f}초")
     # Prefer the real musical ending for fractional timelines and longer retries.
     # An early natural decay may leave excess silence there. In that case check
     # the opening excerpt instead. Both choices are continuous, unpadded audio.
-    source = np.frombuffer(pcm, dtype="<i2").reshape(-1, 2)
+    if width == 3:
+        # A signed high word and an unsigned low byte preserve all 24 bits.
+        packed = np.frombuffer(pcm, dtype=[("low", "u1"), ("high", "<i2")])
+        samples = packed["high"].astype(np.float32)
+        samples += packed["low"].astype(np.float32) / 256
+    else:
+        samples = np.frombuffer(pcm, dtype="<i2")
+    source = samples.reshape(-1, 2)
     start = count - frames
     if start:
         try:
@@ -158,13 +167,22 @@ def _finish(raw, folder, duration, quality):
     filters = (f"atrim=start_sample={start}:end_sample={start + frames},asetpts=PTS-STARTPTS,"
                f"{normalize},afade=t=in:d={fade_in},"
                f"afade=t=out:st={duration-fade_out}:d={fade_out},atrim=end_sample={frames}")
+    with wave.open(str(raw)) as master:
+        width = master.getsampwidth()
+    fmt = "s24le" if width == 3 else "s16le"
     output = folder / "music-mix.tmp.wav"
     try:
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw), "-af", filters,
-                        "-ar", str(RATE), "-ac", "2", "-c:a", "pcm_s16le", str(output)], check=True)
-        with wave.open(str(output)) as audio:
-            if audio.getnframes() != frames:
-                raise ValueError("후처리한 음악 길이가 영상과 일치하지 않습니다")
+        # FFmpeg's PCM24 WAV uses WAVE_FORMAT_EXTENSIBLE, unsupported by Python 3.11 wave.
+        # Write the raw mix with a conventional PCM header, preserving the master depth.
+        mixed = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(raw), "-af", filters,
+                                         "-ar", str(RATE), "-ac", "2", "-f", fmt, "pipe:1"])
+        if len(mixed) != frames * 2 * width:
+            raise ValueError("후처리한 음악 길이가 영상과 일치하지 않습니다")
+        with wave.open(str(output), "wb") as audio:
+            audio.setnchannels(2)
+            audio.setsampwidth(width)
+            audio.setframerate(RATE)
+            audio.writeframes(mixed)
         final_quality = validate_music(output, duration)
         output.replace(folder / "bgm.wav")
     finally:

@@ -1,0 +1,191 @@
+--- a/audio_decoder.py
++++ b/audio_decoder.py
+@@ -150,6 +150,8 @@
+         context_length: int,
+         device: torch.device,
+     ) -> str | None:
++        if getattr(self, "hadamard8", False):
++            return "Hadamard8 uses rotated int8 tower projections"
+         if self.tp_size > 1:
+             # The fused kernels add each rank's partial sums into the residual unreduced.
+             return (
+@@ -198,6 +200,8 @@
+ 
+     def enable_head_sampling(self, device: torch.device) -> str | None:
+         """Fuse the codebook heads with candidate ranking; returns why not, if not."""
++        if getattr(self, "hadamard8", False):
++            return "Hadamard8 uses rotated int8 codebook heads"
+         if self.sampler is None or self.reference_sampling_fallback is not None:
+             return "the codebook heads do not sample with the Triton kernels"
+         else:
+--- a/weights.py
++++ b/weights.py
+@@ -12,6 +12,8 @@
+ from typing import Literal
+ 
+ import torch
++
++from sglang_omni.models.fishaudio_drama3 import hadamard8
+ 
+ from sglang_omni.models.fishaudio_drama3.audio_decoder import (
+     AudioDecoder,
+@@ -135,6 +137,13 @@
+     tp_size = decoder.tp_size
+     parameters = dict(decoder.named_parameters())
+     expected = expected_parameter_shards(decoder)
++    scales = {}
++    for name, module in decoder.named_modules():
++        if isinstance(module, hadamard8.Hadamard8Linear):
++            key = name + ".weight"
++            parameters[key], scales[key] = hadamard8.양자화칸(module)
++            for part in (("gate", "up") if key.endswith(GATE_UP_SUFFIX) else ("whole",)):
++                expected.add(ParameterShard(parameter_name=key, shard_name=part))
+     loaded: set[ParameterShard] = set()
+     for checkpoint_name, tensor in weights:
+         shard = parameter_shard(checkpoint_name)
+@@ -204,7 +213,15 @@
+         else:
+             value = tensor
+         with torch.no_grad():
+-            target.copy_(value)
++            if shard.parameter_name in scales:
++                scale = scales[shard.parameter_name]
++                if shard.shard_name == "gate":
++                    scale = scale[:half_rows]
++                elif shard.shard_name == "up":
++                    scale = scale[half_rows:]
++                hadamard8.줄채우기(target, scale, value)
++            else:
++                target.copy_(value)
+         loaded.add(shard)
+     missing = expected - loaded
+     if missing:
+--- a/sglang_model.py
++++ b/sglang_model.py
+@@ -10,6 +10,7 @@
+ 
+ from __future__ import annotations
+ 
++import contextlib
+ import dataclasses
+ from collections.abc import Iterable, Iterator
+ 
+@@ -32,6 +33,7 @@
+ from sglang.srt.runtime_context import get_parallel
+ from torch import nn
+ 
++from sglang_omni.models.fishaudio_drama3 import hadamard8
+ from sglang_omni.models.fishaudio_drama3.audio_decoder import AudioDecoder
+ from sglang_omni.models.fishaudio_drama3.first_frame_graphs import (
+     Drama3FirstFrameGraphs,
+@@ -70,6 +72,13 @@
+ 
+ class Drama3Backbone(Qwen3_5MoeForCausalLM):
+     tower_prefill: Drama3TowerPrefill | None = None
++
++    def _build_embed_tokens(self, config):
++        if hadamard8.켜짐():
++            return hadamard8.Hadamard8Embedding(
++                config.vocab_size, config.hidden_size, torch.get_default_dtype(), torch.get_default_device()
++            )
++        return super()._build_embed_tokens(config)
+ 
+     def forward(
+         self,
+@@ -164,20 +173,26 @@
+         else:
+             pass
+         self.config = config
++        self.hadamard8 = hadamard8.켜짐()
++        if self.hadamard8 and get_parallel().tp_size != 1:
++            raise ValueError("Drama3 Hadamard8 is TP1-only")
++        device = torch.get_default_device()
+         self.model = Drama3Backbone(
+             text_config, quant_config=quant_config, prefix=add_prefix("model", prefix)
+         )
+-        self.audio_decoder = AudioDecoder(
+-            config, tp_rank=get_parallel().tp_rank, tp_size=get_parallel().tp_size
+-        )
++        with torch.device("cpu") if self.hadamard8 else contextlib.nullcontext():
++            self.audio_decoder = AudioDecoder(
++                config, tp_rank=get_parallel().tp_rank, tp_size=get_parallel().tp_size
++            )
+         tower_self_attention = self.audio_decoder.shared_layers[0].self_attn
+-        self.lm_head = ParallelLMHead(
+-            int(self.audio_decoder.main_token_candidate_ids.shape[0]),
+-            text_config.hidden_size,
+-            padding_size=1,
+-            quant_config=quant_config,
+-            prefix=add_prefix("lm_head", prefix),
+-        )
++        with torch.device("meta") if self.hadamard8 else contextlib.nullcontext():
++            self.lm_head = ParallelLMHead(
++                int(self.audio_decoder.main_token_candidate_ids.shape[0]),
++                text_config.hidden_size,
++                padding_size=1,
++                quant_config=quant_config,
++                prefix=add_prefix("lm_head", prefix),
++            )
+         self.logits_processor = LogitsProcessor(text_config)
+         self.tower_attention = nn.ModuleList(
+             RadixAttention(
+@@ -190,6 +205,8 @@
+             )
+             for tower_index in range(tower_layer_count)
+         )
++        if self.hadamard8:
++            hadamard8.갈아끼우기(self, device)
+         self.step_exchange = StepExchange()
+         # The engine builder allocates these once the request pool is sized.
+         self.decode_buffers: Drama3DecodeBuffers | None = None
+@@ -388,7 +405,9 @@
+         # Streams the backbone tensors so the checkpoint is never held whole.
+         def backbone_weights() -> Iterator[tuple[str, torch.Tensor]]:
+             for checkpoint_name, tensor in weights:
+-                if checkpoint_part(checkpoint_name) == "audio_decoder":
++                if self.hadamard8 and checkpoint_name == BACKBONE_CHECKPOINT_PREFIX + "embed_tokens.weight":
++                    hadamard8.임베딩채우기(self.model.embed_tokens, tensor)
++                elif checkpoint_part(checkpoint_name) == "audio_decoder":
+                     decoder_weights.append((checkpoint_name, tensor))
+                 elif checkpoint_name == LM_HEAD_CHECKPOINT_NAME:
+                     lm_head_weights.append(tensor)
+@@ -429,8 +448,10 @@
+             )
+         else:
+             pass
+-        self.lm_head.weight_loader(
+-            self.lm_head.weight,
+-            loaded_lm_head.index_select(0, candidate_ids),
+-        )
++        selected = loaded_lm_head.index_select(0, candidate_ids)
++        if self.hadamard8:
++            weight, scale = hadamard8.양자화칸(self.lm_head)
++            hadamard8.줄채우기(weight, scale, selected)
++        else:
++            self.lm_head.weight_loader(self.lm_head.weight, selected)
+         load_audio_decoder_weights(self.audio_decoder, decoder_weights)
+--- a/sampling_kernels.py
++++ b/sampling_kernels.py
+@@ -2,6 +2,7 @@
+ from __future__ import annotations
+ 
+ import dataclasses
++import os
+ 
+ import torch
+ 
+@@ -341,7 +342,13 @@
+         return "Triton is not installed"
+     elif device.type != "cuda" or not current_platform.is_cuda():
+         return f"device {device} is not a CUDA device of the CUDA platform"
+-    elif (gpu_reason := untested_gpu_reason(device)) is not None:
++    # GB10 trial: allow only standalone semantic and acoustic sampling.
++    # Keep the shared gate closed for tower and fused dense head kernels.
++    elif (gpu_reason := untested_gpu_reason(device)) is not None and not (
++        os.getenv("DRAMA3_SM121_SAMPLING") == "1"
++        and (codebook_size, candidate_count) == (4096, 4097)
++        and torch.cuda.get_device_capability(device) == (12, 1)
++    ):
+         return gpu_reason
+     elif not SELECTED_CANDIDATES <= codebook_size <= MAX_BLOCK_WIDTH:
+         return (

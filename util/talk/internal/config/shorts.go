@@ -12,8 +12,28 @@ func (c *Config) ensureShortsSupport() {
 		found := false
 		for i, component := range c.Runtime.Catalog.Components {
 			found = found || component.ID == id
-			if id == "extra-fish" && component.ID == id && component.ComposeAsset == "compose.extra-fish.yaml" && component.Role == "tool" {
-				c.Runtime.Catalog.Components[i].Role = "tts"
+			if id == "extra-music-ace" && component.ID == id && component.MemoryGiB == 24 {
+				if stock, ok := defaults.Component(id); ok && component.Host == stock.Host &&
+					component.Controller == stock.Controller && component.ComposeAsset == stock.ComposeAsset &&
+					component.Endpoint == stock.Endpoint && component.Container == stock.Container && component.Model == stock.Model {
+					c.Runtime.Catalog.Components[i].MemoryGiB = stock.MemoryGiB
+				}
+			}
+			if id == "extra-fish" && component.ID == id && component.Controller == "compose" && component.ComposeAsset == "compose.extra-fish.yaml" {
+				fish := &c.Runtime.Catalog.Components[i]
+				if fish.Role == "tool" {
+					fish.Role = "tts"
+				}
+				// Only migrate the old bundled checkpoint, preserving user overrides.
+				if stock, ok := defaults.Component(id); ok && fish.Model == "drama-3-int4-koen160" {
+					fish.Model = stock.Model
+					if fish.Name == "Fish Drama3 KoEn160" {
+						fish.Name = stock.Name
+					}
+					if fish.MemoryGiB == 40 {
+						fish.MemoryGiB = stock.MemoryGiB
+					}
+				}
 			}
 		}
 		if !found {

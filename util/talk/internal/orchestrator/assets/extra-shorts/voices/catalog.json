@@ -21,19 +21,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "sohee-existing.json",
       "preview_file": "voices/previews/sohee.wav",
-      "preview_sha256": "e2873a48c607ceb5977f5eb7a74888d92481e113245718e7889f9e4639528a84",
+      "preview_sha256": "323ad95f744f99ba21b3dcad29c2aec5c2182f0221e15d323b24f8a6c8a91d32",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 7.5,
+      "preview_duration_seconds": 7.2,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "29375bb2e1002c1c82c4d7ac931e5375df77bc849261fe3d867866297b76acda",
+      "preview_raw_sha256": "ec4c11ac4475a3a89ebfbfad692d04f8fe8ffe052617ae3928af6cb7de2167c4",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "uncle_fu",
@@ -54,19 +55,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "uncle_fu-existing.json",
       "preview_file": "voices/previews/uncle_fu.wav",
-      "preview_sha256": "95bcf03b22f6618bb5f715d1e738bf08b460a2e67fca9668cf473dd8b0f909f4",
+      "preview_sha256": "4612e6769d56ab6d24b9825419152ec56ffdb1ac0590072d68abb8f7323d63ce",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 9.939591836734694,
+      "preview_duration_seconds": 9.96,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "68832545d24b566074e06de911d1db7d7e81205d776130786410235ed3d2fb6c",
+      "preview_raw_sha256": "12326c7d3ecdb02f846298a023de64e4a92d26a873bb667f9d05e28bc418f9c2",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "vivian",
@@ -87,19 +89,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "vivian-long-137.json",
       "preview_file": "voices/previews/vivian.wav",
-      "preview_sha256": "00677931cad477282702d1444b6f997324230cb6e7d0431b881fa35af06a02e8",
+      "preview_sha256": "a35a9777d3e6863df8309d12efdee510596275f2ca9bcc96ce40245a94456a04",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 6.635147392290249,
+      "preview_duration_seconds": 6.64,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "2319a7113db0595ad62f0258a3b2c2069e8b538e02f4458a493de5e52383c847",
+      "preview_raw_sha256": "32c1e0b4db251a05cf13e91bfcad8f14f23041f6b3a2922d641ddac04c31076f",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "serena",
@@ -120,19 +123,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "serena-long-42.json",
       "preview_file": "voices/previews/serena.wav",
-      "preview_sha256": "890a3d21481cb5d3a76139a49db0a36c58d803d28b4131daefa6f6a910f1cac0",
+      "preview_sha256": "746f1e6f37620ed68e40dbe9acb61c97c128ee72bee12b160820ed31a2d634ed",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 6.96,
+      "preview_duration_seconds": 7.36,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "3a830bcd1f308ef8a3f65c82cc35ce23efb9d95aa8068b3b9ff319c1fa6eca37",
+      "preview_raw_sha256": "a6544b1a30939806c7cf66b26f9de20760240b34c04d93309e3a4dbc149a10f4",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "dylan",
@@ -153,19 +157,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "dylan-long-42.json",
       "preview_file": "voices/previews/dylan.wav",
-      "preview_sha256": "2576ee1c3388927802d1e80eee5ff3205dead0233f5d2a19a3f10842dd10c396",
+      "preview_sha256": "ebc2f1e9915b03a8e9ff697996bd90038986e19ed155a7e049249189fbc2909f",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 8.217233560090703,
+      "preview_duration_seconds": 7.2857,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "0fe4ca040faf1b100c87710a21cd988f6efd2c6aa3eb9190e62811ccc948560a",
+      "preview_raw_sha256": "d161c95ae5830267ba599e2539e7957f5ec35cd86ba6c0dda1f17283a2b67114",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "eric",
@@ -186,19 +191,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "eric-long-42.json",
       "preview_file": "voices/previews/eric.wav",
-      "preview_sha256": "88a07c07576d92c98423f16d9c19184dd1a750f999fab9cb3e4becc64f9926f1",
+      "preview_sha256": "bc68089869111af342256b0d2cbbb0c1f16662c76732f680fcd9a538331c8806",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 5.96,
+      "preview_duration_seconds": 6.52,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "23e92034002e6900a747d8f0c01ed6688305721b08e4e01b9c6cebdce6c5e7e8",
+      "preview_raw_sha256": "11edcf6cc311f02ef88898cefcffcc3216e8632205115e544ea6a3e5b82dcde0",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "ryan",
@@ -219,19 +225,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "ryan-long-42.json",
       "preview_file": "voices/previews/ryan.wav",
-      "preview_sha256": "6c4846d281b93712cd1e4f877c48fcd545741d4f9564ef8b1e82ebc3b65d4ed2",
+      "preview_sha256": "d7c2a4d5e5136166a22b703893eac129c981cf4ef6ea1b660de079e0df4b2b5c",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 6.06843537414966,
+      "preview_duration_seconds": 6.4958,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "9b72a8350450944b0399a3e9a9474d47c872f5d3663f2e9090aefac02ea2ea54",
+      "preview_raw_sha256": "a8a23e725c9a47c021f05865b3a5e1e6dbad9fa3a36880f05c1ba253bdbd7d56",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "aiden",
@@ -252,19 +259,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "aiden-long-137.json",
       "preview_file": "voices/previews/aiden.wav",
-      "preview_sha256": "efa2937b5e6ec294a2b68558f7b976433f8896a4227161508fcd5db05e23b079",
+      "preview_sha256": "653b8ebd99e3feee9676f04486cd1384e23aabcd813aa69744ee39ce541fa1ad",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 6.21718820861678,
+      "preview_duration_seconds": 7.0531,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "0bea66d79859c78535a704ab7778ebe44c1eea4ee9d04977be2c1bdef08052ef",
+      "preview_raw_sha256": "7ff893c841afdcfe6c615f270da564c163d273d80c22ee035b3362d4a4cfc25e",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     },
     {
       "id": "ono_anna",
@@ -285,19 +293,20 @@
       "reference_source": "Synthetic Qwen3-TTS 0.6B CustomVoice Q8",
       "selected_candidate": "ono_anna-42.json",
       "preview_file": "voices/previews/ono_anna.wav",
-      "preview_sha256": "3bf993b89081ffc90df899965c05de195024345a7ad539668c438bb1a24c6327",
+      "preview_sha256": "bdb3b5985064a897ab8525be43b9a1b363d8d951d4515cb5c5ab942233b18170",
       "preview_text": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-      "preview_duration_seconds": 7.6,
+      "preview_duration_seconds": 8.2837,
       "preview_asr": {
-        "character_error_rate": 0,
         "expected": "이 목소리로 영상의 이야기를 전해 드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해 보세요.",
-        "passed": true,
-        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요."
+        "transcript": "이 목소리로 영상의 이야기를 전해드립니다. 오늘도 작은 발견과 함께 기분 좋은 하루를 시작해보세요.",
+        "character_error_rate": 0.0,
+        "passed": true
       },
       "validated_korean": true,
-      "preview_raw_sha256": "63e5666d0426984484a7761f274d6e476b48eb4284e158eeae0eb306d2c6dd8a",
+      "preview_raw_sha256": "6c294fbfd59f63681f164715afe539d0658a3b9679376da333e3c3e09990d986",
       "preview_normalized": true,
-      "preview_loudness_target_lufs": -18
+      "preview_loudness_target_lufs": -18,
+      "preview_model": "drama-rs-q4"
     }
   ]
 }

@@ -23,6 +23,9 @@ func (s *Server) registerAttachmentReader(registry *completionToolRegistry, sess
 		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 			return registeredToolResult{}, err
 		}
+		if id := linkedImageID(args.ID); id != "" {
+			args.ID = id
+		}
 		if args.Offset < 0 {
 			return registeredToolResult{}, fmt.Errorf("offset must be nonnegative")
 		}

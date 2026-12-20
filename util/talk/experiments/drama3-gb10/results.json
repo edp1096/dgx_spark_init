@@ -1,0 +1,167 @@
+{
+  "base": {
+    "ready_s": 128.88,
+    "peak_delta_gib": 30.4,
+    "swap_increase_gib": 0.0,
+    "short": {
+      "elapsed_s": 3.78,
+      "duration_s": 5.32,
+      "rtf": 0.7105,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "c7deca2c34a87c1cd532b5b0b27c46ad9006af1f9258f68bff6891005bc40c8a",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.805
+    },
+    "long": {
+      "elapsed_s": 31.95,
+      "duration_s": 53.9,
+      "rtf": 0.5928,
+      "segments": 10,
+      "retries": 0,
+      "wav_sha256": "45e74976ae618a90d9a940527d88159bbe54c3acccfa65da835501cf69449f4a",
+      "normalized_cer": 0.0619,
+      "reference_cosine": 0.8368
+    },
+    "short2": {
+      "elapsed_s": 3.51,
+      "duration_s": 5.44,
+      "rtf": 0.6452,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "90fc566d30ef8e05895d9c7e80a3ab01491620c49e8f268424bc131a6646a382",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.7626
+    },
+    "long2": {
+      "elapsed_s": 31.9,
+      "duration_s": 54.2,
+      "rtf": 0.5886,
+      "segments": 10,
+      "retries": 0,
+      "wav_sha256": "8300c4191c91d33acb06c51eff4746952c13cae679919c87b1c0b636d749dc22",
+      "normalized_cer": 0.0756,
+      "reference_cosine": 0.852
+    },
+    "reference": {
+      "elapsed_s": 4.52,
+      "duration_s": 6.16,
+      "rtf": 0.7338,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "c4b6e263e012f1b067cd907a26706d46336365f78f01c1d027532f72e4c5c71e",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.724
+    }
+  },
+  "omni2": {
+    "ready_s": 126.23,
+    "peak_delta_gib": 29.99,
+    "swap_increase_gib": 0.0,
+    "short": {
+      "elapsed_s": 8.28,
+      "duration_s": 5.16,
+      "rtf": 1.6047,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "062e2e3e9dcbfc165009a525f978fe645c2df0a562501b53db4108cedc8bbfd2",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.779
+    },
+    "long": {
+      "elapsed_s": 36.67,
+      "duration_s": 56.21,
+      "rtf": 0.6524,
+      "segments": 10,
+      "retries": 0,
+      "wav_sha256": "e4533ec0c4cf23322dd727b02aec32d372deff7c5fb313e9151f19aa6ceb4517",
+      "normalized_cer": 0.0378,
+      "reference_cosine": 0.8441
+    },
+    "short2": {
+      "elapsed_s": 4.02,
+      "duration_s": 5.6,
+      "rtf": 0.7179,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "b48ec9f85daf2544b90f89068b75c41daa7f6ad9bf914e914f3b06b7b143167d",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.7561
+    },
+    "long2": {
+      "elapsed_s": 36.68,
+      "duration_s": 55.85,
+      "rtf": 0.6568,
+      "segments": 10,
+      "retries": 0,
+      "wav_sha256": "c87eaf4a298e52d71463c60a3b9587fa3a03aa341aed6239c8f26886077b53ce",
+      "normalized_cer": 0.0722,
+      "reference_cosine": 0.8521
+    },
+    "reference": {
+      "elapsed_s": 7.03,
+      "duration_s": 8.02,
+      "rtf": 0.8766,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "f21c18d5872dd58dda1e0dc82b9bc4b577b139e64626f93fc13fdc3908fa8b39",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.8497
+    }
+  },
+  "rust-batch": {
+    "ready_s": 11.64,
+    "peak_delta_gib": 22.42,
+    "swap_increase_gib": 0.0,
+    "short": {
+      "elapsed_s": 4.28,
+      "duration_s": 5.4,
+      "rtf": 0.7926,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "908bdd5987d88a9bbe92b305b4ef964c83dcfb1511c8dbb8996e59afb693fd13",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.799
+    },
+    "long": {
+      "elapsed_s": 32.95,
+      "duration_s": 55.34,
+      "rtf": 0.5954,
+      "segments": 10,
+      "retries": 0,
+      "wav_sha256": "94a3bb0db14ffbc2dd937c55f12d5b79a8da4ec7ae267193b9fea030c6a4fd86",
+      "normalized_cer": 0.0412,
+      "reference_cosine": 0.8604
+    },
+    "short2": {
+      "elapsed_s": 3.77,
+      "duration_s": 5.4,
+      "rtf": 0.6981,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "908bdd5987d88a9bbe92b305b4ef964c83dcfb1511c8dbb8996e59afb693fd13",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.799
+    },
+    "long2": {
+      "elapsed_s": 32.93,
+      "duration_s": 55.34,
+      "rtf": 0.595,
+      "segments": 10,
+      "retries": 0,
+      "wav_sha256": "94a3bb0db14ffbc2dd937c55f12d5b79a8da4ec7ae267193b9fea030c6a4fd86",
+      "normalized_cer": 0.0412,
+      "reference_cosine": 0.8604
+    },
+    "reference": {
+      "elapsed_s": 5.78,
+      "duration_s": 9.16,
+      "rtf": 0.631,
+      "segments": 2,
+      "retries": 0,
+      "wav_sha256": "419c64611b7988c4d1c509cb312824343bb5e347710a6f1fc1ac8e573c0b8d1b",
+      "normalized_cer": 0.0,
+      "reference_cosine": 0.8425
+    }
+  }
+}

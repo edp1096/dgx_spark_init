@@ -41,3 +41,38 @@ func TestConstrainedSetsExcludeSharedAudioAfterReload(t *testing.T) {
 		t.Fatal("normalization is not idempotent", b.DisabledSupport)
 	}
 }
+
+func TestManagedFishQ4Migration(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		model      string
+		budget     float64
+		wantName   string
+		wantModel  string
+		wantBudget float64
+	}{
+		{"Fish Drama3 KoEn160", "drama-3-int4-koen160", 40, "Fish Drama3 Rust Q4", "drama-rs-q4", 28},
+		{"Custom", "drama-3-int4-koen160", 36, "Custom", "drama-rs-q4", 36},
+		{"My Fish", "custom-model", 40, "My Fish", "custom-model", 40},
+		{"My Q4", "drama-rs-q4", 40, "My Q4", "drama-rs-q4", 40},
+	} {
+		cat, err := orchestrator.LoadCatalog()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range cat.Components {
+			x := &cat.Components[i]
+			if x.ID == "extra-fish" {
+				x.Name, x.Model, x.MemoryGiB = tc.name, tc.model, tc.budget
+			}
+		}
+		c := Config{Runtime: RuntimeConfig{Mode: "managed", Catalog: &cat, BuiltinRevision: 56}}
+		for range 2 {
+			c.Normalize()
+			x, ok := c.Runtime.Catalog.Component("extra-fish")
+			if !ok || x.Name != tc.wantName || x.Model != tc.wantModel || x.MemoryGiB != tc.wantBudget {
+				t.Fatalf("migration %+v got %+v", tc, x)
+			}
+		}
+	}
+}

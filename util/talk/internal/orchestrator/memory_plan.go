@@ -112,7 +112,7 @@ func (p *memoryPlan) addCUDAStart(x Component) {
 	}
 	p.embeddingOnly = (!p.RequiresCUDAStart || p.embeddingOnly) &&
 		x.ComposeAsset == "compose.extra-embedding.yaml" && x.Model == "google/embeddinggemma-2" &&
-		x.Controller == "compose" && x.startupMemoryGiB() <= 4 && x.MemoryGiB <= 4
+		x.Controller == "compose" && x.startupMemoryGiB() <= 6 && x.MemoryGiB <= 6
 	p.RequiresCUDAStart = true
 }
 

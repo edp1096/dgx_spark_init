@@ -203,11 +203,20 @@ type ExtraConfig struct {
 	CollectorEndpoint string `yaml:"collector_endpoint" json:"collector_endpoint"`
 }
 
+// X and Y are fractions of the horizontal and vertical overflow.
+type AvatarCrop struct {
+	Fit  bool    `yaml:"fit,omitempty" json:"fit"`
+	Zoom float64 `yaml:"zoom" json:"zoom"`
+	X    float64 `yaml:"x" json:"x"`
+	Y    float64 `yaml:"y" json:"y"`
+}
 type AppearanceConfig struct {
-	UserName        string `yaml:"user_name" json:"user_name"`
-	AssistantAvatar string `yaml:"assistant_avatar" json:"assistant_avatar"`
-	UserAvatar      string `yaml:"user_avatar" json:"user_avatar"`
-	Theme           string `yaml:"theme" json:"theme"`
+	AssistantCrop   AvatarCrop `yaml:"assistant_crop" json:"assistant_crop"`
+	UserCrop        AvatarCrop `yaml:"user_crop" json:"user_crop"`
+	UserName        string     `yaml:"user_name" json:"user_name"`
+	AssistantAvatar string     `yaml:"assistant_avatar" json:"assistant_avatar"`
+	UserAvatar      string     `yaml:"user_avatar" json:"user_avatar"`
+	Theme           string     `yaml:"theme" json:"theme"`
 }
 
 type PublicConfig struct {
@@ -748,4 +757,20 @@ func (m ModelConfig) VideoInputMode() string {
 
 func (m ModelConfig) TensorFoldDeepSeekVideo() bool {
 	return m.ModelType == "deepseek-v4" && m.DefaultModel == "DeepSeek-V4.1-Flash-TF"
+}
+
+// SaveAvatar persists a single appearance change without normalizing
+// or mutating shared maps in the active runtime configuration.
+func SaveAvatar(path string, cfg Config, url string, user bool) error {
+	if path == "" || !strings.HasPrefix(url, "/api/images/") || normalizeAvatar(url, "") != url {
+		return errors.New("invalid avatar")
+	}
+	if user {
+		cfg.Appearance.UserAvatar = url
+		cfg.Appearance.UserCrop = DefaultAvatarCrop()
+	} else {
+		cfg.Appearance.AssistantAvatar = url
+		cfg.Appearance.AssistantCrop = DefaultAvatarCrop()
+	}
+	return saveNormalized(path, cfg)
 }

@@ -21,8 +21,8 @@ const managedAuxiliaryCUDAFreeGiB = 10.0
 
 func managedColdCUDAFreeGiB(x Component) float64 {
 	if x.ComposeAsset == "compose.extra-fish.yaml" {
-		// Fish starts three Python/CUDA workers. Keep bootstrap pages beyond
-		// their imports; the previous 10 GiB allowance did not protect chat-prefilled GB10.
+		// Keep the GB10 bootstrap floor separate from the Fish serving budget.
+		// Lower it only after measuring cold CUDA startup alongside a prefilled LLM.
 		return 16
 	}
 	if isManagedTTS(x) {
@@ -382,6 +382,13 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 			return fail(err)
 		}
 		running := c.componentRunning(ctx, x)
+		remoteEmbedding := x.ServiceRole() == "embedding" && !c.local(x)
+		if remoteEmbedding && !running {
+			if err := c.checkEmbeddingMemory(ctx, x, normalizedMemoryReserve(reserve)); err != nil {
+				return fail(err)
+			}
+			break
+		}
 		resident := 0.0
 		if running {
 			state, err := c.workloadIdleState(ctx, x)
@@ -396,6 +403,11 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 				case <-time.After(time.Second):
 				}
 				continue
+			}
+			// Remote resident memory is already charged on the worker. A
+			// lazy load is checked on that host after readiness probing.
+			if remoteEmbedding {
+				break
 			}
 			gpu := gpuMemoryByPID(ctx)
 			for _, pid := range containerPIDs(ctx, x.Container) {
@@ -416,15 +428,6 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 		}
 		err := validateMemoryHeadroom(memory, plan, normalizedMemoryReserve(reserve))
 		if err == nil {
-			if x.ComposeAsset == "compose.extra-fish.yaml" && !running && !cacheReclaimed {
-				// Clean closed Fish/H3 checkpoint pages before the three CUDA
-				// workers start. The resident language model is never targeted.
-				if err := c.reclaimAuxiliaryFileCache(ctx, b); err != nil {
-					return fail(err)
-				}
-				cacheReclaimed = true
-				continue
-			}
 			break
 		}
 		reclaimed, reclaimErr := c.reclaimIdleAuxiliary(ctx, b, x.ID, true)
@@ -434,9 +437,9 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 		if reclaimed {
 			continue
 		}
-		// Music cold starts may only lack immediate pages after downloading
+		// Fish and music cold starts may only lack immediate pages after loading
 		// weights. Reclaim closed file pages before displacing a resident image.
-		if isManagedMusic(x) && !running && !cacheReclaimed && memory.AvailableGiB >= needed+normalizedMemoryReserve(reserve) {
+		if (isManagedMusic(x) || x.ComposeAsset == "compose.extra-fish.yaml") && !running && !cacheReclaimed && memory.AvailableGiB >= needed+normalizedMemoryReserve(reserve) {
 			var cold *cudaStartMemoryError
 			if errors.As(err, &cold) {
 				cacheReclaimed = true
@@ -503,7 +506,7 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 			if err := c.reclaimEmbeddingFileCache(ctx, x); err != nil {
 				return fail(err)
 			}
-			if err := validateMemoryHeadroom(c.startupMemory(), embeddingLoadPlan(x), normalizedMemoryReserve(reserve)); err != nil {
+			if err := c.checkEmbeddingMemory(ctx, x, normalizedMemoryReserve(reserve)); err != nil {
 				return fail(err)
 			}
 		}

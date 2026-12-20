@@ -119,8 +119,8 @@ test('shared Extra occupancy is visible on mobile without changing model startup
 test('groups music and speech models together and keeps tools in Extra', async ({ page }) => {
   const snapshot = structuredClone(runtimeSnapshot);
   snapshot.support_services = [
-    { id: 'extra-fish', name: 'Fish Drama3 KoEn160', role: 'tts', status: 'exited' },
-    { id: 'extra-music-ace', name: 'ACE Music v1 Flash', role: 'tool', status: 'exited' },
+    { id: 'extra-fish', name: 'Fish Drama3 Rust Q4', role: 'tts', status: 'exited' },
+    { id: 'extra-music-ace', name: 'Ace Music V1 Flash', role: 'tool', status: 'exited' },
     { id: 'extra-ssh', name: 'Extra SSH', role: 'tool', status: 'running', health: 'online' },
   ];
   await routeManagedRuntime(page, snapshot);
@@ -130,12 +130,12 @@ test('groups music and speech models together and keeps tools in Extra', async (
   await expect(page.locator('.composer-footer')).not.toContainText('음악 생성');
   await page.locator('.status').click();
   const models = page.getByRole('group', { name: '모델', exact: true });
-  await expect(models.getByRole('group', { name: '음악 생성', exact: true })).toContainText('음악 생성');
-  await expect(models.getByRole('group', { name: '음악 생성', exact: true })).toContainText('요청 시 실행');
-  await expect(models.getByRole('group', { name: 'Fish Drama3 KoEn160', exact: true })).toContainText('음성 합성');
+  await expect(models.getByRole('group', { name: 'Ace Music V1 Flash', exact: true })).toContainText('Ace Music V1 Flash');
+  await expect(models.getByRole('group', { name: 'Ace Music V1 Flash', exact: true })).toContainText('요청 시 실행');
+  await expect(models.getByRole('group', { name: 'Fish Drama3 Rust Q4', exact: true })).toContainText('음성 합성');
   const extra = page.getByRole('region', { name: 'Extra 서비스', exact: true });
   await expect(extra).toContainText('Extra SSH');
-  await expect(extra).not.toContainText('ACE Music');
+  await expect(extra).not.toContainText(/Ace Music/iu);
   await expect(extra).not.toContainText('Fish');
 });
 
@@ -145,8 +145,8 @@ for (const bundleID of ['flash-next-fp4-local', 'glm53-worker-extra', 'ds41']) {
     snapshot.selected_bundle = bundleID;
     snapshot.bundles = [{ ...snapshot.bundles[1], id: bundleID, disabled_support: ['extra-fish', 'extra-music-ace'] }];
     snapshot.support_services = [
-      { id: 'extra-fish', name: 'Fish Drama3 KoEn160', role: 'tts', status: 'exited' },
-      { id: 'extra-music-ace', name: 'ACE Music v1 Flash', role: 'tool', status: 'exited' },
+      { id: 'extra-fish', name: 'Fish Drama3 Rust Q4', role: 'tts', status: 'exited' },
+      { id: 'extra-music-ace', name: 'Ace Music V1 Flash', role: 'tool', status: 'exited' },
       { id: 'extra-ssh', name: 'Extra SSH', role: 'tool', status: 'running', health: 'online' },
     ];
     await routeManagedRuntime(page, snapshot);
@@ -155,8 +155,8 @@ for (const bundleID of ['flash-next-fp4-local', 'glm53-worker-extra', 'ds41']) {
     const panel = page.getByRole('region', { name: 'DGX Spark 운영' });
     await expect(panel.getByText('메모리 확보를 위해 Fish 음성·음악 생성 제외')).toBeVisible();
     await expect(page.locator('.composer-footer').getByRole('link',{name:'ACE Music',exact:true})).toHaveCount(0);
-    await expect(panel.getByRole('group', { name: '음악 생성', exact: true })).toHaveCount(0);
-    await expect(panel.getByRole('group', { name: 'Fish Drama3 KoEn160', exact: true })).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Ace Music V1 Flash', exact: true })).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Fish Drama3 Rust Q4', exact: true })).toHaveCount(0);
     await expect(panel.getByRole('region', { name: 'Extra 서비스' })).toContainText('Extra SSH');
   });
 }
@@ -180,14 +180,14 @@ test('a stopped set shows Extra workers stopped without online lights', async ({
   snapshot.components = snapshot.components.map(c => ({ ...c, status: 'exited', health: 'offline' }));
   snapshot.support_services = [
     { id: 'extra-shorts', name: 'Extra Shorts', role: 'tool', status: 'exited', health: 'offline' },
-    { id: 'extra-fish', name: 'Fish Drama3 KoEn160', role: 'tts', status: 'exited', health: 'offline' },
+    { id: 'extra-fish', name: 'Fish Drama3 Rust Q4', role: 'tts', status: 'exited', health: 'offline' },
   ];
   await routeManagedRuntime(page, snapshot);
   await page.goto('/');
   await page.locator('.status').click();
   const panel = page.getByRole('region', { name: 'DGX Spark 운영' });
   await expect(panel.getByRole('group', { name: 'Extra Shorts', exact: true })).toContainText('중지됨');
-  await expect(panel.getByRole('group', { name: 'Fish Drama3 KoEn160', exact: true })).toContainText('중지됨');
+  await expect(panel.getByRole('group', { name: 'Fish Drama3 Rust Q4', exact: true })).toContainText('중지됨');
   await expect(panel.locator('.runtime-component > span.online')).toHaveCount(0);
 });
 
@@ -229,5 +229,6 @@ test('old music and shorts attachments play without any footer, link or credit',
   await expect(page.locator('.media-player video')).toBeVisible();
   await expect(page.locator('.composer-footer')).toBeVisible();
   await expect(page.locator('a[href*="acemusic.ai"],.music-credit')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText(/ACE Music|ace-music-v1-flash/iu);
+  await expect(page.locator('.messages')).not.toContainText(/ACE Music|ace-music-v1-flash/iu);
+  await expect(page.locator('.composer-footer')).not.toContainText(/ACE Music|ace-music-v1-flash/iu);
 });

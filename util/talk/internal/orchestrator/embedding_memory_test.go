@@ -19,7 +19,7 @@ func TestEmbeddingWarmNG6CacheAdmission(t *testing.T) {
 		t.Fatal(m)
 	}
 	for _, p := range []memoryPlan{embeddingLoadPlan(x), componentStartMemoryPlan(x, 0)} {
-		if !p.RequiresCUDAStart || !p.embeddingOnly || p.NeededGiB != 4 {
+		if !p.RequiresCUDAStart || !p.embeddingOnly || p.NeededGiB != 6 {
 			t.Fatal(p)
 		}
 		if err := validateMemoryHeadroom(m, p, 4); err != nil {

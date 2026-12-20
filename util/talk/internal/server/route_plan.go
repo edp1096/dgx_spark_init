@@ -16,7 +16,7 @@ var routeFamilies = map[string][]string{
 	"document":   {"document_task", "document_extract", "document_generate"},
 	"history":    {"conversation_search", "conversation_read"},
 	"code":       {"code_project"},
-	"session":    {"session_title", "session_folder"},
+	"session":    {"session_title", "session_folder", "assistant_avatar", "user_avatar"},
 	"memory":     {"memory_manage"},
 	"browser":    {"browser", "browser_reviews"},
 	"ssh":        {"ssh_exec", "ssh_download"},
@@ -64,6 +64,7 @@ type routePlan struct {
 	Available int    `json:"available"`
 	Selected  int    `json:"selected"`
 	ElapsedMS int64  `json:"elapsed_ms"`
+	discovery bool
 	format    string
 	catalog   []string
 	keep      map[string]bool
@@ -104,6 +105,10 @@ func (p *routePlan) apply(r *completionToolRegistry) bool {
 			}
 		}
 	}
+	if p.discovery {
+		r.compactIndex()
+		r.addDiscovery(p.hiddenFamilies())
+	}
 	r.stableToolPrefix()
 	return true
 }
@@ -135,6 +140,13 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 	}
 	if _, ok := last.Content.(string); !ok && !preview && (!hasAttachment || last.UserRequest == nil) {
 		return p
+	}
+	discovery := mode == "adaptive" && r.sessionID != "" && r.handlers["talk_control"] == nil
+	if discovery && !hasAttachment && plainResume.MatchString(text) {
+		if source := resumeQuery(messages); source != nil {
+			messages = source
+			text = strings.TrimSpace(currentTitleRequestText(source))
+		}
 	}
 	groups, certain := routeRules(text)
 	// A short, explicit news/weather refinement can reuse the identical web
@@ -201,19 +213,32 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 		}
 		selected[g] = true
 	}
-	if certain {
-		p.Reason = "rule"
-	} else {
-		if mode == "rules" || preview || s == nil {
-			return p
-		}
+	var scores map[string]float64
+	hybrid := false
+	if mode != "rules" && !preview && s != nil && !hasAttachment && len(messages) == 1 {
+		s.retrieval.queries.Add(1)
+		defer s.retrieval.queries.Add(-1)
 		bounded, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 		defer cancel()
-		scores, err := s.routeScores(bounded, text, routeDescriptions)
+		var err error
+		scores, err = s.routeScores(bounded, text, routeDescriptions)
 		if err != nil || bounded.Err() != nil {
-			p.Reason = "unavailable"
-			return p
+			if !certain {
+				p.Reason = "unavailable"
+				return p
+			}
+		} else {
+			hybrid = s.hybridRoute(bounded, text, scores, selected)
 		}
+	}
+	switch {
+	case hybrid:
+		p.Reason = "hybrid"
+	case certain:
+		p.Reason = "rule"
+	case scores == nil:
+		return p
+	default:
 		best, second := 0.0, 0.0
 		for _, v := range scores {
 			if v > best {
@@ -245,17 +270,27 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 		selected["web"] = true
 		selected["media"] = true
 	}
+	if discovery && len(messages) == 1 && !hasAttachment && !userURLPattern.MatchString(text) && !avatarTopic.MatchString(text) {
+		focusPlainIntent(text, selected)
+	}
+	if explicitAvatarChange(text) {
+		selected["session"] = true
+		selected["attachment"] = true
+	}
 	if selected["media"] || selected["document"] || selected["code"] || selected["ssh"] || selected["knowledge"] {
 		selected["attachment"] = true
 	}
-	if selected["knowledge"] || selected["browser"] {
+	// Private library and standalone media tasks can load public web tools
+	// on demand. Keep them up front for research and ambiguous mixed tasks.
+	localOnly := discovery && !hasAttachment && len(messages) == 1 && !needsExternalSources.MatchString(text) && !userURLPattern.MatchString(text)
+	if selected["knowledge"] && !localOnly || selected["browser"] {
 		selected["web"] = true
 	}
 	if selected["history"] || selected["memory"] {
 		selected["history"] = true
 		selected["memory"] = true
 	}
-	if selected["media"] {
+	if selected["media"] && (!localOnly || mediaNeedsContext.MatchString(text) || shortsIntentCandidate(text) || clipIntentCandidate(text)) {
 		selected["web"] = true
 	}
 	if avoidWeb.MatchString(text) {
@@ -274,6 +309,17 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 			}
 		}
 	}
+	p.discovery = discovery
+	if p.discovery && !hasAttachment && len(messages) == 1 && selected["media"] {
+		focusMedia(text, keep)
+	}
+	if p.discovery && !hasAttachment && len(messages) == 1 && !userURLPattern.MatchString(text) && !explicitAvatarChange(text) && !mediaNeedsContext.MatchString(text) {
+		focusRetrieval(text, keep)
+	}
+	if p.discovery && !avatarTopic.MatchString(text) {
+		delete(keep, "assistant_avatar")
+		delete(keep, "user_avatar")
+	}
 	if p.format != "" && keep["document_generate"] {
 		delete(keep, "document_task")
 		delete(keep, "document_extract")
@@ -284,6 +330,9 @@ func (s *Server) planTools(ctx context.Context, mode string, messages []llm.Mess
 		}
 		p.keep = keep
 		p.Selected = len(keep)
+		if p.discovery && len(p.hiddenFamilies()) > 0 {
+			p.Selected++
+		}
 	}
 	return p
 }

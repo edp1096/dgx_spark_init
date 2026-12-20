@@ -81,3 +81,39 @@ func Encode(ctx context.Context, endpoint, task string, inputs []Input) (Respons
 	}
 	return out, nil
 }
+
+// Rerank returns one raw relevance logit per candidate in request order.
+func Rerank(ctx context.Context, endpoint, query string, candidates []string) ([]float64, error) {
+	body, err := json.Marshal(map[string]any{"query": query, "candidates": candidates})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(endpoint, "/")+"/rerank", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("rerank HTTP %d", resp.StatusCode)
+	}
+	var out struct {
+		Scores []*float64 `json:"scores"`
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 16385))
+	if err != nil || len(data) > 16384 || json.Unmarshal(data, &out) != nil || len(out.Scores) != len(candidates) {
+		return nil, fmt.Errorf("invalid rerank response")
+	}
+	scores := make([]float64, len(out.Scores))
+	for i, v := range out.Scores {
+		if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) {
+			return nil, fmt.Errorf("invalid rerank score")
+		}
+		scores[i] = *v
+	}
+	return scores, nil
+}
