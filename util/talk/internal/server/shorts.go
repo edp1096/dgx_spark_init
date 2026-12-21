@@ -113,7 +113,22 @@ func (s *Server) shortsAPI(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		if _, err := s.db.Session(a.SessionID); err != nil {
+		if strings.HasPrefix(a.SessionID, "api-") {
+			if path == "publish" {
+				// External jobs are downloaded through /v1/jobs, not published to chat.
+				writeJSON(w, http.StatusOK, map[string]bool{"external": true})
+				return
+			}
+			if _, ok := s.external.callbacks.Load(a.SessionID); !ok {
+				http.Error(w, "inactive job", 404)
+				return
+			}
+			if a.Scene != nil && a.Scene.AttachmentID != "" {
+				http.Error(w, "external media references are disabled", 400)
+				return
+			}
+			r = r.WithContext(withRequestAttachments(r.Context(), a.SessionID, nil))
+		} else if _, err := s.db.Session(a.SessionID); err != nil {
 			http.Error(w, "대화가 없습니다", 404)
 			return
 		}

@@ -28,6 +28,7 @@ import (
 )
 
 type Server struct {
+	external           externalQueue
 	documentFetch      func(context.Context, string, int) ([]byte, string, string, error)
 	extractionMu       sync.Mutex
 	extractionWorkers  map[string]bool
@@ -185,6 +186,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.plugins != nil {
 		pluginErr = s.plugins.Close(ctx)
 	}
+	defer s.external.cleanup()
 	return errors.Join(httpErr, pluginErr, s.tasks.Wait(ctx))
 }
 func (s *Server) ListenAndServe() error {

@@ -71,6 +71,14 @@ func (s *Server) hancomRequest(ctx context.Context, item db.Attachment, action, 
 	if len(raw) > 20<<20 {
 		return result, fmt.Errorf("한글 원본 편집은 20 MiB 이하만 지원합니다")
 	}
+	return s.hancomBytes(ctx, raw, format, action, revision, edits)
+}
+
+func (s *Server) hancomBytes(ctx context.Context, raw []byte, format, action, revision string, edits []hancomEdit) (result hancomResult, err error) {
+	cfg, _ := s.snapshot()
+	if !cfg.Extra.DocumentsEnabled || strings.TrimSpace(cfg.Extra.DocumentsEndpoint) == "" || (format != "hwp" && format != "hwpx") || len(raw) == 0 || len(raw) > 20<<20 {
+		return result, fmt.Errorf("한글 문서 서비스와 원본 파일을 확인하세요")
+	}
 	body, err := json.Marshal(map[string]any{"format": format, "action": action, "data": base64.StdEncoding.EncodeToString(raw), "revision": revision, "edits": edits})
 	if err != nil {
 		return result, err

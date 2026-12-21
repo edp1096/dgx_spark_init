@@ -8,6 +8,7 @@ import (
 func (s *Server) routes(web fs.FS) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/", s.modelAPI)
+	s.registerExternal(mux)
 	mux.HandleFunc("/api/model-api", s.modelAPIInfo)
 	mux.HandleFunc("/api/voices", s.voicesAPI)
 	mux.HandleFunc("/api/voices/", s.voicesAPI)

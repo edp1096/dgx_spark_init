@@ -91,6 +91,16 @@ Base URL은 `http://서버주소:8585/v1`, 고정 모델 ID는 `sparktalk`입니
 공통 API에 별도 키는 필요하지 않으며, 클라이언트가 키 입력을 요구하면 임의 값을 사용합니다. 업스트림 인증에는 Talk에 저장된 모델 API 키를 사용합니다.
 `GET /api/model-api`는 공통 경로와 현재 모델 ID, API 추론 기본값을 반환합니다.
 
+### 대화방 없이 부가기능 호출
+
+**외부 툴 연결 → API 사용법 · 호출 예시**에서 기능별 curl 명령을 복사할 수 있습니다. 서버에 접근하는 누구나 키 없이 연산을 요청할 수 있으므로 신뢰하는 네트워크에서 사용하세요.
+
+- OpenAI 요청 형식 일부를 지원합니다. `POST /v1/images/generations`와 `/v1/images/edits`는 이미지 한 장을 Base64로 반환합니다. `/v1/audio/speech`는 설정된 음성으로 PCM 또는 WAV를, `/v1/audio/transcriptions`는 JSON 또는 텍스트를 반환합니다.
+- SparkTalk 확장 경로는 `POST /v1/music/generations`, `/v1/music/loops`, `/v1/videos`, `/v1/shorts/generations`, `/v1/documents/translations`입니다. 필요한 지원 서비스를 활성화하세요. 번역과 쇼츠 기획에는 연결된 언어 모델이 필요합니다.
+- 확장 요청에 `"stream":false`를 넣으면 작업 완료 후 HTTP 200으로 파일을 한 번에 반환합니다. 연결 종료 시 취소를 요청하며 별도 다운로드 링크는 남기지 않습니다. 실시간 스트리밍은 지원하지 않습니다.
+- `stream`을 생략한 확장 요청은 HTTP 202와 작업 ID를 반환합니다. `GET /v1/jobs/{id}`로 단계와 진행률, 추정 가능한 경우 남은 초를 확인합니다. 완료 후 `GET /v1/jobs/{id}/content`로 저장합니다. `POST /v1/jobs/{id}/cancel`로 취소하거나 실패·취소 후 `POST /v1/jobs/{id}/retry`로 새 작업을 시작합니다.
+- 확장 작업은 접수 순서대로 하나씩 실행하며 최대 8개가 대기합니다. ID를 아는 사람은 결과를 내려받을 수 있습니다. 외부 API 작업과 다운로드 링크는 종료 1시간 후 또는 서버 재시작 시 만료됩니다.
+
 ### 외부 요청 추론 설정
 
 Chat Completions는 `"reasoning_effort":"low"`, Responses는 `"reasoning":{"effort":"low"}` 형식을 사용합니다.

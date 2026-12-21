@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import ExternalAPIGuide from "./ExternalAPIGuide.svelte";
   let info = null;
   let error = '';
   let copyStatus = '';
@@ -41,6 +42,7 @@
   {#if error}<p role="alert">{error}</p>{/if}
   <small>외부 툴에 위 주소와 모델 ID를 입력하세요. 모델을 전환해도 그대로 사용할 수 있습니다. API 키는 필요하지 않습니다. 입력이 필수인 툴에는 임의의 값을 입력하세요.</small>
   <small>Chat Completions와 스트리밍을 전달합니다. Responses API는 연결 모델 서버가 지원해야 합니다. Talk의 기억과 내장 도구는 실행하지 않습니다.</small>
+  <ExternalAPIGuide {baseURL} />
 </fieldset>
 
 <style>
