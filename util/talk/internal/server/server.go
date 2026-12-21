@@ -28,7 +28,10 @@ import (
 )
 
 type Server struct {
+	shortRefs          sync.Map
 	external           externalQueue
+	youtube            youtubeState
+	series             seriesManager
 	documentFetch      func(context.Context, string, int) ([]byte, string, string, error)
 	extractionMu       sync.Mutex
 	extractionWorkers  map[string]bool
@@ -200,6 +203,13 @@ func (s *Server) ListenAndServe() error {
 		return err
 	}
 	go func() { defer finish(); s.runKeySync(ctx) }()
+	if pending, e := s.db.SeriesPending(); e != nil {
+		return e
+	} else if pending {
+		if e = s.seriesInit(); e != nil {
+			return e
+		}
+	}
 	return s.server.ListenAndServe()
 }
 

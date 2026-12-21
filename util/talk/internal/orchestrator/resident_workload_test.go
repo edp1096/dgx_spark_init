@@ -141,8 +141,9 @@ func TestResidentBundleMemoryIncludesRetainedModelsAndOneWorkspace(t *testing.T)
 	}
 	b, _ := catalog.Bundle("qwen38fn_exl3")
 	core, _ := catalog.ResolveComponent(b.ID, "qwen38fn_exl3")
-	// Joint image/video startup floor 20 + ASR 3.5 + TTS 2.5 + embedding 6 + workspace 10.
-	if b.MemoryGiB != core.MemoryGiB+42 {
+	// Resident image/video 24 + ASR 3.5 + TTS 2.5 + embedding 6, plus the
+	// largest serialized workspace (SFX 7, image 6). Startup omits idle SFX.
+	if b.MemoryGiB != core.MemoryGiB+43 {
 		t.Fatalf("resident stack not reserved: %+v", b)
 	}
 	var states []ComponentStatus
@@ -150,7 +151,7 @@ func TestResidentBundleMemoryIncludesRetainedModelsAndOneWorkspace(t *testing.T)
 		x, _ := catalog.ResolveComponent(b.ID, id)
 		states = append(states, ComponentStatus{Component: x, ResidentMemoryGiB: resident, MemoryMeasured: true})
 	}
-	if got := observedBundleBudget(catalog, b, states); got != core.MemoryGiB+42 {
+	if got := observedBundleBudget(catalog, b, states); got != core.MemoryGiB+43 {
 		t.Fatalf("observed residency/workspace lost or double-counted: %v", got)
 	}
 	qad, _ := catalog.Bundle("flash-next")

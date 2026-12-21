@@ -1,5 +1,6 @@
 """Keep external references out of spoken and rendered material."""
 from html import unescape
+import unicodedata
 import re
 from urllib.parse import urlsplit
 
@@ -20,6 +21,10 @@ class Quotation(BaseModel):
     @field_validator("url")
     @classmethod
     def valid_url(cls, value):
+        # The official Beopjeong archive links to its entries over HTTP.
+        # These are citation metadata only. This validator never fetches a URL.
+        if re.fullmatch(r"http://beopjeong\.clean94\.or\.kr/destiny/[0-9]+", value):
+            return value
         parsed = urlsplit(value)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or any(c.isspace() or ord(c)<32 for c in value):
             raise ValueError("올바른 어록 원문 링크가 필요합니다")
@@ -61,12 +66,24 @@ def _strings(value):
             yield from _strings(field)
 
 
+SERIES_SOURCE = re.compile(
+    r"따뜻한\s*하루\s*(?:[·•|:：]|에서\s*(?:가져|발췌|인용|제공)|제공|20\d\d[년./-])|"
+    r"^\s*따뜻한\s*하루\s*$|원전\s*미확인|수록처\s*표기|"
+    r"20\d{2}[-./]\d{1,2}[-./]\d{1,2}\s*[·•|]\s*\d+\s*쪽|"
+    r"\bon[\s.]*day\s*\.\s*or\s*\.\s*kr|\?p=\d{3,}", re.I)
+
+
 def check_display(project, content):
-    if not project.verified_quotes:
+    series = getattr(project, "series_review", False)
+    if not (project.verified_quotes or series):
         return
     # Catch a source label even if the model guessed it without seeing the URL.
     for value in _strings(content):
-        value=unescape(value)
+        value=unicodedata.normalize("NFKC", unescape(value))
+        if series:
+            value=re.sub(r"[\u200b\u200c\u200d\ufeff]", "", value)
+            if SERIES_SOURCE.search(value) or CITATION.search(value):
+                raise ValueError("쇼츠에 출처나 주소가 포함됐습니다. 출처 표기를 빼고 본문만 작성하세요.")
         if CITATION.search(value) or MARKER.search(value) or any(
                 urlsplit(q.url).hostname in value.lower() or (len(q.title)>=12 and q.title in value)
                 for q in project.verified_quotes):
@@ -74,6 +91,9 @@ def check_display(project, content):
 
 
 def validate(project, plan):
+    if getattr(project, "series_review", False):
+        check_display(project, [plan.get("title",""), plan.get("headline",{}).get("text",""),
+                                plan["scenes"],plan.get("voice",{}).get("instructions","")])
     if not project.verified_quotes:
         return
     texts = [s["narration"] for s in plan["scenes"]]
@@ -97,6 +117,9 @@ def validate(project, plan):
 
 def resolve(project, plan):
     if not project.verified_quotes:
+        if getattr(project, "series_review", False):
+            plan["sources"]=[]
+            validate(project, plan)
         return
     quotes=script_quotes(project)
     for scene in plan["scenes"]:
@@ -144,6 +167,8 @@ def _quote_only(project,text):
 
 
 def rewrite(project,plan,texts):
+    if getattr(project, "series_review", False):
+        check_display(project, texts)
     if not project.verified_quotes:
         return texts
     if len(texts)!=len(plan["scenes"]) or any(not isinstance(line,str) for line in texts):
@@ -167,16 +192,18 @@ def rewrite(project,plan,texts):
 
 
 def check_artwork(project,artwork):
-    if not project.verified_quotes:
+    if not (project.verified_quotes or getattr(project, "series_review", False)):
         return
     # Ignore non-rendered comments and the standard SVG namespace.
     code=[re.sub(r"/\*.*?\*/","",artwork.get(k,""),flags=re.S).replace("http://www.w3.org/2000/svg","")
           for k in ("css","overlays_html","javascript")]
     check_display(project,code)
+    if getattr(project, "series_review", False):
+        check_display(project,re.sub(r"<[^>]+>", "", artwork.get("overlays_html","")))
 
 
 def check_captions(project,spec):
-    if not project.verified_quotes:
+    if not (project.verified_quotes or getattr(project, "series_review", False)):
         return
     check_display(project,[[seg["text"] for seg in scene["segments"]] for scene in spec["scenes"]])
     if not spec["caption_rules"]["enabled"]:

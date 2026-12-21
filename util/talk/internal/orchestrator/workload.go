@@ -23,7 +23,7 @@ func workloadGroup(id string) string {
 		return "tts"
 	case "extra-fish":
 		return "fish"
-	case "extra-music-ace":
+	case "extra-music-ace", "extra-sfx":
 		return id
 	case "nemotron-asr", "extra-media":
 		return "speech"
@@ -134,7 +134,7 @@ func (c *Controller) stopWorkloads(ctx context.Context, b Bundle) error {
 			}
 		}
 		var stopErr error
-		if isManagedTTS(x) || isManagedMusic(x) || x.ComposeAsset == "compose.extra-embedding.yaml" {
+		if isManagedAudio(x) || x.ComposeAsset == "compose.extra-embedding.yaml" {
 			stopErr = c.stopIdleWorkload(ctx, x)
 		} else {
 			stopErr = c.stopComponent(ctx, x)
@@ -171,7 +171,7 @@ func (c *Controller) AcquireWorkload(ctx context.Context, bundleID, target strin
 		}
 	}
 	if ok {
-		if image, found := c.Catalog().ResolveSupport(b.ID, target); found && (image.ComposeAsset == "compose.extra-embedding.yaml" || isQwenImage21(image) || ((isManagedTTS(image) || isManagedMusic(image)) && c.local(image))) && image.Controller == "compose" {
+		if image, found := c.Catalog().ResolveSupport(b.ID, target); found && (image.ComposeAsset == "compose.extra-embedding.yaml" || isQwenImage21(image) || (isManagedAudio(image) && c.local(image))) && image.Controller == "compose" {
 			return c.acquireManagedWorkload(ctx, c.workloadBundle(b), image, reserve, requestedPeak...)
 		}
 	}
@@ -511,7 +511,7 @@ func (c *Controller) reclaimIdleAuxiliary(ctx context.Context, b Bundle, target 
 		if x.KeepResident || !c.local(x) || x.Controller != "compose" || !c.componentRunning(ctx, x) {
 			continue
 		}
-		if isManagedTTS(x) || isManagedMusic(x) || x.ComposeAsset == "compose.extra-embedding.yaml" {
+		if isManagedAudio(x) || x.ComposeAsset == "compose.extra-embedding.yaml" {
 			if err := c.stopIdleWorkload(ctx, x); err != nil {
 				continue
 			}

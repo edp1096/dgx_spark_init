@@ -12,7 +12,7 @@ import (
 // Match exact names only. Unclassified tools (including plugins) stay available.
 var routeFamilies = map[string][]string{
 	"web":        {"web_search", "web_fetch", "web_collect"},
-	"media":      {"image_generate", "image_capabilities", "video_generate", "media_import", "clip_produce", "clip_manage", "shorts_generate", "shorts_assets", "shorts_manage", "shorts_project", "shorts_templates", "shorts_voices", "voice_tools", "music_generate", "music_loop"},
+	"media":      {"image_generate", "image_capabilities", "video_generate", "media_import", "clip_produce", "clip_manage", "shorts_generate", "shorts_assets", "shorts_manage", "shorts_project", "shorts_templates", "shorts_voices", "voice_tools", "music_generate", "music_loop", "sfx_generate"},
 	"document":   {"document_task", "document_extract", "document_generate"},
 	"history":    {"conversation_search", "conversation_read"},
 	"code":       {"code_project"},
@@ -27,7 +27,7 @@ var routeFamilies = map[string][]string{
 var routeDescriptions = map[string]string{
 	"web":       "오늘 최신 뉴스, 날씨, 인터넷 검색과 출처 조사. Search the web for current facts and read URLs.",
 	"document":  "문서 파일 생성, PDF 요약, 책 전체 번역, OCR 추출. Create reports, translate documents or extract text from files.",
-	"media":     "영상, 쇼츠, 그림, 음악, 음성 만들기와 편집. Generate or edit images, videos, songs and narration.",
+	"media":     "영상, 쇼츠, 그림, 음악, 효과음, 음성 만들기와 편집. Generate or edit images, videos, songs and narration.",
 	"code":      "실행 가능한 코드와 프로젝트 파일 작성. Build a software project or runnable code artifact.",
 	"history":   "지난 대화와 이전 채팅 기록 찾기. Find previous chat conversations.",
 	"memory":    "기억할 사용자 선호 저장 또는 삭제. Save or forget a preference.",

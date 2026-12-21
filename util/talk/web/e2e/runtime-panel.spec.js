@@ -116,8 +116,11 @@ test('shared Extra occupancy is visible on mobile without changing model startup
   expect(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 });
 
-test('groups music and speech models together and keeps tools in Extra', async ({ page }) => {
+test('groups music, sound effects and speech models together and keeps tools in Extra', async ({ page }) => {
   const snapshot = structuredClone(runtimeSnapshot);
+  snapshot.bundles[1].workload_swap = true;
+  snapshot.bundles[1].components.push('extra-sfx');
+  snapshot.components.push({ id: 'extra-sfx', name: 'Stable Audio 3 Medium SFX', role: 'tool', status: 'exited' });
   snapshot.support_services = [
     { id: 'extra-fish', name: 'Fish Drama3 Rust Q4', role: 'tts', status: 'exited' },
     { id: 'extra-music-ace', name: 'Ace Music V1 Flash', role: 'tool', status: 'exited' },
@@ -132,6 +135,9 @@ test('groups music and speech models together and keeps tools in Extra', async (
   const models = page.getByRole('group', { name: '모델', exact: true });
   await expect(models.getByRole('group', { name: 'Ace Music V1 Flash', exact: true })).toContainText('Ace Music V1 Flash');
   await expect(models.getByRole('group', { name: 'Ace Music V1 Flash', exact: true })).toContainText('요청 시 실행');
+  const sfx = models.getByRole('group', { name: 'Stable Audio 3 Medium SFX', exact: true });
+  await expect(sfx).toContainText('효과음 생성');
+  await expect(sfx).toContainText('요청 시 실행');
   await expect(models.getByRole('group', { name: 'Fish Drama3 Rust Q4', exact: true })).toContainText('음성 합성');
   const extra = page.getByRole('region', { name: 'Extra 서비스', exact: true });
   await expect(extra).toContainText('Extra SSH');

@@ -16,6 +16,12 @@ import (
 // The shorts worker calls Talk back for individual stages. Grant a fresh,
 // unguessable callback namespace per submission, never a user's chat ID.
 func (s *Server) apiShorts(ctx context.Context, raw json.RawMessage, progress func(string, int)) ([]byte, string, error) {
+	return s.runShortsJob(ctx, raw, progress, "", false)
+}
+
+type seriesReceipt struct{ ID, Session, Title string }
+
+func (s *Server) runShortsJob(ctx context.Context, raw json.RawMessage, progress func(string, int), receipt string, curated bool, quotes ...shortsQuote) ([]byte, string, error) {
 	var in struct {
 		Title     string `json:"title"`
 		Brief     string `json:"brief"`
@@ -41,9 +47,12 @@ func (s *Server) apiShorts(ctx context.Context, raw json.RawMessage, progress fu
 		return nil, "", errors.New("쇼츠 기능이 꺼져 있습니다")
 	}
 	progress("제작 조건 확인", 1)
-	quotes, err := s.prepareShortsQuotes(ctx, cfg.Tools.Enabled, in.Brief, in.Duration, "", nil)
-	if err != nil {
-		return nil, "", err
+	var err error
+	if len(quotes) == 0 && !curated {
+		quotes, err = s.prepareShortsQuotes(ctx, cfg.Tools.Enabled, in.Brief, in.Duration, "", nil)
+		if err != nil {
+			return nil, "", err
+		}
 	}
 	if err = s.ensureShorts(ctx); err != nil {
 		return nil, "", err
@@ -51,10 +60,33 @@ func (s *Server) apiShorts(ctx context.Context, raw json.RawMessage, progress fu
 	var key [16]byte
 	rand.Read(key[:])
 	session := "api-" + hex.EncodeToString(key[:])
+	var prior seriesReceipt
+	if receipt != "" && ytRead(receipt, &prior) == nil && validShortsJobID(prior.ID) && strings.HasPrefix(prior.Session, "api-") && prior.Title == in.Title {
+		session = prior.Session
+	} else {
+		prior = seriesReceipt{}
+	}
 	s.external.callbacks.Store(session, true)
 	defer s.external.callbacks.Delete(session)
-	request := shortsRequest{SessionID: session, Title: in.Title, Brief: in.Brief, DurationSeconds: in.Duration, BGM: in.BGM == nil || *in.BGM, NarrationEnabled: in.Narration, VoicePreset: in.Voice, VerifiedQuotes: quotes}
-	data, code, err := s.shortsCall(ctx, "POST", "/v1/projects", request)
+	request := shortsRequest{SeriesReview: receipt != "", SessionID: session, Title: in.Title, Brief: in.Brief, DurationSeconds: in.Duration, BGM: in.BGM == nil || *in.BGM, NarrationEnabled: in.Narration, VoicePreset: in.Voice, VerifiedQuotes: quotes}
+	var data []byte
+	var code int
+	if prior.ID != "" {
+		path := "/v1/projects/" + prior.ID
+		data, code, err = s.shortsCall(ctx, "GET", path, nil)
+		var old shortsJob
+		if err == nil && code == 200 && json.Unmarshal(data, &old) == nil && old.ID == prior.ID && old.SessionID == session && old.Title == in.Title {
+			if old.Status == "failed" || old.Status == "canceled" {
+				data, code, err = s.shortsCall(ctx, "POST", path+"/retry?series_review=true", nil)
+			}
+		} else if code == 404 {
+			data, code, err = s.shortsCall(ctx, "POST", "/v1/projects", request)
+		} else {
+			return nil, "", errors.New("이전 작업 정보 확인 실패")
+		}
+	} else {
+		data, code, err = s.shortsCall(ctx, "POST", "/v1/projects", request)
+	}
 	if err != nil {
 		return nil, "", err
 	}
@@ -62,6 +94,7 @@ func (s *Server) apiShorts(ctx context.Context, raw json.RawMessage, progress fu
 	if code/100 != 2 || json.Unmarshal(data, &job) != nil || job.SessionID != session || !validShortsJobID(job.ID) {
 		return nil, "", fmt.Errorf("쇼츠 작업 생성 실패 (HTTP %d)", code)
 	}
+	defer s.clearShortRefs(session + "/" + job.ID)
 	path := "/v1/projects/" + job.ID
 	defer func() {
 		if job.Status == "completed" || job.Status == "failed" || job.Status == "canceled" {
@@ -71,8 +104,27 @@ func (s *Server) apiShorts(ctx context.Context, raw json.RawMessage, progress fu
 		defer cancel()
 		_, _, _ = s.shortsCall(stop, "POST", path+"/cancel", nil)
 	}()
+	if receipt != "" {
+		if err = ytWrite(receipt, seriesReceipt{job.ID, session, in.Title}); err != nil {
+			return nil, "", err
+		}
+	}
 	for job.Status == "queued" || job.Status == "running" {
-		progress(job.Stage, int(job.Progress))
+		if job.Status == "running" {
+			stage := job.Stage
+			if phase, ok := s.series.visualPhases.Load(session); ok {
+				stage = phase.(string)
+			}
+			if phase, ok := s.series.speechPhases.Load(session); ok {
+				stage = phase.(string)
+				if strings.Contains(job.Stage, "구간별 무음 보정") {
+					stage += " · 무음 구간 재작업"
+				}
+			}
+			progress(stage, int(job.Progress))
+		} else {
+			progress(job.Stage, 0)
+		}
 		select {
 		case <-ctx.Done():
 			return nil, "", ctx.Err()
@@ -110,6 +162,18 @@ func (s *Server) apiShorts(ctx context.Context, raw json.RawMessage, progress fu
 	}
 	if len(b) > 256<<20 || len(b) < 12 || string(b[4:8]) != "ftyp" {
 		return nil, "", errors.New("잘못된 쇼츠 파일 또는 256MiB 초과")
+	}
+	if receipt != "" {
+		var report struct {
+			Review struct {
+				Manual bool     `json:"manual_review_required"`
+				Issues []string `json:"issues"`
+			} `json:"visual_review"`
+		}
+		if json.Unmarshal(job.Verification, &report) == nil && report.Review.Manual {
+			issues := []rune(strings.Join(report.Review.Issues, " "))
+			progress("자동 검수 미통과 · 공개 전 장면 확인 필요 · "+string(issues[:min(240, len(issues))]), 100)
+		}
 	}
 	return b, "video/mp4", nil
 }

@@ -1,4 +1,9 @@
 <script>
+  import ShortsSeries from "./components/ShortsSeries.svelte";
+  import SeriesCalendar from "./components/SeriesCalendar.svelte";
+  let seriesIntent={},seriesOpen=false, seriesBatch=null, seriesClock="09:00",seriesVisit=0;
+  function showSeries(event){seriesIntent=event?.detail||{};seriesOpen=true;seriesClock=event?.detail?.clock||"09:00";}
+  import YouTubeReview from "./components/YouTubeReview.svelte";
   import WorkflowRuns from './components/WorkflowRuns.svelte';
   let workflowVersion=0;
   import { onMount, tick } from 'svelte';
@@ -210,6 +215,7 @@
     : (sidebarVisible ? `${sidebarWidth}px 1fr` : '1fr');
 
   onMount(() => {
+    window.addEventListener("shorts-series",showSeries);
     const visualViewport = window.visualViewport;
     const syncViewportHeight = () => {
       mobileViewport = window.matchMedia('(max-width: 600px)').matches;
@@ -249,6 +255,7 @@
     window.addEventListener('drop', onWindowDrop, true);
     return () => {
       chatRecoveryDisposed = true;
+      window.removeEventListener("shorts-series",showSeries);
       chatController.dispose();
       clearInterval(recoveryTimer);
       window.removeEventListener('online', resumeVisibleChat);
@@ -274,6 +281,12 @@
       const cfg = await getConfig();
       normalizePublicSettings(cfg);
       settings = cfg;
+      if (location.hash === '#youtube' || location.hash === '#youtube-transfer' || location.hash.startsWith('#youtube-link=')) {
+        settingsInitialTab = 'system';
+        settingsOpen = true;
+        await tick();
+        document.querySelector('#youtube-account')?.scrollIntoView({block:'start'});
+      }
       reasoningEffort = cfg.model.reasoning_effort || '';
       modelType = cfg.model.model_type || 'generic';
       webToolsEnabled = cfg.tools?.enabled ?? false;
@@ -1543,4 +1556,13 @@
 
 {#if searchModalOpen}
   <SearchModal initialQuery={searchModalQuery} onclose={() => searchModalOpen = false} onselect={chooseSearchModalResult} />
+{/if}
+<YouTubeReview {messageSessionId} />
+{#if seriesOpen}
+ {#key seriesVisit}
+  <ShortsSeries intent={seriesIntent} close={()=>seriesOpen=false} schedule={(rows,project)=>seriesBatch={rows,project:rows[0]?.project||project}}/>
+ {/key}
+{/if}
+{#if seriesBatch}
+ <SeriesCalendar topics={seriesBatch.rows} project={seriesBatch.project} initialClock={seriesClock} close={()=>{seriesIntent={project:seriesBatch.project};seriesBatch=null;seriesVisit++}}/>
 {/if}

@@ -230,7 +230,7 @@ services:
       start_period: 10s
 
   shorts:
-    image: ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.22
+    image: ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.32
     pull_policy: missing
     build:
       context: ../extra_shorts_service
@@ -298,3 +298,21 @@ services:
       HF_HUB_OFFLINE: "1"
     volumes:
       - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/music-studio/ace-music-v1-flash:/models/ace-music-v1-flash:ro
+
+  sfx:
+    image: ghcr.io/edp1096/dgx_spark_init/extra-sfx:0.1.0
+    pull_policy: missing
+    build:
+      context: ../stable_audio_3
+      dockerfile: Dockerfile
+    container_name: sparktalk-sfx
+    gpus: all
+    network_mode: host
+    init: true
+    restart: "no"
+    mem_limit: 12g
+    memswap_limit: 12g
+    environment:
+      SFX_PORT: "8731"
+    volumes:
+      - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/stable-audio-3/medium-f16:/models:ro

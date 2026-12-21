@@ -81,7 +81,7 @@ def chunks(text: str, limit: int = 90, continuous: bool = False) -> list[str]:
     return result
 
 
-def analyze(pcm: bytes, rate: int) -> dict:
+def analyze(pcm: bytes, rate: int, *, gap_limit=None) -> dict:
     samples = array.array("h", pcm)
     step = max(1, rate // 50)
     frame_rms = []
@@ -94,13 +94,16 @@ def analyze(pcm: bytes, rate: int) -> dict:
     active = [value > threshold for value in frame_rms]
     voiced = [index for index, value in enumerate(active) if value]
     first, last = (voiced[0], voiced[-1]) if voiced else (0, 0)
+    gaps = []
     run = longest = longest_end = 0
     for index, value in enumerate(active[first:last + 1], first):
+        if value and gap_limit is not None and run/50 > gap_limit:
+            gaps.append(((index-run)/50, index/50))
         run = 0 if value else run + 1
         if run > longest:
             longest, longest_end = run, index + 1
     duration = len(samples) / rate
-    return {"duration_seconds": duration, "longest_internal_silence": longest / 50,
+    return {**({"gaps":gaps} if gap_limit is not None else {}), "duration_seconds": duration, "longest_internal_silence": longest / 50,
             "longest_gap_start": (longest_end - longest) / 50,
             "voiced_seconds": len(voiced) / 50, "hit_cap": duration >= 41.7,
             "trailing_silence_seconds": (len(samples) - min(len(samples), (last + 1) * step)) / rate if voiced else duration,

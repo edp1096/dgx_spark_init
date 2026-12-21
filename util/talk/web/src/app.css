@@ -62,9 +62,11 @@ nav { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 4px; o
 .folder-section-toggle small { color: #717b8e; font-size: 10px; font-weight: 400; }
 .folder-list { display: flex; flex-direction: column; gap: 4px; }
 .folder-list-empty { padding: 8px 10px; color: #697386; font-size: 10px; }
-.sidebar-footer-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; padding-top: 7px; border-top: 1px solid #242934; }
+.sidebar-footer-actions { container-type: inline-size; display: grid; grid-template-columns: auto auto auto; gap: 5px; padding-top: 7px; border-top: 1px solid #242934; }
+.sidebar-footer-actions button { white-space: nowrap; padding-inline: 4px; text-align: center; }
+@container (width < 235px) { .sidebar-footer-actions .foot-icon { display: none; } }
+@container (width < 202px) { .sidebar-footer-actions .foot-detail { display: none; } }
 .sidebar-footer-actions button:hover, .sidebar-footer-actions button.active { border-color: #465472; color: #eef4ff; background: #20283a; }
-.settings-button { min-width: 66px; }
 .chat-group { display: flex; flex-direction: column; gap: 3px; }
 .chat-group + .chat-group { margin-top: 5px; }
 .group-heading { display: flex; min-width: 0; align-items: center; border-radius: 8px; }

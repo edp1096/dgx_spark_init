@@ -305,6 +305,7 @@
     if (tool.name === 'media_import') return '미디어 가져오기';
     if (tool.name === 'video_generate') return '영상 생성';
     if (tool.name === 'music_loop') return '음악 루프 편집';
+    if (tool.name === 'sfx_generate') return '효과음 생성';
     if (tool.name === 'music_generate') return '음악 생성';
     if (tool.name === 'clip_produce') return '사진 편집·영상 제작';
     if (tool.name === 'clip_manage') return '사진 영상 작업 관리';
@@ -509,12 +510,12 @@
           {#each message.tool_trace.filter(tool => tool.name === 'media_import' && tool.running) as tool}
             <MediaDownloadProgress {tool} />
           {/each}
-          {#each message.tool_trace.filter(tool => tool.name === 'music_generate' && tool.running) as music}
+          {#each message.tool_trace.filter(tool => ['music_generate', 'sfx_generate'].includes(tool.name) && tool.running) as audioTool}
             <div class="generation-progress">
-              {#if music.progress?.total > 0 && Number.isFinite(music.progress.step)}
-                <progress max={music.progress.total} value={music.progress.step} aria-label="음악 생성 진행률"></progress>
+              {#if audioTool.progress?.total > 0 && Number.isFinite(audioTool.progress.step)}
+                <progress max={audioTool.progress.total} value={audioTool.progress.step} aria-label={toolLabel(audioTool) + ' 진행률'}></progress>
               {:else}
-                <progress aria-label="음악 생성 준비 중"></progress>
+                <progress aria-label={toolLabel(audioTool) + ' 준비 중'}></progress>
               {/if}
             </div>
           {/each}
@@ -524,7 +525,7 @@
               {#each message.tool_trace as tool}
                 <div class="tool-item">
                   <div class="tool-heading"><strong>{toolLabel(tool)}</strong><span>{toolArgument(tool)}</span></div>
-                  {#if tool.running && tool.progress && tool.name !== 'music_generate' && isGenerationTool(tool)}
+                  {#if tool.running && tool.progress && !['music_generate', 'sfx_generate'].includes(tool.name) && isGenerationTool(tool)}
                     <div class="generation-progress" role="status">
                       <small>{generationProgressLabel(tool)}</small>
                       {#if tool.progress.total > 0 && tool.progress.step !== null}<progress max={tool.progress.total} value={tool.progress.step} aria-label="현재 생성 단계 진행률"></progress>{/if}
@@ -581,7 +582,7 @@
           </div>
         {:else}
           {#if message.attachments?.length}
-            <MediaAttachments attachments={message.attachments} />
+            <MediaAttachments session={messageSessionId} attachments={message.attachments} />
           {/if}
           {#if message.role === 'user'}
             <UserInput content={message.content} {render} />

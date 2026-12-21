@@ -73,6 +73,8 @@ func TestControlScopeAndMedia(t *testing.T) {
 		want []string
 		omit string
 	}{
+		{"검격 효과음 만들어", []string{"sfx_generate"}, "music_generate"},
+		{"게임 BGM과 타격음 만들어", []string{"music_generate", "sfx_generate"}, "video_generate"},
 		{"음악 만들어", []string{"music_generate"}, "video_generate"},
 		{"게임 BGM 루핑용 음악 생성", []string{"music_generate", "music_loop"}, "video_generate"},
 		{"이음매 루핑해줘", []string{"music_loop"}, "music_generate"},

@@ -1,6 +1,6 @@
 services:
   runtime:
-    image: ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.22
+    image: ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.32
     pull_policy: missing
     build: .
     container_name: sparktalk-extra-shorts

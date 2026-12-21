@@ -35,11 +35,11 @@
   function isOnDemand(component) {
     if (!selectedComponents.some(model => model.role === 'llm' && ['online', 'starting'].includes(model.health))) return false;
     if (!component.keep_resident && sharedModels.some(model => model.id === component.id)) return true;
-    return selectedBundle?.workload_swap && !component.keep_resident && ['nemotron-asr', 'qwen3-tts', 'extra-embedding', 'extra-media', 'extra-documents', 'extra-collector'].includes(component.id);
+    return selectedBundle?.workload_swap && !component.keep_resident && ['nemotron-asr', 'qwen3-tts', 'extra-embedding', 'extra-media', 'extra-documents', 'extra-collector', 'extra-sfx'].includes(component.id);
   }
 
   function isModel(component) {
-    return ['extra-music-ace', 'extra-embedding'].includes(component.id) || ['llm', 'asr', 'tts', 'image', 'embedding', 'music'].includes(component.role);
+    return ['extra-music-ace', 'extra-sfx', 'extra-embedding'].includes(component.id) || ['llm', 'asr', 'tts', 'image', 'embedding', 'music', 'sfx'].includes(component.role);
   }
 
   function stateLabel(component) {

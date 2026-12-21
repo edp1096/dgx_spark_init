@@ -27,7 +27,7 @@ func TestWorkflowToolPrefix(t *testing.T) {
 	if err := s.db.SaveWorkflow(workflowDefinition()); err != nil {
 		t.Fatal(err)
 	}
-	user, err := s.db.AddMessage("s", "user", "오늘 주요뉴스", "", nil, nil)
+	user, err := s.db.AddMessage("s", "user", "오늘 주요뉴스 심층 분석 보고서 작성", "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestWorkflowToolPrefixYieldsToInputBudget(t *testing.T) {
 		}
 		return nil
 	}
-	_, err := runCompletionLoopForSession(s, "s", ctx, llm.New(backend.URL, "model", ""), []llm.Message{{Role: "user", Content: "news"}}, "model", "medium", "", cfg, true, emit)
+	_, err := runCompletionLoopForSession(s, "s", ctx, llm.New(backend.URL, "model", ""), []llm.Message{{Role: "user", Content: "news report"}}, "model", "medium", "", cfg, true, emit)
 	if err != nil || n.Load() != 2 || run.state.EstimatedTokens > run.state.InputBudget {
 		t.Fatalf("calls=%d context=%+v err=%v", n.Load(), run.state, err)
 	}

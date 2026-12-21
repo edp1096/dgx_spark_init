@@ -1,5 +1,7 @@
 <script>
   import TranscriptView from './TranscriptView.svelte';
+  import {reviewVideo} from "../api/youtube.js";
+  export let session = "";
   import { attachmentKind, canPreviewVideo, formatAttachmentSize } from '../lib/attachments.js';
 
   export let attachments = [];
@@ -31,6 +33,7 @@
       <div class="media-player video-player">
         <!-- svelte-ignore a11y_media_has_caption: user-provided video has no separate caption track -->
         <video src={attachment.url} controls preload="metadata" aria-label={attachment.name}></video>
+        {#if session}<button type="button" onclick={()=>reviewVideo(session,attachment)}>YouTube 업로드</button>{/if}
         <span><strong>{attachment.name}</strong><small>{formatAttachmentSize(attachment.size)}</small></span>
       </div>
     {:else}

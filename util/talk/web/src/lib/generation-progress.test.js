@@ -48,3 +48,10 @@ test('music displays actual engine percent and elapsed time, with no fabricated 
  Object.assign(tool.progress,{detail:'오디오 디코딩 768/1500프레임',step:71,total:100,elapsed_seconds:65});
  assert.equal(generationProgressLabel(tool),'오디오 디코딩 768/1500프레임 · 71% · 경과 1:05');
 });
+test('sound effects display progress and elapsed time',()=>{
+ const tool={name:'sfx_generate'};
+ assert.equal(isGenerationTool(tool),true);
+ assert.equal(generationProgressLabel(tool),'효과음 생성 중…');
+ tool.progress={kind:'sfx',detail:'효과음 생성',step:60,total:100,elapsed_seconds:8};
+ assert.equal(generationProgressLabel(tool),'효과음 생성 · 60% · 경과 0:08');
+});

@@ -45,14 +45,7 @@ func decodeExternalJSON(raw json.RawMessage, dst any) error {
 	return nil
 }
 
-// apiMusic generates music without touching conversation sessions and returns
-// the validated WAV bytes together with their MIME type.
-func (s *Server) apiMusic(ctx context.Context, raw json.RawMessage, progress func(string, int)) ([]byte, string, error) {
-	var a musicRequest
-	if err := decodeExternalJSON(raw, &a); err != nil {
-		return nil, "", err
-	}
-	reportExternalProgress(progress, "generating", 0)
+func externalGenerationEmitter(ctx context.Context, progress func(string, int)) eventEmitter {
 	var emit eventEmitter
 	if progress != nil {
 		emit = func(_ string, data any) error {
@@ -68,6 +61,18 @@ func (s *Server) apiMusic(ctx context.Context, raw json.RawMessage, progress fun
 			return ctx.Err()
 		}
 	}
+	return emit
+}
+
+// apiMusic generates music without touching conversation sessions and returns
+// the validated WAV bytes together with their MIME type.
+func (s *Server) apiMusic(ctx context.Context, raw json.RawMessage, progress func(string, int)) ([]byte, string, error) {
+	var a musicRequest
+	if err := decodeExternalJSON(raw, &a); err != nil {
+		return nil, "", err
+	}
+	reportExternalProgress(progress, "generating", 0)
+	emit := externalGenerationEmitter(ctx, progress)
 	result, err := s.generateMusicWithProgress(ctx, a, "external-music", emit)
 	if err != nil {
 		return nil, "", err

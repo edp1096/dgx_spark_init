@@ -32,6 +32,8 @@ Private keys and state backups remain separate from the executable and source.
 
 `모델 세트 중지`는 모델과 Talk가 관리하는 공유 Extra 서비스도 함께 종료합니다. 세트가 중지된 동안 Shorts 상태 조회로 작업 서비스가 자동 재기동되지 않습니다.
 
+**쇼츠 프로젝트**에서 대화방과 별도로 소재를 검색하고 여러 편을 제작하거나 YouTube 예약 공개를 검토할 수 있습니다. [운영 및 저장 경로](docs/shorts-series.md)
+
 쇼츠를 지원하는 모델 세트에서 새 내레이션 쇼츠를 만들면 [ACE Music](https://acemusic.ai) v1 Flash 연주곡을 기본으로 넣고 내레이션이 나올 때 음악을 낮춥니다. “배경음악 없이” 또는 “BGM 꺼”라고 요청하면 음악을 생성하지 않습니다. 장면 길이가 원본 영상보다 길면 새 컷을 추가합니다. 기본 화자는 한 명이며, 여러 명을 지정하면 장면별로 번갈아 낭독합니다. 합성 후에는 참조 음성과 장면별 화자를 대조합니다.
 
 “바다를 주제로 내레이션 없이 자막과 음악만으로 30초 쇼츠 만들어 줘”라고 하면 음성 합성과 화자 검사를 건너뜁니다. 장면 길이와 글자 수에 맞춰 자막을 표시하고 Flash 연주곡을 넣습니다. “무음으로 자막만 넣어 줘”라고 하면 음악도 생성하지 않습니다. 수정본은 별도 요청이 없으면 이전 내레이션 설정을 유지합니다. 직접 요청할 때는 `narration_enabled`와 `bgm`을 각각 지정할 수 있습니다.
@@ -96,7 +98,8 @@ Base URL은 `http://서버주소:8585/v1`, 고정 모델 ID는 `sparktalk`입니
 **외부 툴 연결 → API 사용법 · 호출 예시**에서 기능별 curl 명령을 복사할 수 있습니다. 서버에 접근하는 누구나 키 없이 연산을 요청할 수 있으므로 신뢰하는 네트워크에서 사용하세요.
 
 - OpenAI 요청 형식 일부를 지원합니다. `POST /v1/images/generations`와 `/v1/images/edits`는 이미지 한 장을 Base64로 반환합니다. `/v1/audio/speech`는 설정된 음성으로 PCM 또는 WAV를, `/v1/audio/transcriptions`는 JSON 또는 텍스트를 반환합니다.
-- SparkTalk 확장 경로는 `POST /v1/music/generations`, `/v1/music/loops`, `/v1/videos`, `/v1/shorts/generations`, `/v1/documents/translations`입니다. 필요한 지원 서비스를 활성화하세요. 번역과 쇼츠 기획에는 연결된 언어 모델이 필요합니다.
+- SparkTalk 확장 경로는 `POST /v1/music/generations`, `/v1/music/loops`, `/v1/sfx/generations`, `/v1/videos`, `/v1/shorts/generations`, `/v1/documents/translations`입니다. 필요한 지원 서비스를 활성화하세요. 번역과 쇼츠 기획에는 연결된 언어 모델이 필요합니다.
+- `qwen38fn_exl3` 세트의 Stable Audio 3 Medium SFX(`extra-sfx`, 포트 8731)는 `POST /v1/sfx/generations`로 44.1kHz 스테레오 PCM16 WAV를 생성합니다. `prompt`에 원하는 효과음을 영어로 설명하세요(1~1000자). `duration_seconds`는 0.1~120초(소수 허용, 기본 3초), `seed`는 0~2147483647 사이의 정수(기본 42)이며 `model`은 생략하거나 `stable-audio-3-medium`으로 지정합니다.
 - 확장 요청에 `"stream":false`를 넣으면 작업 완료 후 HTTP 200으로 파일을 한 번에 반환합니다. 연결 종료 시 취소를 요청하며 별도 다운로드 링크는 남기지 않습니다. 실시간 스트리밍은 지원하지 않습니다.
 - `stream`을 생략한 확장 요청은 HTTP 202와 작업 ID를 반환합니다. `GET /v1/jobs/{id}`로 단계와 진행률, 추정 가능한 경우 남은 초를 확인합니다. 완료 후 `GET /v1/jobs/{id}/content`로 저장합니다. `POST /v1/jobs/{id}/cancel`로 취소하거나 실패·취소 후 `POST /v1/jobs/{id}/retry`로 새 작업을 시작합니다.
 - 확장 작업은 접수 순서대로 하나씩 실행하며 최대 8개가 대기합니다. ID를 아는 사람은 결과를 내려받을 수 있습니다. 외부 API 작업과 다운로드 링크는 종료 1시간 후 또는 서버 재시작 시 만료됩니다.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -66,10 +67,11 @@ func (c Catalog) SupportDisabled(bundleID, id string) bool {
 					return true
 				}
 			}
-			break
+			// The local SFX checkpoint is opt-in per model set.
+			return id == "extra-sfx" && !slices.Contains(b.Components, id)
 		}
 	}
-	return false
+	return id == "extra-sfx"
 }
 
 // Resolve support outside a model set as a shared service; set bindings still win.
@@ -187,7 +189,7 @@ func (c Catalog) StartBundleMembers(bundle Bundle) Bundle {
 	if bundle.StartSupport {
 		ids := make([]string, 0, len(bundle.Components))
 		for _, id := range bundle.Components {
-			if !c.SupportDisabled(bundle.ID, id) {
+			if id != "extra-sfx" && !c.SupportDisabled(bundle.ID, id) {
 				ids = append(ids, id)
 			}
 		}

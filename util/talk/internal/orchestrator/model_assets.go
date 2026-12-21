@@ -41,6 +41,24 @@ func componentModelAssets(c Component) []modelAsset {
 			panic("invalid embedded digitizer model manifest")
 		}
 		return items
+	case "compose.extra-sfx.yaml":
+		const root = "/hf/edp1096/stable-audio-3/medium-f16"
+		const conditioner = "stable-audio-3-medium-conditioner-v1.0-F32.gguf"
+		const dit = "stable-audio-3-medium-dit-1.5B-v1.0-F16.gguf"
+		const same = "stable-audio-3-medium-same-l-v1.0-F16.gguf"
+		const encoder = "t5gemma-b-b-ul2-encoder-0.3B-v1.0-F16.gguf"
+		const vocab = "t5gemma-b-b-ul2-v1.0-vocab.gguf"
+		return []modelAsset{
+			{Repo: "thepatch/stable-audio-3-medium-GGUF", Revision: "380a7b25ba6b3b12563b01193227580a9ae7dac0", Path: root, Files: []string{conditioner, dit, same}, SHA256: map[string]string{
+				conditioner: "8482cc42559f665db517fd469e0dd073de36071ebbdbe0ef4d38b5392fe6c724",
+				dit:         "3f49edcbc724815339166323ca58a85bdb21215c5dee0237e396231b1c3ee50f",
+				same:        "78d0592a7e1c6bce72d8177b2d291b820f6aafa4a428d5d61ada53286df1fc86",
+			}},
+			{Repo: "thepatch/t5gemma-b-b-ul2-GGUF", Revision: "26caadf5cb1b6523370caff61f6a32337f46625e", Path: root, Files: []string{encoder, vocab}, SHA256: map[string]string{
+				encoder: "26d7da5bdbe78b1bd11ac5e4b9b7a20ed43295bdd9eb3c1159b2cee004d9de43",
+				vocab:   "d58ef75568789d5d394a67231c853803bd24778d136aa0d1990210bcdd485d32",
+			}},
+		}
 	case "compose.extra-music-ace.yaml":
 		var items []modelAsset
 		raw, err := assets.ReadFile("assets/music-studio/models.json")

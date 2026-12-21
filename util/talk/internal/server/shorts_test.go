@@ -136,12 +136,12 @@ func TestShortsPublicationIsIdempotentAndRequiresCompletedOutput(t *testing.T) {
 	}
 }
 
-func TestShortsImageUsesConfiguredBackendSize(t *testing.T) {
+func TestShortsImageUsesVerticalBackendSize(t *testing.T) {
 	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&request)
-		if request["size"] != "1024x1024" {
-			http.Error(w, "joint backend requires 1024x1024", 400)
+		if request["size"] != "576x1024" {
+			http.Error(w, "expected portrait image", 400)
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"seed": 42, "data": []map[string]string{{"b64_json": base64.StdEncoding.EncodeToString(onePixelPNG)}}})

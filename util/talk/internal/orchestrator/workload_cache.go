@@ -84,6 +84,8 @@ func (c *Controller) auxiliaryCacheScopes(ctx context.Context, b Bundle) ([]stri
 			scope = "fish"
 		case isManagedTTS(x):
 			scope = "tts"
+		case x.ComposeAsset == "compose.extra-sfx.yaml":
+			scope = "sfx"
 		case isManagedMusic(x):
 			scope = "music"
 		default:
@@ -120,7 +122,7 @@ func (c *Controller) auxiliaryCacheScopes(ctx context.Context, b Bundle) ([]stri
 		}
 	}
 	var scopes []string
-	for _, scope := range []string{"flux", "image", "asr", "tts", "music", "fish"} {
+	for _, scope := range []string{"flux", "image", "asr", "tts", "music", "fish", "sfx"} {
 		if !blocked[scope] {
 			scopes = append(scopes, scope)
 		}
@@ -211,6 +213,8 @@ if 'image' in scopes:
   ('models--NicoLab28--ClipProj-MiniMax-H3','2ebdbcdc27a29a9607efdb221a9afcb9a0cdd808'),
   ('models--Comfy-Org--MiniMax-H3','e5eb578a89295337b8ff433a035929ce0279e0b6')):
   roots.append(Path('/qwen-image-cache/hub')/repo/'snapshots'/revision)
+if 'sfx' in scopes:
+ paths.extend(Path('/qwen-image-cache/edp1096/stable-audio-3/medium-f16').glob('*.gguf'))
 if 'fish' in scopes:
  roots.append(Path('/qwen-image-cache` + fishQ4Snapshot + `'))
 if 'asr' in scopes:

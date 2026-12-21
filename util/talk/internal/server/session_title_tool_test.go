@@ -249,15 +249,25 @@ func TestCombinedOrganizationRetryOnce(t *testing.T) {
 	if _, err := s.db.CreateGroup("news", "뉴스"); err != nil {
 		t.Fatal(err)
 	}
-	const q = "오늘 주요 뉴스 날씨 완료후 리네임 폴더 이동"
+	const q = "오늘 주요뉴스 날씨. 완료후 리네임 폴더 이동."
 	var requests int
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		var req struct {
+			Tools    []llm.Tool
 			Messages []llm.Message `json:"messages"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			t.Error(err)
+		}
+		if requests == 1 {
+			names := map[string]bool{}
+			for _, tool := range req.Tools {
+				names[tool.Function.Name] = true
+			}
+			if names["workflow_start"] || !names["web_search"] || !names["web_fetch"] || !names["session_title"] || !names["session_folder"] {
+				t.Errorf("wrong briefing tools: %v", names)
+			}
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		switch requests {
@@ -281,7 +291,7 @@ func TestCombinedOrganizationRetryOnce(t *testing.T) {
 	}))
 	defer backend.Close()
 	var deltas strings.Builder
-	out, err := runCompletionLoopForSession(s, "current", context.Background(), llm.New(backend.URL, "model", ""), []llm.Message{{Role: "user", Content: q}}, "model", "none", "", config.ToolsConfig{Selection: "rules", MaxRounds: 4}, false, func(e string, v any) error {
+	out, err := runCompletionLoopForSession(s, "current", context.Background(), llm.New(backend.URL, "model", ""), []llm.Message{{Role: "user", Content: q}}, "model", "none", "", config.ToolsConfig{Selection: "rules", Enabled: true, SkillsEnabled: true, MaxRounds: 4}, true, func(e string, v any) error {
 		if e == "delta" {
 			deltas.WriteString(v.(map[string]string)["delta"])
 		}

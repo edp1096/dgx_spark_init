@@ -4,7 +4,7 @@
   export let component;
   export let state = '';
   $: music = component.id === 'extra-music-ace' || component.role === 'music';
-  $: modelPurpose = component.role === 'tts' ? '음성 합성' : '';
+  $: modelPurpose = component.id === 'extra-sfx' || component.role === 'sfx' ? '효과음 생성' : component.role === 'tts' ? '음성 합성' : '';
   $: detail = component.phase || modelWeightSummary(component) || (modelPurpose || music ? '' : component.role);
   $: summary = [modelPurpose, detail, component.host || 'local'].filter(Boolean).join(' · ');
 </script>

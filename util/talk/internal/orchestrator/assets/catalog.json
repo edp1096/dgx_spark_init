@@ -292,6 +292,21 @@
       "model": "ace-music-v1-flash"
     },
     {
+      "id": "extra-sfx",
+      "name": "Stable Audio 3 Medium SFX",
+      "role": "tool",
+      "host": "local",
+      "controller": "compose",
+      "container": "sparktalk-sfx",
+      "endpoint": "http://127.0.0.1:8731",
+      "health_url": "http://127.0.0.1:8731/health",
+      "memory_gib": 7,
+      "startup_timeout_seconds": 120,
+      "compose_asset": "compose.extra-sfx.yaml",
+      "progress_kind": "service",
+      "model": "stable-audio-3-medium"
+    },
+    {
       "id": "extra-digitizer",
       "role": "tool",
       "container": "sparktalk-document-digitizer",
@@ -357,7 +372,8 @@
         "extra-ssh",
         "extra-collector",
         "qwen3-tts",
-        "extra-embedding"
+        "extra-embedding",
+        "extra-sfx"
       ],
       "bindings": {
         "nemotron-asr": {

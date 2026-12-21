@@ -1,3 +1,4 @@
+import shutil
 import json
 import os
 import sqlite3
@@ -29,6 +30,7 @@ class Project(BaseModel):
     design_mode: Literal["redesign", "preserve"] = "redesign"
     asset_ids: list[str] = Field(default_factory=list, max_length=12)
     preview_only: bool = False
+    series_review: bool = False
     plan: dict | None = None
     voice_preset: VoiceID | None = None
     voice_revision: int | None = Field(default=None, ge=1)
@@ -141,13 +143,16 @@ def claim() -> str | None:
     return row[0]
 
 
-def action(job_id: str, operation: str) -> dict:
+def action(job_id: str, operation: str, *, series_review=False) -> dict:
     current = get(job_id)
     with connect() as connection:
         if operation == "cancel" and current["status"] in ("queued", "running"):
             connection.execute("UPDATE jobs SET canceled=1,status=CASE WHEN status='queued' THEN 'canceled' ELSE status END,stage='중지 요청',updated=? WHERE id=?", (time.time(), job_id))
         elif operation == "retry" and current["status"] in ("failed", "canceled"):
-            connection.execute("UPDATE jobs SET canceled=0,status='queued',stage='이어서 대기 중',error='',updated=? WHERE id=?", (time.time(), job_id))
+            if series_review:
+                project = {**current["project"], "series_review":True}
+                connection.execute("UPDATE jobs SET request=? WHERE id=?", (json.dumps(project, ensure_ascii=False), job_id))
+            connection.execute("UPDATE jobs SET canceled=0,status='queued',progress=0,stage='이어서 대기 중',error='',updated=? WHERE id=?", (time.time(), job_id))
         elif operation == "render" and current["status"] == "preview_ready":
             project = current["project"]
             project["preview_only"] = False
@@ -169,3 +174,23 @@ def select_voice(session_id, voice_id):
         raise ValueError('일회성 음성은 기본 선택으로 저장할 수 없습니다. 먼저 영구 등록해 주세요')
     with connect() as connection:
         connection.execute("INSERT INTO voice_preferences VALUES (?,?) ON CONFLICT(session_id) DO UPDATE SET voice_id=excluded.voice_id", (session_id, voice_id))
+
+def delete_series_job(job_id, session):
+    """Only a matching project receipt may remove a terminal worker job."""
+    if not session.startswith("api-") or len(job_id) != 32 or any(c not in "0123456789abcdef" for c in job_id):
+        raise ValueError("Invalid project receipt")
+    with connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute("SELECT session_id,status FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if not row:
+            if (ROOT/job_id).exists():
+                raise ValueError("Missing owner information")
+            return
+        if row["session_id"] != session or row["status"] not in ("completed", "failed", "canceled"):
+            raise ValueError("Project is active or receipt does not match")
+        if connection.execute("SELECT 1 FROM jobs WHERE json_extract(request,'$.source_job_id')=?", (job_id,)).fetchone():
+            raise ValueError("A revision still uses this project")
+        folder = ROOT/job_id
+        if folder.exists():
+            shutil.rmtree(folder)
+        connection.execute("DELETE FROM jobs WHERE id=?", (job_id,))

@@ -139,3 +139,26 @@ class QuoteScriptTests(unittest.TestCase):
         quote_script.resolve(project,plan)
         self.assertEqual(self.raw,plan)
         self.assertEqual(quote_script.source_records(project),[])
+
+class SeriesSourceTests(unittest.TestCase):
+    def test_series_provenance(self):
+        p=store.Project(session_id="test", title="노부부의 특별한 놀이", series_review=True)
+        source="따뜻한 하루 · 2023-02-11 · 61쪽 https://www.onday.or.kr/?p=29994"
+        good="오늘도 따뜻한 하루 보내세요."
+        plan={"title":p.title,"scenes":[{"narration":good}],"sources":[{"url":source}]}
+        quote_script.resolve(p,plan)
+        self.assertEqual(plan["sources"],[])
+        for value in (source, "출처: 따뜻한 하루", "따뜻한 하루 · 2023-02-11 · 61쪽",
+                      "www.onday.or.kr/?p=29994", "따뜻한 하루", "원전 미확인"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    quote_script.resolve(p,{**plan,"scenes":[{"narration":value}]})
+                with self.assertRaises(ValueError):
+                    quote_script.rewrite(p,plan,[value])
+                with self.assertRaises(ValueError):
+                    quote_script.check_captions(p,{"scenes":[],"caption_rules":{"enabled":True},"captions":[{"text":value}]})
+                with self.assertRaises(ValueError):
+                    quote_script.check_artwork(p,{"overlays_html":"<div>"+value+"</div>"})
+                with self.assertRaises(ValueError):
+                    pipeline.make_speech(p,{**plan,"scenes":[{"narration":value}]},None,None,None,None,None)
+        quote_script.check_artwork(p,{"overlays_html":'<svg xmlns="http://www.w3.org/2000/svg"></svg>'})

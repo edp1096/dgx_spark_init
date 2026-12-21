@@ -19,6 +19,7 @@ var mediaKinds = []struct {
 	names   []string
 }{
 	{regexp.MustCompile(`(?i)루프|루핑|이음매|크로스페이드|loop(ing)?\b|crossfade`), []string{"music_loop"}},
+	{regexp.MustCompile(`(?i)효과음|타격음|발걸음|총성|빗소리|환경음|소리.{0,12}(만들|생성|제작)|\bsfx\b|sound effects?|foley`), []string{"sfx_generate"}},
 	{regexp.MustCompile(`(?i)음악|음원|작곡|노래|축하곡|반주|가사|bgm|music|song`), []string{"music_generate"}},
 	{regexp.MustCompile(`(?i)이미지|그림|사진|그려|수채화|배경화면|image|photo|draw`), []string{"image_generate", "image_capabilities"}},
 	{regexp.MustCompile(`(?i)쇼츠|숏폼|세로\s*영상|shorts`), []string{"shorts_generate", "shorts_assets", "shorts_manage", "shorts_templates", "shorts_project", "shorts_voices"}},

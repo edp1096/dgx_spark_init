@@ -161,6 +161,7 @@ class Artwork(Strict):
 
 
 class Review(Strict):
+    media_frames: list[int] = Field(default_factory=list, max_length=4)
     passed: bool = Field(strict=True)
     issues: list[str] = Field(default_factory=list, max_length=20)
     summary: str = Field(default="", max_length=3000)

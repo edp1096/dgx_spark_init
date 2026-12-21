@@ -1,0 +1,18 @@
+services:
+    runtime:
+        build:
+            context: ${SPARKTALK_BUILD_DIR:?Embedded build assets required}
+            dockerfile: Dockerfile
+        container_name: sparktalk-sfx
+        environment:
+            SFX_PORT: "8731"
+        gpus: all
+        image: ghcr.io/edp1096/dgx_spark_init/extra-sfx:0.1.0
+        init: true
+        mem_limit: 12g
+        memswap_limit: 12g
+        network_mode: host
+        pull_policy: never
+        restart: "no"
+        volumes:
+            - ${SPARKTALK_HF_CACHE:-${HOME}/.cache/huggingface}/edp1096/stable-audio-3/medium-f16:/models:ro

@@ -45,6 +45,14 @@ func isManagedMusic(x Component) bool {
 	return x.ComposeAsset == "compose.extra-music-ace.yaml"
 }
 
+func isManagedAudio(x Component) bool {
+	return isManagedTTS(x) || isManagedMusic(x) || x.ComposeAsset == "compose.extra-sfx.yaml"
+}
+
+func isOnDemandAudio(x Component) bool {
+	return x.ComposeAsset == "compose.extra-fish.yaml" || isManagedMusic(x) || x.ComposeAsset == "compose.extra-sfx.yaml"
+}
+
 func isQwenImage21(x Component) bool {
 	return x.ComposeAsset == "compose.qwen-image21.yaml" || x.ComposeAsset == "compose.qwim-mmh3.yaml"
 }
@@ -437,9 +445,9 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 		if reclaimed {
 			continue
 		}
-		// Fish and music cold starts may only lack immediate pages after loading
+		// Audio cold starts may only lack immediate pages after loading
 		// weights. Reclaim closed file pages before displacing a resident image.
-		if (isManagedMusic(x) || x.ComposeAsset == "compose.extra-fish.yaml") && !running && !cacheReclaimed && memory.AvailableGiB >= needed+normalizedMemoryReserve(reserve) {
+		if isOnDemandAudio(x) && !running && !cacheReclaimed && memory.AvailableGiB >= needed+normalizedMemoryReserve(reserve) {
 			var cold *cudaStartMemoryError
 			if errors.As(err, &cold) {
 				cacheReclaimed = true
@@ -449,9 +457,9 @@ func (c *Controller) acquireManagedWorkload(ctx context.Context, b Bundle, x Com
 				continue
 			}
 		}
-		// Fish's larger cold footprint may temporarily displace an idle image
+		// Cold audio startup may temporarily displace an idle image
 		// model. This applies only to this lease; KeepResident remains unchanged.
-		if x.ComposeAsset == "compose.extra-fish.yaml" || isManagedMusic(x) {
+		if isOnDemandAudio(x) {
 			didDisplace := false
 			for _, image := range c.Catalog().BundleComponents(b.ID) {
 				if isQwenImage21(image) && image.KeepResident && c.local(image) && c.componentRunning(ctx, image) {
@@ -524,7 +532,7 @@ func (c *Controller) AdoptIdleWorkloads(bundleID string) {
 	}
 	for _, id := range c.workloadBundle(b).Components {
 		x, found := c.Catalog().ResolveSupport(bundleID, id)
-		if found && (x.ComposeAsset == "compose.extra-embedding.yaml" || isQwenImage21(x) || ((isManagedTTS(x) || isManagedMusic(x)) && c.local(x))) {
+		if found && (x.ComposeAsset == "compose.extra-embedding.yaml" || isQwenImage21(x) || (isManagedAudio(x) && c.local(x))) {
 			c.workloadActivity(x)()
 		}
 	}

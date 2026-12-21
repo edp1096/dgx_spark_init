@@ -93,10 +93,10 @@ def _insert(scene, ordinal, moving):
     angles = ("tight detail shot of the subject in action", "wider establishing view from a different angle",
               "medium side view of the next action", "overhead insert of the relevant object or activity")
     angle = angles[ordinal % len(angles)]
-    prompt = (f"Complementary shot {ordinal+1}. A {angle}. Show a distinct subsequent moment, "
-              "same subject and setting, centered for vertical cropping. No lettering or collage. "
-              f"Scene context: {scene.get('image_prompt', '')[:1050]}. "
-              f"Illustrate this narration: {scene.get('narration', '')[:500]}")
+    if ordinal >= len(angles):
+        angle += " from a different camera height, lens " + str(35 + 3*ordinal) + "mm"
+    prompt = (f"A {angle}, one continuous full-frame view, centered for vertical cropping. "
+              f"{scene.get('image_prompt', '')[:1800]}")
     return {"visual":"video" if moving else "image", "image_prompt":prompt, "position":"after"}
 
 
@@ -230,6 +230,10 @@ def assemble(project, folder, parent, scene, index, result, bridge, beats=()):
     frames = round(scene["duration"] * FPS)
     requests = list(scene.get("cutaways", []))
     fixed = result.get("fixed_edit")
+    if (result["kind"]=="image" and not requests and frames > STILL_FRAMES*MAX_STRETCH
+            and not (project.voice_only or fixed or scene.get("attachment_id") or scene.get("asset_id")
+                     or scene.get("reuse_scene") is not None)):
+        requests.append(_insert(scene, 0, False))
     if result["kind"] == "image" and (not requests or project.voice_only):
         return
     shots = []
@@ -282,12 +286,11 @@ def assemble(project, folder, parent, scene, index, result, bridge, beats=()):
         return
     if fixed and frames < shots[0]["available"]:
         shots[0]["retime_full"] = True
-    size = "1024:1024" if result["kind"] == "image" else "1280:720"
+    size = "720:1280"
     if fixed:
         # Keep the source aspect ratio when changing only a narrator's timing.
         size = "iw:ih"
-    elif result["kind"] == "video" and any(c["kind"] == "image" for c in scene["cuts"]):
-        size = "720:1280"
+
     target = folder / f"edit-{index}.mp4"
     cache = target.with_suffix(".json")
     settings = {"cuts":shots, "size":size, "version":1}

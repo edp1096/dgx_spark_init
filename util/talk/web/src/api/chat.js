@@ -1,3 +1,4 @@
+import {reviewVideo} from "./youtube.js";
 export async function getActiveChat(sessionId) {
   const response = await fetch(`/api/chat/active?session_id=${encodeURIComponent(sessionId)}`, { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(await response.text());
@@ -46,6 +47,8 @@ export async function consumeSSE(response, handlers) {
       if (event === 'user_avatar') handlers.userAvatar?.(data);
       if (event === 'assistant_avatar') handlers.assistantAvatar?.(data);
       if (event === 'session_title') handlers.sessionTitle?.(data);
+      if (event === "shorts_series") window.dispatchEvent(new CustomEvent("shorts-series",{detail:data}));
+      if (event === "youtube_review") reviewVideo(data.session,data.item);
       if (event === 'session_folder') handlers.sessionFolder?.(data);
       if (event === 'steering_applied') handlers.steeringApplied?.(data);
       if (event === 'generation_begin') handlers.generationBegin?.(data);

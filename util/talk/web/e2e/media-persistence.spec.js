@@ -66,6 +66,15 @@ test('keeps video despite a decoder failure, a later cover, completion and reloa
     await page.reload();
     await expect(player).toHaveAttribute('src', source);
     await expect(page.locator('.messages article.mine .media-image')).toHaveCount(1);
+    config.tools.enabled = true;
+    expect((await request.put("/api/config", {data:config})).ok()).toBeTruthy();
+    const review=page.getByRole('dialog',{name:'YouTube 업로드 검토'});
+    await page.getByRole('button',{name:'YouTube 업로드',exact:true}).click();
+    await expect(review).toBeVisible();
+    await review.getByText('닫기').click();
+    await page.locator('.composer textarea').fill('방금 영상 유튜브에 올려라');
+    await page.locator('.composer textarea').press('Enter');
+    await expect(review).toBeVisible();
   } finally {
     finish();
     if (session) await request.delete(`/api/sessions/${session.id}`);

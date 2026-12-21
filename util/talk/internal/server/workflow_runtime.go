@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"sparktalk/internal/config"
@@ -46,6 +47,25 @@ func workflowMarker(messages []llm.Message) (string, string) {
 	return "", text
 }
 
+// A routine briefing belongs to the ordinary tool loop, which can also
+// finish chat organization. Explicit workflow markers are handled separately.
+var briefingTopic = regexp.MustCompile(`(?i)뉴스|날씨|일기\s*예보|기상\s*예보|헤드라인|주요\s*소식|\b(news|weather|headlines)\b|新闻|天气`)
+var briefingProcedure = regexp.MustCompile(`(?i)보고서|리포트|워크플로|작업\s*절차|심층\s*(조사|분석)|\b(report|workflow|deep research)\b`)
+
+func directBriefing(text string) bool {
+	if !briefingTopic.MatchString(text) || briefingProcedure.MatchString(text) {
+		return false
+	}
+	groups, _ := routeRules(text)
+	for _, g := range groups {
+		switch g {
+		case "document", "code", "media", "ssh":
+			return false
+		}
+	}
+	return true
+}
+
 // Use the same workflow list for budgeting, the tool schema, and admission.
 // Manual skill selections and explicitly routed workflows bypass automatic selection.
 func (r *completionToolRegistry) addWorkflowStart(s *Server, enabled bool, messages []llm.Message) (map[string]bool, error) {
@@ -53,6 +73,9 @@ func (r *completionToolRegistry) addWorkflowStart(s *Server, enabled bool, messa
 		return nil, nil
 	}
 	if marker, _ := workflowMarker(messages); marker != "" {
+		return nil, nil
+	}
+	if directBriefing(currentTitleRequestText(messages)) {
 		return nil, nil
 	}
 	items, err := s.allWorkflows()

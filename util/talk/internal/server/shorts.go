@@ -34,6 +34,10 @@ type shortsScene struct {
 	Manim           json.RawMessage `json:"manim,omitempty"`
 }
 type shortsRequest struct {
+	Shot             int             `json:"shot,omitempty"`
+	Cutaway          bool            `json:"cutaway,omitempty"`
+	Repair           bool            `json:"repair,omitempty"`
+	SeriesReview     bool            `json:"series_review,omitempty"`
 	SpeechSeed       uint32          `json:"speech_seed,omitempty"`
 	VerifiedQuotes   []shortsQuote   `json:"verified_quotes,omitempty"`
 	Narrators        []string        `json:"narrators,omitempty"`
@@ -313,7 +317,7 @@ func (s *Server) shortsPublish(ctx context.Context, a shortsRequest) (any, error
 		return nil, err
 	}
 	attachment.SourceURL = marker
-	message, err := s.db.AddMessage(a.SessionID, "assistant", job.Title+" · 720×1280 세로 영상"+quoteSourceNote(job.VerifiedQuotes), "", nil, []db.Attachment{attachment})
+	message, err := s.db.AddMessage(a.SessionID, "assistant", job.Title+" · 세로 영상"+quoteSourceNote(job.VerifiedQuotes), "", nil, []db.Attachment{attachment})
 	if err != nil {
 		return nil, err
 	}
@@ -389,11 +393,14 @@ func (s *Server) shortsSpeech(ctx context.Context, a shortsRequest) (result any,
 			voice["pinned_reference"] = resolved.Pinned
 		}
 	}
+	s.series.speechPhases.Store(a.SessionID, "Fish 음성 서비스 준비")
+	defer s.series.speechPhases.Delete(a.SessionID)
 	release, err := s.acquireWorkload(ctx, "extra-fish")
 	if err != nil {
 		return nil, err
 	}
 	defer finishWorkload(release, &resultErr)
+	s.series.speechPhases.Store(a.SessionID, fmt.Sprintf("Fish 음성 합성 · %d장면", len(texts)))
 	cfg, _ = s.snapshot()
 	payload := map[string]any{"texts": texts}
 	if a.SpeechSeed != 0 {
@@ -416,6 +423,9 @@ func (s *Server) shortsSpeech(ctx context.Context, a shortsRequest) (result any,
 	}
 	var data json.RawMessage
 	err = json.NewDecoder(io.LimitReader(response.Body, 40<<20)).Decode(&data)
+	if err == nil {
+		s.series.speechPhases.Store(a.SessionID, "음성 합성 완료 · 서비스 복구 및 음성 전달 대기")
+	}
 	return data, err
 }
 
@@ -497,6 +507,7 @@ func (s *Server) shortsAsset(ctx context.Context, a shortsRequest) (any, error) 
 	scene := a.Scene
 	cfg, _ := s.snapshot()
 	var attachment db.Attachment
+	var report referenceReport
 	kind := "image"
 	if scene.AttachmentID != "" {
 		images, err := s.sessionImageAttachments(a.SessionID)
@@ -508,20 +519,17 @@ func (s *Server) shortsAsset(ctx context.Context, a shortsRequest) (any, error) 
 		if !ok {
 			return nil, fmt.Errorf("이 대화에 이미지가 없습니다")
 		}
-	} else if scene.Visual == "image" {
-		args, _ := json.Marshal(map[string]any{"operation": "generate", "prompt": scene.ImagePrompt})
-		result, err := s.executeImageGenerateTool(ctx, a.SessionID, cfg.Image, llm.ToolCall{ID: "shorts-image", Function: llm.FunctionCall{Arguments: string(args)}}, nil)
+	} else if scene.Visual == "image" || scene.Visual == "video" {
+		var err error
+		attachment, report, err = s.generateShortFrame(ctx, a)
 		if err != nil {
 			return nil, err
 		}
-		if result.Attachment != nil {
-			attachment = *result.Attachment
-		} else if len(result.Attachments) > 0 {
-			attachment = result.Attachments[0]
-		} else {
-			return nil, fmt.Errorf("이미지 출력이 없습니다")
-		}
-	} else if scene.Visual == "video" {
+	}
+	if scene.Visual == "video" && scene.AttachmentID == "" {
+		first := attachment
+		defer s.discardExternalVideo(first)
+		ctx = withRequestAttachments(ctx, a.SessionID, []db.Message{{Role: "user", SessionID: a.SessionID, Attachments: []db.Attachment{first}}})
 		kind = "video"
 		reg := completionToolRegistry{sessionID: a.SessionID, handlers: map[string]registeredToolHandler{}}
 		s.registerVideoTool(ctx, &reg, cfg, func(item db.Attachment) error { attachment = item; return nil })
@@ -529,11 +537,15 @@ func (s *Server) shortsAsset(ctx context.Context, a shortsRequest) (any, error) 
 		if !ok {
 			return nil, fmt.Errorf("영상 생성 서비스가 없습니다")
 		}
-		args, _ := json.Marshal(map[string]any{"prompt": scene.ImagePrompt, "resolution": "720p"})
+		motion := scene.ImagePrompt
+		if report.Status == "reference" {
+			motion = "Continuous motion from the supplied frame. Keep the same people, clothes, prop geometry and background. Maintain physical contact and weight. No cuts or morphing. " + motion
+		}
+		args, _ := json.Marshal(map[string]any{"prompt": motion, "resolution": "720p", "first_frame_image_id": first.ID})
 		if _, err := handler(ctx, llm.ToolCall{ID: "shorts-video", Function: llm.FunctionCall{Arguments: string(args)}}, nil, nil); err != nil {
 			return nil, err
 		}
-	} else {
+	} else if attachment.ID == "" {
 		return nil, fmt.Errorf("지원하지 않는 장면 종류")
 	}
 	file, err := s.media.Open(attachment)
@@ -545,7 +557,7 @@ func (s *Server) shortsAsset(ctx context.Context, a shortsRequest) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"data": base64.StdEncoding.EncodeToString(data), "kind": kind, "attachment": attachment}, nil
+	return map[string]any{"data": base64.StdEncoding.EncodeToString(data), "kind": kind, "attachment": attachment, "reference": report}, nil
 }
 
 func (s *Server) registerShortsTool(reg *completionToolRegistry) {
@@ -574,7 +586,7 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 	if !cfg.SupportDisabled("music-ace") {
 		s.registerMusicTool(reg)
 	}
-	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_generate", Description: "Create a 720x1280 Korean short (usually 30–60 seconds) directly in this conversation. Fish voice, captions and animated scenes; optional generated images/video and default instrumental BGM. Default to one narrator. For captions with music only, omit speech. Multiple voices require an explicit request. Streams progress while waiting, then attaches the MP4. For an attributed quotation short, preserve the exact request and speaker in brief. SparkTalk looks up original text and adds references to the chat only. Never invent quotations, URLs or on-screen citations. Use only for a requested short video. No separate interface or user button is required.", Parameters: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","maxLength":100},"brief":{"type":"string","minLength":3,"maxLength":12000},"narration_enabled":{"type":"boolean","default":true,"description":"False for captions with music and no narrator. Music is independent."},"bgm":{"type":"boolean","default":true,"description":"Music is on by default. Set false only if the user requests no music."},"duration_seconds":{"type":"integer","minimum":15,"maximum":120,"description":"Requested finished duration in seconds; use 60 for one minute."},"source_job_id":{"type":"string"},"template_id":{"type":"string"},"design_mode":{"type":"string","enum":["redesign","preserve"],"description":"Default redesign. Use preserve only when the user explicitly wants the existing visual design unchanged."},"asset_ids":{"type":"array","items":{"type":"string"}},"preview_only":{"type":"boolean"},"voice_preset":{"type":"string","description":"Exact installed voice_id from shorts_voices list; overrides the conversation default."}},"required":["title","brief"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, messages []llm.Message, emit eventEmitter) (registeredToolResult, error) {
+	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_generate", Description: "Create a vertical Korean short (usually 30–60 seconds) directly in this conversation. Fish voice, captions and animated scenes; optional generated images/video and default instrumental BGM. Default to one narrator. For captions with music only, omit speech. Multiple voices require an explicit request. Streams progress while waiting, then attaches the MP4. For an attributed quotation short, preserve the exact request and speaker in brief. SparkTalk looks up original text and adds references to the chat only. Never invent quotations, URLs or on-screen citations. Use only for a requested short video. No separate interface or user button is required.", Parameters: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","maxLength":100},"brief":{"type":"string","minLength":3,"maxLength":12000},"narration_enabled":{"type":"boolean","default":true,"description":"False for captions with music and no narrator. Music is independent."},"bgm":{"type":"boolean","default":true,"description":"Music is on by default. Set false only if the user requests no music."},"duration_seconds":{"type":"integer","minimum":15,"maximum":120,"description":"Requested finished duration in seconds; use 60 for one minute."},"source_job_id":{"type":"string"},"template_id":{"type":"string"},"design_mode":{"type":"string","enum":["redesign","preserve"],"description":"Default redesign. Use preserve only when the user explicitly wants the existing visual design unchanged."},"asset_ids":{"type":"array","items":{"type":"string"}},"preview_only":{"type":"boolean"},"voice_preset":{"type":"string","description":"Exact installed voice_id from shorts_voices list; overrides the conversation default."}},"required":["title","brief"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, messages []llm.Message, emit eventEmitter) (registeredToolResult, error) {
 		var args struct {
 			Title            string   `json:"title"`
 			Brief            string   `json:"brief"`
@@ -821,6 +833,11 @@ func (s *Server) shortsJobResult(ctx context.Context, job shortsJob) (registered
 // when new chat input arrives so natural-language status/cancel can run.
 func (s *Server) waitForShorts(ctx context.Context, sessionID, callID string, job shortsJob, emit eventEmitter) (registeredToolResult, error) {
 	defer func() {
+		if job.Status != "queued" && job.Status != "running" {
+			s.clearShortRefs(sessionID + "/" + job.ID)
+		}
+	}()
+	defer func() {
 		if errors.Is(context.Cause(ctx), errChatStopped) && (job.Status == "queued" || job.Status == "running") {
 			stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -832,6 +849,9 @@ func (s *Server) waitForShorts(ctx context.Context, sessionID, callID string, jo
 	lastStage := ""
 	for {
 		if emit != nil {
+			if phase, ok := s.series.visualPhases.Load(sessionID); ok {
+				job.Stage = phase.(string)
+			}
 			step, total := int(max(0, min(100, job.Progress))), 100
 			elapsed := 0.0
 			if job.Created > 0 {

@@ -26,7 +26,7 @@ type generationProgress struct {
 }
 
 func (p generationProgress) label() string {
-	if p.Kind == "music" && p.Detail != "" {
+	if (p.Kind == "music" || p.Kind == "sfx") && p.Detail != "" {
 		return p.Detail
 	}
 	if p.Event == "idle" {

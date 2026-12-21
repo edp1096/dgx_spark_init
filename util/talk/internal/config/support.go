@@ -19,6 +19,8 @@ func (c Config) SupportEnabled(key string) bool {
 		return false
 	}
 	switch key {
+	case "sfx":
+		return c.Runtime.Mode == "managed" && c.Runtime.Catalog != nil
 	case "shorts", "fish", "music-ace":
 		return c.Runtime.Mode == "managed"
 	case "embedding":
@@ -39,11 +41,11 @@ func (c Config) SupportEnabled(key string) bool {
 
 func (c Config) SupportEndpoint(key string) string {
 	switch key {
-	case "shorts", "fish", "music-ace":
+	case "shorts", "fish", "music-ace", "sfx":
 		id := "extra-" + key
 		if c.Runtime.Catalog != nil {
 			// Read the current snapshot. Its indexes can still point at the previous deployment.
-			if key == "shorts" || key == "music-ace" {
+			if key != "fish" {
 				for _, b := range c.Runtime.Catalog.Bundles {
 					if b.ID != c.supportBundle() {
 						continue
@@ -65,6 +67,9 @@ func (c Config) SupportEndpoint(key string) string {
 		}
 		if key == "music-ace" {
 			return "http://127.0.0.1:8727"
+		}
+		if key == "sfx" {
+			return "http://127.0.0.1:8731"
 		}
 		return "http://127.0.0.1:8726"
 	case "embedding":

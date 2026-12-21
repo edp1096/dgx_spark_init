@@ -110,6 +110,23 @@ class DurableTests(unittest.TestCase):
     def tearDown(self):
         self.root.stop(); self.directory.cleanup()
 
+    def test_remove_project_only_after_confirmation_and_terminal_state(self):
+        job = store.create(store.Project(session_id="api-test", title="테스트", brief="test"))
+        key = job["id"]
+        folder = store.ROOT/key
+        folder.mkdir(exist_ok=True)
+        (folder/"final.mp4").write_bytes(b"video")
+        with self.assertRaises(ValueError):
+            store.delete_series_job(key, "api-test")
+        store.update(key, "completed", "done", 100)
+        with self.assertRaises(ValueError):
+            store.delete_series_job(key, "api-other")
+        self.assertTrue(folder.exists())
+        store.delete_series_job(key, "api-test")
+        self.assertFalse(folder.exists())
+        with self.assertRaises(KeyError):
+            store.get(key)
+
     def test_restart_requeues_interrupted_work_and_retains_completed_stages(self):
         project = store.create(store.Project(session_id="session", title="시험", brief="작업 복원"))
         self.assertEqual(store.claim(), project["id"])
@@ -124,7 +141,10 @@ class DurableTests(unittest.TestCase):
         store.claim(); store.action(project["id"], "cancel"); store.initialize()
         self.assertEqual(store.get(project["id"])["status"], "canceled")
         self.assertIsNone(store.claim())
-        store.action(project["id"], "retry")
+        store.update(project["id"], "failed", "검수", 72)
+        retried = store.action(project["id"], "retry", series_review=True)
+        self.assertEqual(retried["progress"], 0)
+        self.assertTrue(retried["project"]["series_review"])
         self.assertEqual(store.claim(), project["id"])
 
 

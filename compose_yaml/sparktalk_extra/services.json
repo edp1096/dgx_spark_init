@@ -66,8 +66,8 @@
     "description": "대본·음성·애니메이션 세로 영상",
     "port": 8725,
     "internal_port": 8725,
-    "image": "ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.22",
-    "version": "0.4.22",
+    "image": "ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.32",
+    "version": "0.4.32",
     "build_asset": "extra-shorts",
     "dockerfile": "Dockerfile"
   },
@@ -106,5 +106,17 @@
     "version": "0.3.0-unlimited-q8",
     "build_asset": "document-digitizer",
     "dockerfile": "Dockerfile.llama"
+  },
+  {
+    "key": "sfx",
+    "id": "extra-sfx",
+    "name": "Stable Audio 3 Medium SFX",
+    "description": "텍스트로 게임·환경 효과음 생성",
+    "port": 8731,
+    "internal_port": 8731,
+    "image": "ghcr.io/edp1096/dgx_spark_init/extra-sfx:0.1.0",
+    "version": "0.1.0",
+    "build_asset": "extra-sfx",
+    "dockerfile": "Dockerfile"
   }
 ]

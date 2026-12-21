@@ -1,12 +1,19 @@
 package config
 
-import "sparktalk/internal/orchestrator"
+import (
+	"slices"
+
+	"sparktalk/internal/orchestrator"
+)
 
 // Add optional services without replacing custom deployments or set membership.
 func (c *Config) ensureShortsSupport() {
 	defaults, err := orchestrator.LoadCatalog()
 	if err != nil || c.Runtime.Catalog == nil {
 		return
+	}
+	if worker, ok := defaults.Component("extra-sfx"); ok {
+		c.addLocalSFX(worker)
 	}
 	for _, id := range []string{"extra-shorts", "extra-fish", "extra-music-ace"} {
 		found := false
@@ -77,5 +84,29 @@ func (c *Config) restrictConstrainedAudioSupport() {
 				b.DisabledSupport = append(b.DisabledSupport, id)
 			}
 		}
+	}
+}
+
+// Add membership only when upgrading a catalog without an SFX worker.
+// Subsequent edits to membership and deployments are preserved.
+func (c *Config) addLocalSFX(worker orchestrator.Component) {
+	const id = "qwen38fn_exl3"
+	cat := c.Runtime.Catalog
+	if slices.ContainsFunc(cat.Components, func(x orchestrator.Component) bool { return x.ID == worker.ID }) {
+		return
+	}
+	i := slices.IndexFunc(cat.Bundles, func(b orchestrator.Bundle) bool { return b.ID == id })
+	j := slices.IndexFunc(cat.Components, func(x orchestrator.Component) bool { return x.ID == id })
+	if i < 0 || j < 0 {
+		return
+	}
+	b := &cat.Bundles[i]
+	llm := b.Bindings[id].Apply(cat.Components[j])
+	if !slices.Contains(b.Components, id) || llm.Controller != "compose" || (llm.Host != "" && llm.Host != "local") {
+		return
+	}
+	cat.Components = append(cat.Components, worker)
+	if !slices.Contains(b.Components, worker.ID) {
+		b.Components = append(b.Components, worker.ID)
 	}
 }

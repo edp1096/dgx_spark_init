@@ -250,6 +250,13 @@ func (s *Server) runContextCompletion(
 			turn.anchor, turn.base = items[i].ID, items[i].Content
 		}
 	}
+	// Preparing an upload needs the existing video, not decoded frames or a model turn.
+	if cfg.Tools.Enabled && seriesIntent(turn.base) {
+		return s.seriesChat(turn.base, emit)
+	}
+	if cfg.Tools.Enabled && ytIntent(turn.base) {
+		return s.ytPrepare(sessionID, items, emit)
+	}
 	ctx = context.WithValue(ctx, originalImageRequestKey{}, requestedOriginalImagesInMessages(items))
 	ctx = withRequestAttachments(ctx, sessionID, items)
 	turn.mu.Lock()

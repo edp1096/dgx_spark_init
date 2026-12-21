@@ -722,5 +722,8 @@
   {
     "source": "compose_yaml/gemma26_sglang/compose.talk.yaml",
     "target": "compose.gemma4-26b-a4b.yaml"
-  }
+  },
+  {"source": "compose_yaml/stable_audio_3/Dockerfile", "target": "extra-sfx/Dockerfile"},
+  {"source": "compose_yaml/stable_audio_3/worker.cpp", "target": "extra-sfx/worker.cpp"},
+  {"source": "compose_yaml/stable_audio_3/api.py", "target": "extra-sfx/api.py"}
 ]

@@ -94,7 +94,7 @@ def timeline(scenes, items, target, voice):
     return result, cursor/24, fit
 
 
-def narration_track(folder, timeline, duration, *, write=True):
+def narration_track(folder, timeline, duration, *, write=True, gap_threshold=None):
     rate = 44100
     data = bytearray(round(duration*rate)*2)
     for index, scene in enumerate(timeline):
@@ -111,7 +111,7 @@ def narration_track(folder, timeline, duration, *, write=True):
     if write:
         with wave.open(str(folder/"narration.wav"), "wb") as audio:
             audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(rate); audio.writeframes(data)
-    metrics = analyze(data, rate)
+    metrics = analyze(data, rate, gap_limit=gap_threshold)
     metrics.pop("hit_cap", None)
     metrics["energy_active_seconds"] = metrics.pop("voiced_seconds")
     return metrics
@@ -126,18 +126,17 @@ def measured_fit(folder, scenes, items, target, voice):
     fit = narration_fit(scenes, items, target, voice)
     if fit["status"] == "fit":
         spans, duration, _ = timeline(scenes, items, target, voice)
-        metrics = narration_track(folder, spans, duration, write=False)
+        metrics = narration_track(folder, spans, duration, write=False, gap_threshold=gap_limit(voice))
         fit["longest_internal_silence"] = metrics["longest_internal_silence"]
         if fit["longest_internal_silence"] > gap_limit(voice):
             fit["status"] = "gap_too_long"
-            start = metrics["longest_gap_start"]
-            end = start + metrics["longest_internal_silence"]
-            fit["gap_start_seconds"] = start
+            fit["gap_start_seconds"] = metrics["longest_gap_start"]
+            fit["gaps"] = metrics["gaps"]
             fit["gap_scenes"] = [
                 i for i, span in enumerate(spans)
-                if span["voice_duration"] and
-                min(end, span["voice_start"] + span["voice_duration"]) -
-                max(start, span["voice_start"]) > .04
+                if span["voice_duration"] and any(
+                    min(end, span["voice_start"] + span["voice_duration"]) -
+                    max(start, span["voice_start"]) > .04 for start, end in metrics["gaps"])
             ]
     return fit
 
@@ -238,5 +237,7 @@ def mux(folder, duration, music, *, narration_enabled=True):
         args += ["-c:a", "aac"]
     if music["kind"] == "generated":
         args += ["-ar", "48000", "-ac", "2", "-b:a", "192k"]
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *args, "-c:v", "copy", "-t", str(duration),
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *args, "-vf", "scale=1080:1920:flags=lanczos,setsar=1",
+                    "-c:v", "libx264", "-threads", "4", "-crf", "16", "-preset", "fast",
+                    "-pix_fmt", "yuv420p", "-t", str(duration),
                     "-movflags", "+faststart", "final.mp4"], cwd=folder, check=True)

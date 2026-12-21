@@ -46,6 +46,9 @@ highlights maps caption IDs to one exact word/phrase from that caption, when wan
 Use highlights={} to retain the supplied per-caption emphasis. Do not reuse highlight
 IDs from previous artwork: caption segmentation may have changed.
 CSS MUST explicitly lay out .visual and .caption; there is no default visual theme.
+Keep .caption absolutely positioned so the renderer's readability backing sits behind
+its text box. Captions must stay readable over bright, dark and changing backgrounds:
+use light text, a dark translucent backing or scrim, and a dark outline or shadow.
 Respect caption safe area, minimum font size, maximum lines, and the user's style.
 For full-bleed photography, position photos to cover the whole canvas, add readable
 contrast layers without hiding the photo. Do not add branding, fake UI or unwanted
@@ -178,11 +181,12 @@ def caption_timeline(timeline, settings):
 
 
 def specification(plan, timeline, duration, assets):
-    return {"width": 720, "height": 1280, "fps": 24, "duration": duration,
+    width, height = CANVAS
+    return {"width": width, "height": height, "fps": 24, "duration": duration,
             "narration_enabled": plan.get("narration_enabled", True),
             "title": plan["title"], "design_brief": plan["design_brief"],
             "headline_rules": plan.get("headline") if plan.get("version",2)>=3 else None,
-            "caption_rules": plan["captions"], "caption_safe_pixels": {"left":720*plan["captions"]["safe_x"],"right":720*(1-plan["captions"]["safe_x"]),"top":1280*plan["captions"]["safe_top"],"bottom":1280*plan["captions"]["safe_bottom"]}, "scenes": [{**scene, "id": i} for i, scene in enumerate(timeline)],
+            "caption_rules": plan["captions"], "caption_safe_pixels": {"left":width*plan["captions"]["safe_x"],"right":width*(1-plan["captions"]["safe_x"]),"top":height*plan["captions"]["safe_top"],"bottom":height*plan["captions"]["safe_bottom"]}, "scenes": [{**scene, "id": i} for i, scene in enumerate(timeline)],
             "captions": caption_timeline(timeline, plan["captions"]), "assets": assets}
 
 
@@ -204,6 +208,27 @@ class OverlayValidator(HTMLParser):
 
 
 FONT_FAMILIES = ("Noto Sans CJK KR", "Noto Serif CJK KR", "Noto Sans", "Noto Serif")
+
+# The working composition stays at 720x1280. A 1080x1920 delivery is derived
+# from the finished file after audio muxing; it never changes this canvas.
+CANVAS = (720, 1280)
+DELIVERY_CANVAS = (1080, 1920)
+CAPTION_READABILITY_MARKER = "/* Renderer caption readability layer */"
+
+# Appended after model CSS so literal Korean captions keep strong figure/ground
+# separation over arbitrary photos, video and gradients. The backing is a
+# pseudo-element, so it does not change the measured .caption text box, its
+# safe-area check, or any author animation.
+CAPTION_READABILITY_CSS = CAPTION_READABILITY_MARKER + """
+.caption{color:#fff!important;font-weight:700;line-height:1.34;letter-spacing:-.02em;
+ word-break:keep-all;overflow-wrap:anywhere;isolation:isolate;
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.85),0 0 18px rgba(0,0,0,.6)!important;
+ -webkit-text-stroke:.03em rgba(0,0,0,.55);paint-order:stroke fill}
+.caption::before{content:"";position:absolute;inset:-9px -16px;z-index:-1;border-radius:18px;
+ background:linear-gradient(180deg,rgba(7,12,24,.74),rgba(7,12,24,.84));
+ box-shadow:0 6px 22px rgba(0,0,0,.3),inset 0 0 0 1px rgba(255,255,255,.09);pointer-events:none}
+.caption em{color:#ffe08a;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 10px rgba(0,0,0,.8)!important}
+"""
 
 
 def normalize_artwork(artwork):
@@ -420,7 +445,11 @@ def compile_composition(folder, spec, artwork):
         elif asset["kind"] == "svg":
             clips.append(f'<img id="decoration-{index}" class="clip decoration" src="{asset["path"]}" data-start="0" data-duration="{spec["duration"]}" data-track-index="30">')
     # Only canvas and timing infrastructure live here; the model owns the theme.
-    reset = "*{box-sizing:border-box}html,body{margin:0;width:720px;height:1280px;overflow:hidden}#shorts{position:relative;width:720px;height:1280px;overflow:hidden}.clip{visibility:hidden}.scene-title{display:none}#project-title{margin:0}.caption .line{display:block}.caption em{font-style:normal}"
+    width, height = CANVAS
+    reset = (f"*{{box-sizing:border-box}}html,body{{margin:0;width:{width}px;height:{height}px;overflow:hidden}}"
+             f"#shorts{{position:relative;width:{width}px;height:{height}px;overflow:hidden}}"
+             ".clip{visibility:hidden}.scene-title{display:none}#project-title{margin:0}"
+             ".caption .line{display:block}.caption em{font-style:normal}")
     for family in FONT_FAMILIES:
         reset += '@font-face{font-family:"'+family+'";src:local("'+family+'");font-weight:normal}@font-face{font-family:"'+family+'";src:local("'+family+' Bold");font-weight:bold}'
     csp = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
@@ -434,7 +463,19 @@ def compile_composition(folder, spec, artwork):
         title_duration = 0 if headline["mode"] == "none" else min(spec["duration"],headline["duration_seconds"]) if headline["mode"] == "opening" else spec["duration"]
         title_text = ''.join('<span class="headline-line">'+html.escape(line)+'</span>' for line in (headline["text"] or spec["title"]).split('\n'))
         reset += '.headline-line{display:block}'
-    document = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><meta name="viewport" content="width=720,height=1280"><title>'+html.escape(spec["title"])+'</title><script src="gsap.js"></script><script src="lottie.js"></script><style>'+reset+"\n"+artwork["css"]+'</style></head><body><div id="shorts" data-composition-id="shorts" data-start="0" data-duration="'+str(spec["duration"])+'" data-width="720" data-height="1280" data-fps="24"><h1 id="project-title" class="clip project-title" data-start="0" data-duration="'+str(title_duration)+'" data-track-index="210">'+title_text+"</h1>"+"\n".join(clips)+overlays+'</div><script src="artwork.js"></script></body></html>'
+    # Authored artwork gets the renderer contrast layer after its own CSS so
+    # equal-specificity author colors cannot accidentally reduce legibility.
+    # The recovery layout already embeds equivalent contrast rules and carries
+    # the marker, so it is not darkened twice.
+    styling = artwork["css"]
+    if CAPTION_READABILITY_MARKER not in styling:
+        styling += "\n" + CAPTION_READABILITY_CSS
+    document = ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+csp
+                +f'"><meta name="viewport" content="width={width},height={height}"><title>'+html.escape(spec["title"])
+                +'</title><script src="gsap.js"></script><script src="lottie.js"></script><style>'+reset+"\n"+styling
+                +'</style></head><body><div id="shorts" data-composition-id="shorts" data-start="0" data-duration="'+str(spec["duration"])
+                +f'" data-width="{width}" data-height="{height}" data-fps="24"><h1 id="project-title" class="clip project-title" data-start="0" data-duration="'+str(title_duration)
+                +'" data-track-index="210">'+title_text+"</h1>"+"\n".join(clips)+overlays+'</div><script src="artwork.js"></script></body></html>')
     js_spec = json.dumps(spec, ensure_ascii=False).replace("<", "\\u003c")
     js = "const spec="+js_spec+";const tl=gsap.timeline({paused:true});window.__shorts_spec=spec;window.__hfLottie=[];window.__lottieReady=[];\n"
     js += "for(const a of "+json.dumps(animations)+"){const p=lottie.loadAnimation({container:document.getElementById(a.id),renderer:'svg',autoplay:false,loop:true,path:a.path});window.__hfLottie.push(p);window.__lottieReady.push(new Promise((resolve,reject)=>{p.addEventListener('DOMLoaded',resolve);p.addEventListener('data_failed',()=>reject(new Error('Lottie load failed')));}));}\n"
@@ -482,16 +523,20 @@ def recovery_layout(spec):
     cap = spec["caption_rules"]
     left = math.ceil(width * cap["safe_x"])
     bottom = math.ceil(height * (1 - cap["safe_bottom"])) + 12
-    css = f"""
+    css = f"""{CAPTION_READABILITY_MARKER}
 #shorts{{background:#101b32;color:white}}
 .visual{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}}
 .visual-typography{{background:radial-gradient(ellipse at 70% 38%,#234564,#0b1428 74%)}}
 .scene-title{{display:none}}
 .caption{{position:absolute;left:{left}px;bottom:{bottom}px;width:{width-2*left}px;
-font:700 {cap["min_font_px"]}px/1.33 'Noto Sans CJK KR',sans-serif;
-text-align:center;letter-spacing:-.7px;color:#fff;background:rgba(5,12,27,.87);
-padding:10px 0;border-radius:12px;z-index:8}}
-.caption em{{color:#ffe09d}}
+font:700 {cap["min_font_px"]}px/1.32 'Noto Sans CJK KR',sans-serif;
+text-align:center;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;
+color:#fff;background:rgba(5,12,27,.9);
+padding:10px 0;border-radius:14px;z-index:8;
+text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.8);
+-webkit-text-stroke:.03em rgba(0,0,0,.5);paint-order:stroke fill;
+box-shadow:0 6px 20px rgba(0,0,0,.28)}}
+.caption em{{color:#ffe08a;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.8)}}
 .decoration{{position:absolute;width:150px;height:150px;top:42%;right:12%;z-index:4}}
 """
     title = spec.get("headline_rules")
@@ -500,8 +545,10 @@ padding:10px 0;border-radius:12px;z-index:8}}
         w = math.floor(width*title["safe_right"])-x
         css += f"""
 #project-title{{position:absolute;left:{x}px;width:{w}px;top:{math.ceil(height*title["safe_top"])+8}px;
-text-align:center;background:rgba(5,12,27,.83);border-radius:12px;padding:10px 0;
-color:#fff;font:700 {title["min_font_px"]}px/1.25 'Noto Serif CJK KR',serif;z-index:7}}
+text-align:center;background:rgba(5,12,27,.86);border-radius:14px;padding:10px 0;
+color:#fff;font:700 {title["min_font_px"]}px/1.25 'Noto Serif CJK KR',serif;z-index:7;
+text-shadow:0 1px 2px rgba(0,0,0,.95),0 3px 14px rgba(0,0,0,.8);
+-webkit-text-stroke:.02em rgba(0,0,0,.45);paint-order:stroke fill}}
 .headline-line:first-child{{color:#ffe09d}}
 """
     else:

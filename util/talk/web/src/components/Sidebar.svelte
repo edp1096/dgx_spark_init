@@ -261,8 +261,9 @@
     </section>
   </nav>
   <div class="sidebar-footer-actions">
-    <button class="library-button" class:active={libraryOpen} onclick={onOpenLibrary}>▤ 라이브러리</button>
-    <button class="settings-button" onclick={onOpenSettings}>⚙ 설정</button>
+    <button class="library-button" title="쇼츠 프로젝트" aria-label="▸ 쇼츠 프로젝트" onclick={()=>window.dispatchEvent(new CustomEvent("shorts-series"))}><span class="foot-icon">▸ </span>쇼츠<span class="foot-detail"> 프로젝트</span></button>
+    <button class="library-button" class:active={libraryOpen} onclick={onOpenLibrary} aria-label="▤ 라이브러리"><span class="foot-icon">▤ </span>라이브러리</button>
+    <button class="settings-button" onclick={onOpenSettings} aria-label="⚙ 설정"><span class="foot-icon">⚙ </span>설정</button>
   </div>
   <button class="resize-handle" onpointerdown={onStartResize} aria-label="사이드바 폭 조절"></button>
 </aside>

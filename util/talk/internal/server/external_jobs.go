@@ -76,7 +76,7 @@ func (s *Server) registerExternal(mux *http.ServeMux) {
 	post("images/edits", s.v1Images)
 	post("audio/speech", s.v1Speech)
 	post("audio/transcriptions", s.v1Transcribe)
-	for path, run := range map[string]externalRunner{"music/generations": s.apiMusic, "music/loops": s.apiLoop, "videos": s.apiVideo, "documents/translations": s.apiTranslate, "shorts/generations": s.apiShorts} {
+	for path, run := range map[string]externalRunner{"music/generations": s.apiMusic, "sfx/generations": s.apiSFX, "music/loops": s.apiLoop, "videos": s.apiVideo, "documents/translations": s.apiTranslate, "shorts/generations": s.apiShorts} {
 		post(path, func(w http.ResponseWriter, r *http.Request) {
 			limit := int64(128 << 10)
 			if path == "music/loops" {
@@ -131,6 +131,10 @@ func (s *Server) registerExternal(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/jobs/", s.externalJobAPI)
 }
 func validateExternalInput(kind string, raw []byte) error {
+	if kind == "sfx/generations" {
+		_, err := parseSFXRequest(raw)
+		return err
+	}
 	var in struct {
 		Prompt, Brief, Audio, Text, File string
 		Target                           string `json:"target_language"`

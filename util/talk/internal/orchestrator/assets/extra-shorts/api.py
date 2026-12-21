@@ -226,11 +226,11 @@ def project(job_id: str):
 
 
 @app.post("/v1/projects/{job_id}/{operation}")
-def action(job_id: str, operation: str):
+def action(job_id: str, operation: str, series_review: bool = False):
     if operation not in ("cancel", "retry", "render"):
         raise HTTPException(404)
     try:
-        return store.action(job_id, operation)
+        return store.action(job_id, operation, series_review=series_review)
     except (ValueError, KeyError) as error:
         raise HTTPException(409, str(error)) from error
 
@@ -413,3 +413,11 @@ def voice_preview(voice_id: str, session_id: str = ''):
         return FileResponse(voice_catalog.preview(voice_id, session_id), media_type='audio/wav', filename=voice_id+'-Fish-preview.wav')
     except (ValueError, OSError) as error:
         raise HTTPException(404, str(error)) from error
+
+@app.delete("/v1/projects/{job_id}/series-files")
+def delete_series_files(job_id: str, request: dict = Body(...)):
+    try:
+        store.delete_series_job(job_id, str(request.get("session_id", "")))
+    except (ValueError, OSError) as error:
+        raise HTTPException(409, str(error)) from error
+    return {"deleted": True}

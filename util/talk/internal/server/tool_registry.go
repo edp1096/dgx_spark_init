@@ -168,6 +168,7 @@ func newCompletionToolRegistryForContext(ctx context.Context, server *Server, se
 		if !skipVisual {
 			server.registerVideoTool(ctx, &registry, serverCfg, mediaSink)
 			server.registerShortsTool(&registry)
+			server.registerSFXTool(&registry)
 			server.registerClipProduction(ctx, &registry)
 		}
 		if serverCfg.Extra.DocumentsEnabled && server.media != nil {

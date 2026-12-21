@@ -280,3 +280,22 @@ func TestWorkflowValidationRejectsInvalidDependencies(t *testing.T) {
 		}
 	}
 }
+
+func TestBriefingWorkflowAdmission(t *testing.T) {
+	s, cfg := workflowFixture(t)
+	cfg.Enabled = true
+	for _, q := range []string{"오늘 주요뉴스 날씨. 완료후 리네임 폴더 이동.", "오늘 주요 뉴스 정리", "내일 일기예보", "today's news and weather", "오늘 뉴스 심층 분석 보고서 작성", "오늘 뉴스로 쇼츠 만들어"} {
+		r := newCompletionToolRegistry(s, "s", cfg, true, nil)
+		names, err := r.addWorkflowStart(s, true, []llm.Message{{Role: "user", Content: q}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(q, "보고서") || strings.Contains(q, "쇼츠") {
+			if !names["research-report"] {
+				t.Errorf("explicit substantial task lost workflow options: %q", q)
+			}
+		} else if len(names) != 0 {
+			t.Errorf("briefing offered workflow: %q %v", q, names)
+		}
+	}
+}
