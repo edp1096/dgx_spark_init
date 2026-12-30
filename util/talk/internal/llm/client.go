@@ -158,13 +158,6 @@ func ReasoningOptions(modelType, effort string) map[string]any {
 func applyReasoningOptions(payload map[string]any, modelType, effort string) {
 	modelType = modelidentity.CanonicalID(modelType)
 	effort = NormalizeReasoningEffort(modelType, effort)
-	if modelType == "mistral5" {
-		if effort == "off" {
-			effort = "none"
-		}
-		payload["reasoning_effort"] = effort
-		return
-	}
 	if modelType == "deepseek-v4" {
 		options := map[string]any{"thinking": effort != "off"}
 		if effort != "off" {
@@ -207,13 +200,6 @@ func NormalizeReasoningEffort(modelType, effort string) string {
 	raw := strings.TrimSpace(effort)
 	effort = strings.ToLower(raw)
 	switch modelType {
-	case "mistral5":
-		switch effort {
-		case "low", "high", "max":
-			return effort
-		default:
-			return "off"
-		}
 	case "glm5.3", "deepseek-v4":
 		switch effort {
 		case "", "none", "off", "false", "disabled", "0", "0.0":

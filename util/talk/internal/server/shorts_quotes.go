@@ -515,7 +515,7 @@ func researchQuotes(ctx context.Context, client *llm.Client, model string, w quo
 		return nil, err
 	}
 	if seconds == 0 {
-		seconds = 60
+		seconds = 45
 	}
 	limit := topic.Count
 	if limit == 0 {

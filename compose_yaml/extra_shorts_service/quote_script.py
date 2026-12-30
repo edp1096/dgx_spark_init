@@ -167,9 +167,11 @@ def _quote_only(project,text):
 
 
 def rewrite(project,plan,texts):
-    if getattr(project, "series_review", False):
-        check_display(project, texts)
+    # Locked quotes are still markers here. Validate their positions first,
+    # then validate the actual restored narration with validate() below.
     if not project.verified_quotes:
+        if getattr(project, "series_review", False):
+            check_display(project, texts)
         return texts
     if len(texts)!=len(plan["scenes"]) or any(not isinstance(line,str) for line in texts):
         raise ValueError("모든 기존 장면에 해당하는 대사가 필요합니다.")

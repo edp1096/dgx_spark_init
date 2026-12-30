@@ -16,10 +16,9 @@ test('video review requires explicit approval',async({page,request})=>{
  if(op==='upload')sent=route.request().postDataJSON();
  return route.fulfill({json:({status:{connected:true,channel:'id',name:'Test channel'},draft:{Title:'Hello',Description:'World',Tags:'test'},progress:sent?{Status:'completed',Input:sent,Video:'abc'}:{},upload:true})[op]});
  });
+ await page.route('**/api/sessions/'+session.id+'/messages',route=>route.fulfill({json:[{id:1,role:'assistant',content:'영상 준비 완료',status:'completed',created_at:new Date().toISOString(),attachments:[{id:'vid',name:'test.mp4',mime:'video/mp4',url:'/test.mp4'}]}]}));
  await page.goto('/');
- await page.locator('.composer textarea').waitFor();
- await page.waitForTimeout(400);
- await page.evaluate(session=>window.dispatchEvent(new CustomEvent('youtube-review',{detail:{session,item:{id:'vid',name:'test.mp4',url:'/test.mp4'}}})),session.id);
+ await page.getByRole('button',{name:'YouTube 업로드',exact:true}).first().click({timeout:6000});
  const dialog=page.getByRole('dialog',{name:'YouTube 업로드 검토'});
  await expect(dialog.getByLabel('제목')).toHaveValue('Hello',{timeout:3000});
  expect(sent).toBeUndefined();
@@ -34,27 +33,18 @@ test('YouTube setup link opens usable credentials directly',async({page})=>{
  await expect(page.locator('#youtube-account')).toBeInViewport();
 });
 
-test('local pairing opens the LAN UI and persists after leaving localhost',async({page,baseURL})=>{
+test('LAN phone uses server channel without pairing',async({page,baseURL})=>{
  const lan='http://192.168.100.61:8585';
- let linked=false;
- await page.route(lan+'/**',async route=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route(lan+'/**',route=>{
    const url=new URL(route.request().url());
-   await route.continue({url:baseURL+url.pathname+url.search});
+   return route.continue({url:baseURL+url.pathname+url.search});
  });
- await page.route('**/api/youtube/*',route=>{
-   const url=new URL(route.request().url());
-   if(url.pathname.endsWith('/claim'))linked=url.origin===lan&&route.request().postDataJSON().Code==='testcode';
-   const json=url.pathname.endsWith('/pair')?{url:lan+'/#youtube-link=testcode'}:{connected:url.origin===baseURL||linked,channel:'id',name:'Demo',target:lan};
-   return route.fulfill({json});
- });
- await page.goto('/#youtube');
- await page.getByRole('button',{name:'내부망 Talk 연결',exact:true}).click();
- await expect(page.getByText(/이제 SSH 창/)).toBeVisible();
- expect(page.url()).toEqual(lan+'/#youtube');
- await page.reload();
- await expect(page.getByText(/이제 SSH 창/)).toBeVisible();
+ await page.route('**/api/youtube/status',route=>route.fulfill({json:{connected:true,name:'Demo',channel:'id'}}));
+ await page.goto(lan+'/#youtube');
+ await expect(page.locator('#youtube-account')).toContainText('Demo');
+ await expect(page.locator('#youtube-account input')).toHaveCount(0);
 });
-
 test('LAN inputs transfer only to the local credential form', async({page,context,baseURL})=>{
  const lan='http://192.168.100.61:8585', local='http://localhost:8585';
  let leaked=false;

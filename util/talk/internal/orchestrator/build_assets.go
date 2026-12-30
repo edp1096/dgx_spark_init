@@ -16,8 +16,6 @@ func embeddedBuildAsset(compose string) string {
 	switch compose {
 	case "compose.gemma4-26b-a4b.yaml":
 		return "gemma4-26b-a4b"
-	case "compose.nemochonk.yaml":
-		return "nemochonk"
 	case "compose.nemotron-asr.yaml":
 		return "nemotron-asr"
 	case "compose.qwen-fp4-local.yaml":

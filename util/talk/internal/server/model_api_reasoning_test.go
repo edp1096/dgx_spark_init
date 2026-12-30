@@ -16,8 +16,6 @@ func TestAPIReasoning(t *testing.T) {
 		{"gemma4", "chat/completions", "none", `{"reasoning_effort":"on","custom_params":{"foo":9,"thinking_budget":768}}`, `{"chat_template_kwargs":{"enable_thinking":true},"custom_params":{"foo":9,"thinking_budget":768}}`},
 		{"gemma4", "responses", "none", `{"reasoning":{"effort":"max","summary":"auto"},"chat_template_kwargs":{"enable_thinking":false}}`, `{"chat_template_kwargs":{"enable_thinking":false},"reasoning":{"summary":"auto"}}`},
 		{"gemma4-vllm", "chat/completions", "minimal", `{}`, `{"chat_template_kwargs":{"enable_thinking":true},"thinking_token_budget":64}`},
-		{"mistral5", "chat/completions", "none", `{"reasoning_effort":"medium"}`, `{"reasoning_effort":"high"}`},
-		{"mistral5", "responses", "none", `{"reasoning":{"effort":"xhigh"}}`, `{"reasoning":{"effort":"max"}}`},
 		{"deepseek-v4", "chat/completions", "none", `{"reasoning_effort":"max"}`, `{"chat_template_kwargs":{"reasoning_effort":"max","thinking":true}}`},
 		{"deepseek-v4", "chat/completions", "none", `{}`, `{"chat_template_kwargs":{"thinking":false}}`},
 		{"qwen3.8-tensorfold", "chat/completions", "high", `{}`, `{"chat_template_kwargs":{"enable_thinking":true,"reasoning_effort":"xhigh"}}`},

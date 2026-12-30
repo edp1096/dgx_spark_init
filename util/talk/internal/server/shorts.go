@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -33,6 +34,9 @@ type shortsScene struct {
 	DurationSeconds float64         `json:"duration_seconds,omitempty"`
 	Manim           json.RawMessage `json:"manim,omitempty"`
 }
+
+var explicitShortsTime = regexp.MustCompile(`(?i)(?:[0-9]+(?:[.]\d+)?|한|일|두|삼십|사십|오십|육십)\s*(?:초|분|seconds?\b|minutes?\b|secs?\b|mins?\b|s\b)`)
+
 type shortsRequest struct {
 	Shot             int             `json:"shot,omitempty"`
 	Cutaway          bool            `json:"cutaway,omitempty"`
@@ -328,7 +332,7 @@ func (s *Server) shortsPlan(ctx context.Context, a shortsRequest) (any, error) {
 	// Compatibility entrypoint; the worker supplies the full editable schema to author.
 	a.applyShortsAudio(a.Brief)
 	if a.DurationSeconds == 0 {
-		a.DurationSeconds = 60
+		a.DurationSeconds = 45
 	}
 	input := map[string]any{"brief": a.Brief, "duration_seconds": a.DurationSeconds, "bgm_requested": a.BGM,
 		"schema_hint": "title,design_brief,scenes[{title,narration,visual,image_prompt,points,emphasis}],captions,voice,music,asset_ids,lottie_queries,sources,limitations"}
@@ -586,7 +590,7 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 	if !cfg.SupportDisabled("music-ace") {
 		s.registerMusicTool(reg)
 	}
-	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_generate", Description: "Create a vertical Korean short (usually 30–60 seconds) directly in this conversation. Fish voice, captions and animated scenes; optional generated images/video and default instrumental BGM. Default to one narrator. For captions with music only, omit speech. Multiple voices require an explicit request. Streams progress while waiting, then attaches the MP4. For an attributed quotation short, preserve the exact request and speaker in brief. SparkTalk looks up original text and adds references to the chat only. Never invent quotations, URLs or on-screen citations. Use only for a requested short video. No separate interface or user button is required.", Parameters: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","maxLength":100},"brief":{"type":"string","minLength":3,"maxLength":12000},"narration_enabled":{"type":"boolean","default":true,"description":"False for captions with music and no narrator. Music is independent."},"bgm":{"type":"boolean","default":true,"description":"Music is on by default. Set false only if the user requests no music."},"duration_seconds":{"type":"integer","minimum":15,"maximum":120,"description":"Requested finished duration in seconds; use 60 for one minute."},"source_job_id":{"type":"string"},"template_id":{"type":"string"},"design_mode":{"type":"string","enum":["redesign","preserve"],"description":"Default redesign. Use preserve only when the user explicitly wants the existing visual design unchanged."},"asset_ids":{"type":"array","items":{"type":"string"}},"preview_only":{"type":"boolean"},"voice_preset":{"type":"string","description":"Exact installed voice_id from shorts_voices list; overrides the conversation default."}},"required":["title","brief"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, messages []llm.Message, emit eventEmitter) (registeredToolResult, error) {
+	reg.register(llm.Tool{Type: "function", Function: llm.ToolFunction{Name: "shorts_generate", Description: "Create a vertical Korean short (default automatic 30–55 seconds) directly in this conversation. Fish voice, captions and animated scenes; optional generated images/video and default instrumental BGM. Default to one narrator. For captions with music only, omit speech. Multiple voices require an explicit request. Streams progress while waiting, then attaches the MP4. For an attributed quotation short, preserve the exact request and speaker in brief. SparkTalk looks up original text and adds references to the chat only. Never invent quotations, URLs or on-screen citations. Use only for a requested short video. No separate interface or user button is required.", Parameters: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","maxLength":100},"brief":{"type":"string","minLength":3,"maxLength":12000},"narration_enabled":{"type":"boolean","default":true,"description":"False for captions with music and no narrator. Music is independent."},"bgm":{"type":"boolean","default":true,"description":"Music is on by default. Set false only if the user requests no music."},"duration_seconds":{"type":"integer","minimum":15,"maximum":120,"description":"Only when the user explicitly specifies an exact duration. Otherwise omit for automatic 30–55 seconds."},"source_job_id":{"type":"string"},"template_id":{"type":"string"},"design_mode":{"type":"string","enum":["redesign","preserve"],"description":"Default redesign. Use preserve only when the user explicitly wants the existing visual design unchanged."},"asset_ids":{"type":"array","items":{"type":"string"}},"preview_only":{"type":"boolean"},"voice_preset":{"type":"string","description":"Exact installed voice_id from shorts_voices list; overrides the conversation default."}},"required":["title","brief"],"additionalProperties":false}`)}}, func(ctx context.Context, call llm.ToolCall, messages []llm.Message, emit eventEmitter) (registeredToolResult, error) {
 		var args struct {
 			Title            string   `json:"title"`
 			Brief            string   `json:"brief"`
@@ -613,6 +617,9 @@ func (s *Server) registerShortsTool(reg *completionToolRegistry) {
 			// speech or music on behalf of the user.
 			a.NarrationEnabled, a.BGM = nil, true
 			a.applyShortsAudio(request)
+			if !explicitShortsTime.MatchString(request) && a.SourceJobID == "" {
+				a.DurationSeconds = 0
+			}
 		} else {
 			a.applyShortsAudio(a.Brief)
 		}

@@ -1,17 +1,10 @@
 package server
 
 import (
-	"encoding/json"
 	"net"
 	"net/http"
 	"strings"
-	"time"
 )
-
-type ytPair struct {
-	Hash, Origin string
-	Until        time.Time
-}
 
 // Use the host's LAN interface, never an arbitrary redirect supplied by the client.
 func ytLANOrigin(r *http.Request) string {
@@ -43,21 +36,16 @@ func ytLANOrigin(r *http.Request) string {
 	return fallback
 }
 
-func (y *youtubeState) claim(w http.ResponseWriter, r *http.Request, path, origin string, a ytAccount) {
-	var in struct{ Code string }
-	p := y.pairing
-	if p == nil || a.Channel == "" || origin != p.Origin || time.Now().After(p.Until) || json.NewDecoder(http.MaxBytesReader(w, r.Body, 256)).Decode(&in) != nil || ytHash(in.Code) != p.Hash {
-		http.Error(w, "연결 링크가 만료되었거나 유효하지 않습니다. 로컬 Talk에서 다시 연결하세요.", 403)
-		return
+// Only share on the configured private origin, from a directly connected LAN peer.
+// Neither Host alone nor forwarded client headers grant upload access.
+func ytSharedLAN(r *http.Request, origin string, a ytAccount) bool {
+	if a.Channel == "" || a.LANOrigin == "" || origin != a.LANOrigin {
+		return false
 	}
-	y.pairing = nil
-	key := ytRandom()
-	a.LANHash = ytHash(key)
-	a.LANOrigin = origin
-	if ytWrite(path, a) != nil {
-		http.Error(w, "브라우저 연결 저장 실패", 500)
-		return
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
 	}
-	http.SetCookie(w, &http.Cookie{Name: "talk_yt_lan", Value: key, Path: ytBase, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 180 * 86400})
-	writeJSON(w, 200, true)
+	ip := net.ParseIP(host)
+	return ip.IsPrivate() || ip.IsLoopback()
 }

@@ -309,15 +309,6 @@ func (c *Config) Normalize() {
 		c.upgradeMiniMaxPDMD()
 		c.Runtime.BuiltinRevision = 52
 	}
-	if c.Runtime.BuiltinRevision < 54 {
-		c.addLocalPreset("nemochonk")
-		c.Runtime.BuiltinRevision = 54
-	}
-	if c.Runtime.BuiltinRevision < 55 {
-		c.localizeNemoChonk()
-		c.Runtime.BuiltinRevision = 55
-	}
-
 	if c.Runtime.BuiltinRevision < 56 {
 		c.addLocalPreset("gemma4-26b-a4b")
 		c.Runtime.BuiltinRevision = 56
@@ -325,6 +316,9 @@ func (c *Config) Normalize() {
 	if c.Runtime.BuiltinRevision < 57 {
 		orchestrator.MigrateEmbeddingPlacement(c.Runtime.Catalog)
 		c.Runtime.BuiltinRevision = 57
+	}
+	if c.Runtime.BuiltinRevision < 58 {
+		c.Runtime.BuiltinRevision = 58
 	}
 	c.removeRetiredMusicSupport()
 	c.removeRetiredRuntimes()
@@ -357,7 +351,7 @@ func (c *Config) Normalize() {
 	c.Model.DefaultModel = strings.TrimSpace(c.Model.DefaultModel)
 	c.Model.ModelType = strings.ToLower(strings.TrimSpace(c.Model.ModelType))
 	switch c.Model.ModelType {
-	case "qwen3.5", "qwen3.8", "qwen3.8-vllm", "qwen3.8-tensorfold", "qwen3.8-gguf", "qwen38fn_exl3", "gemma4", "gemma4-vllm", "glm5.3", "deepseek-v4", "mistral5", "generic":
+	case "qwen3.5", "qwen3.8", "qwen3.8-vllm", "qwen3.8-tensorfold", "qwen3.8-gguf", "qwen38fn_exl3", "gemma4", "gemma4-vllm", "glm5.3", "deepseek-v4", "generic":
 	default:
 		c.Model.ModelType = "generic"
 	}

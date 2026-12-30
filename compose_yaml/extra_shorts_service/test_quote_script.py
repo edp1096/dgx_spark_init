@@ -88,6 +88,16 @@ class QuoteScriptTests(unittest.TestCase):
             with self.subTest(lines=lines), self.assertRaises(ValueError):
                 quote_script.rewrite(self.project,plan,lines)
 
+    def test_series_duration_rewrite_restores_locked_marker_before_display_checks(self):
+        project = self.project.model_copy(update={"series_review":True})
+        plan=self.plan()
+        lines=["다시 듣습니다. {{Q1}}","창문 너머를 바라봐요."]
+        self.assertEqual(quote_script.rewrite(project,plan,lines)[0],"다시 듣습니다. "+self.q["text"])
+        for bad in [["{{Q2}}",lines[1]],["","{{Q1}}"],["{{Q1}} {{Q1}}",lines[1]],
+                    [lines[0],"출처: 따뜻한 하루"],[lines[0],"https://www.onday.or.kr/?p=29994"]]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                quote_script.rewrite(project,plan,bad)
+
     def test_incomplete_or_modified_quotes_rejected_on_resume(self):
         for value in ["비가 그치면 길이 다시 보인다.","{{Q1}} 와 {{Q1}}","{{Q2}}","{{Q1}} 출처: 누군가"]:
             raw=copy.deepcopy(self.raw)

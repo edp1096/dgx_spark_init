@@ -1,6 +1,6 @@
 <script>
   import Select from './Select.svelte';
-  import { runtimeOperationLabel } from '../lib/runtime-state.js';
+  import { componentForDisplay, runtimeOperationLabel } from '../lib/runtime-state.js';
   import RuntimeComponent from './RuntimeComponent.svelte';
   export let runtime = null;
   export let busy = false;
@@ -16,7 +16,7 @@
   }
   $: selectedComponents = (runtime?.components || []).filter((component) => selectedBundle?.components?.includes(component.id));
   $: sharedModels = (runtime?.support_services || []).filter(isModel);
-  $: panelComponents = [...selectedComponents, ...(runtime?.support_services || []).filter(component => !selectedComponents.some(selected => selected.id === component.id))].filter(component => !selectedBundle?.disabled_support?.includes(component.id));
+  $: panelComponents = [...selectedComponents, ...(runtime?.support_services || []).filter(component => !selectedComponents.some(selected => selected.id === component.id))].filter(component => !selectedBundle?.disabled_support?.includes(component.id)).map(component => componentForDisplay(component, runtime?.operation));
   $: displayedModels = panelComponents.filter(isModel);
   $: extraServices = panelComponents.filter(component => !isModel(component));
   $: residentServices = selectedComponents.filter(c => c.keep_resident).map(c => c.id === 'extra-embedding' ? '의미 검색' : ({ image: '이미지', asr: 'ASR', tts: 'TTS' }[c.role] || c.name));

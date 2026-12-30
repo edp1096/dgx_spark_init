@@ -283,3 +283,44 @@ class NarrationFitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class AutoDurationTests(unittest.TestCase):
+    setUp = NarrationFitTests.setUp
+    prepare = NarrationFitTests.prepare
+    bridge = NarrationFitTests.bridge
+
+    def test_auto_keeps_measured_audio_without_rewrite_or_retime(self):
+        folder=self.root/"auto"
+        plan=self.prepare(folder,[(f"대사 {i}입니다.",4.4) for i in range(9)])
+        project=Project(session_id="fixture",title="길이",series_review=True)
+        speech=pipeline.make_speech(project,plan,folder,None,{},self.bridge,lambda *_:None)
+        timeline,duration,fit=audio_mix.timeline(plan["scenes"],speech["items"],0,plan["voice"])
+        self.assertEqual(len(self.requests),1)
+        self.assertFalse(speech.get("pace_fitted"))
+        self.assertTrue(40 < duration < 45)
+        self.assertEqual(fit["status"],"fit")
+        self.assertLessEqual(timeline[-1]["voice_start"]+timeline[-1]["voice_duration"],duration)
+
+    def test_range_includes_scene_gaps_and_silent_endings(self):
+        voice={"min_coverage":.85,"max_gap_seconds":1.5}
+        for speech,status,duration in [(10,"too_short",30),(25.5,"fit",30),(28,"fit",32.5),(51.5,"fit",55),(54,"too_long",55),(80.3,"too_long",55)]:
+            scenes=[{"narration":"말"}]*10+[{"narration":"","duration_seconds":.5}]
+            items=[{"duration":speech/10,"segments":[]}]*10+[{"duration":0,"segments":[]}]
+            fit=audio_mix.narration_fit(scenes,items,0,voice)
+            self.assertEqual((fit["status"],fit["duration_seconds"]),(status,duration))
+        self.assertEqual(audio_mix.narration_fit(scenes,items,60,voice)["duration_seconds"],60)
+
+    def test_auto_end_card_does_not_force_rewrite(self):
+        voice={"min_coverage":.85,"max_gap_seconds":1.5}
+        scenes=[{"narration":"말"}]*11+[{"narration":"","duration_seconds":5}]
+        items=[{"duration":36.67274/11,"segments":[]}]*11+[{"duration":0,"segments":[]}]
+        spans,duration,fit=audio_mix.timeline(scenes,items,0,voice)
+        self.assertEqual(spans[-1]["duration"],1.5)
+        self.assertEqual(fit["status"],"fit")
+        self.assertTrue(42<duration<43)
+        self.assertEqual(audio_mix.narration_fit(scenes,items,45,voice)["explicit_silent_seconds"],5)
+        for item in items[:-1]:
+            item["duration"]=2.14
+        short=audio_mix.narration_fit(scenes,items,0,voice)
+        self.assertEqual(short["status"],"too_short")
+        self.assertGreater(short["rewrite_length_multiplier"],1)

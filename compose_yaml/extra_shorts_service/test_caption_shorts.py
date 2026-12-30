@@ -183,3 +183,10 @@ class CaptionShortsTests(unittest.TestCase):
             self.assertTrue(any(abs(s["time"] - 2.7) < .01 for s in audit["samples"]))
             if not visible:
                 self.assertTrue(any(i["code"] == "caption_hidden" for i in audit["issues"]))
+
+class AutoCaptionDuration(unittest.TestCase):
+    def test_auto_duration(self):
+        for size in [3,20,32]:
+            plan={"captions":{},"scenes":[{"narration":"글"*size} for _ in range(9)]}
+            _,duration,_=authoring.caption_scenes(plan,0)
+            self.assertEqual(duration,min(55,max(30,9*size/5)))

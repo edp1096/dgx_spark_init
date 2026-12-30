@@ -21,9 +21,6 @@ func (c *Config) SelectManagedBundle(bundle string) {
 		if bundle == "gemma4-26b-a4b" && c.Model.ModelType == "gemma4" {
 			c.Model.ReasoningEffort = "none"
 		}
-		if c.Model.ModelType == "mistral5" {
-			c.Model.ReasoningEffort = "off"
-		}
 	}
 	if changed && (c.Model.ModelType == "qwen3.8" || c.Model.ModelType == "qwen3.8-vllm" || c.Model.ModelType == "qwen3.8-tensorfold" || c.Model.ModelType == "qwen38fn_exl3") {
 		c.Model.ReasoningEffort = "medium"

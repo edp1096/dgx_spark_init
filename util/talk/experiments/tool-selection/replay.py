@@ -1,6 +1,6 @@
 """Replay synthetic captures locally without executing calls or logging content.
 
-python3 replay.py PRIVATE_CAPTURE_DIR --port 30161 --repeat 5 >metrics.jsonl
+python3 replay.py PRIVATE_CAPTURE_DIR --port 18002 --repeat 5 >metrics.jsonl
 Use only the directory produced by TestSelectionCapture. No redirects/proxies.
 """
 

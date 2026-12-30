@@ -105,7 +105,7 @@ def caption_scenes(plan, target, beats=()):
     """Schedule on-screen text directly on the 24 fps clock, without an audio track."""
     rules = Captions.model_validate(plan["captions"])
     scenes = plan["scenes"]
-    total = round((target or 60) * 24)
+    total = round(target * 24)
     pages, weights, minimums = [], [], []
     for scene in scenes:
         cards = []
@@ -125,6 +125,8 @@ def caption_scenes(plan, target, beats=()):
         raise ValueError("화면에 표시할 자막 문구가 필요합니다")
     # Explicit scene lengths are respected when they fit. Spread unassigned
     # time among untimed scenes by text length; scale overbooked plans to fit.
+    if not target:
+        total = min(55*24, max(30*24, sum(minimums), round(sum(weights)*24/5)))
     requested = [s.get("duration_seconds", 0) * 24 for s in scenes]
     untimed = [i for i, value in enumerate(requested) if not value]
     if untimed:

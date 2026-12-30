@@ -12,9 +12,11 @@ func (c *Config) removeRetiredRuntimes() {
 		"flash-next-exl3": true, "qwen27": true, "qwen27-gguf": true, "qwen27-exl3": true,
 		"gemma": true, "gemma26": true, "gemma31": true, "gemma4-31b-exl3": true, "ornith35": true,
 		"qwen38fn_exl3_q4": true, "flash-next-radixark": true, "flash-next-tp2": true,
+		"nemochonk": true, "muse-glimmer": true,
 		"ds4fve": true, "ds4fve_exl3": true,
 	}
 	retiredAssets := map[string]bool{
+		"compose.nemochonk.yaml": true, "compose.muse-glimmer.yaml": true,
 		"compose.flash-next-exl3.yaml": true, "compose.qwen27.yaml": true,
 		"compose.qwen27-gguf.yaml": true, "compose.qwen27-exl3.yaml": true,
 		"compose.gemma.yaml": true, "compose.gemma26.yaml": true, "compose.gemma31.yaml": true, "compose.gemma4-31b-exl3.yaml": true, "compose.ornith35.yaml": true,
@@ -33,6 +35,7 @@ func (c *Config) removeRetiredRuntimes() {
 		"flash-next-exl3": true, "qwen27": true, "qwen27-gguf": true, "qwen27-exl3": true,
 		"gemma": true, "gemma26": true, "gemma31": true, "gemma4-31b-exl3": true, "ornith35": true,
 		"qwen38fn_exl3_q4": true, "flash-next-radixark": true, "flash-next-tp2": true,
+		"nemochonk": true, "muse-glimmer": true,
 		"ds4fve": true, "ds4fve_exl3": true,
 	}
 	bundles := make([]orchestrator.Bundle, 0, len(catalog.Bundles))

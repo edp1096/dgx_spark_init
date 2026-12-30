@@ -184,6 +184,25 @@ func (c *Controller) stopComponent(ctx context.Context, component Component) err
 	return err
 }
 
+func (c *Controller) reportImageBuild(component Component, building bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	op := &c.op
+	if op.State != "running" || op.ComponentID != component.ID || (op.Action != "start" && op.Action != "restart") {
+		return
+	}
+	if building {
+		op.Phase = component.Name + " 이미지 빌드"
+		op.Detail = "로컬에 실행 이미지가 없어 소스에서 빌드하고 있습니다. 완료 후 자동으로 시작합니다."
+	} else {
+		op.Phase = component.Name + " 시작"
+		op.Detail = "이미지 빌드가 끝나 컨테이너를 시작합니다."
+	}
+	if n := len(op.Steps); n > 0 && op.Steps[n-1].ComponentID == component.ID && op.Steps[n-1].State == "current" {
+		op.Steps[n-1].Phase, op.Steps[n-1].Detail = op.Phase, op.Detail
+	}
+}
+
 func (c *Controller) startComponent(ctx context.Context, component Component) error {
 	return c.prepareOrStartComponent(ctx, component, false)
 }
@@ -380,12 +399,14 @@ func (c *Controller) prepareOrStartComponent(ctx context.Context, component Comp
 				_, pullErr = executeHost(ctx, host, nil, "docker", "pull", image)
 			}
 			if !published || pullErr != nil {
+				c.reportImageBuild(component, true)
 				if _, err := executeHost(ctx, host, nil, "docker", "compose", "-p", "sparktalk-"+component.ID, "-f", configPath, "build", "runtime"); err != nil {
 					if pullErr != nil {
 						return fmt.Errorf("pull %s: %v; build embedded runtime: %w", image, pullErr, err)
 					}
 					return fmt.Errorf("build embedded runtime: %w", err)
 				}
+				c.reportImageBuild(component, false)
 			}
 		}
 	}

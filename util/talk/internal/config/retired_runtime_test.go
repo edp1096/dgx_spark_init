@@ -11,7 +11,7 @@ import (
 )
 
 func TestRetiredRuntimesMigrateToFlashNextWithoutAutostart(t *testing.T) {
-	for _, id := range []string{"flash-next-exl3", "qwen27", "qwen27-gguf", "qwen27-exl3", "gemma26", "gemma", "gemma31", "ornith35"} {
+	for _, id := range []string{"flash-next-exl3", "qwen27", "qwen27-gguf", "qwen27-exl3", "gemma26", "gemma", "gemma31", "ornith35", "nemochonk", "muse-glimmer"} {
 		for _, renamed := range []bool{false, true} {
 			name := id
 			if renamed {

@@ -27,10 +27,10 @@ import (
 const ytBase = "/api/youtube/"
 
 type youtubeState struct {
-	mu      sync.Mutex
-	client  *http.Client
-	login   *ytLogin
-	pairing *ytPair
+	mu     sync.Mutex
+	client *http.Client
+	login  *ytLogin
+
 	busy    bool
 	current *ytJob
 	cancel  context.CancelFunc
@@ -42,7 +42,7 @@ type ytLogin struct {
 type ytAccount struct {
 	ID, Secret, Channel, Name, BrowserHash string
 	Tokens                                 ytTokens
-	LANHash, LANOrigin                     string
+	LANOrigin                              string
 }
 type ytPost struct {
 	ID, Session, Title, Description, Tags, Privacy, PublishAt, Channel string
@@ -138,8 +138,8 @@ func (s *Server) youtubeAPI(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "기존에 연결한 채널을 선택하세요.", 403)
 			return
 		}
-		a := ytAccount{ID: l.ID, Secret: l.Secret, Channel: id, Name: name, BrowserHash: ytHash(browser), Tokens: tokens}
-		y.pairing = nil
+		a := ytAccount{LANOrigin: ytLANOrigin(r), ID: l.ID, Secret: l.Secret, Channel: id, Name: name, BrowserHash: ytHash(browser), Tokens: tokens}
+
 		if ytWrite(path, a) != nil {
 			http.Error(w, "연결 정보를 저장하지 못했습니다", 500)
 			return
@@ -167,34 +167,25 @@ func (s *Server) youtubeAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	owner := !lan && browser != "" && a.BrowserHash == ytHash(browser)
 	if lan {
-		if action == "claim" {
-			y.claim(w, r, path, origin, a)
-			return
-		}
-		c, e := r.Cookie("talk_yt_lan")
-		owner = e == nil && a.LANOrigin == origin && a.LANHash == ytHash(c.Value)
-		if action == "connect" || action == "pair" || action == "disconnect" || action == "unpair" {
-			http.Error(w, "localhost에서 관리하세요.", 403)
+		switch action {
+		case "status", "calendar", "schedule", "draft", "upload", "progress", "cancel":
+			owner = ytSharedLAN(r, origin, a)
+		default:
+			http.Error(w, "계정 관리는 로컬 Talk에서만 가능합니다.", 403)
 			return
 		}
 	}
-	if owner && action == "pair" {
-		target := ytLANOrigin(r)
-		if target == "" {
-			http.Error(w, "서버 내부 IP를 찾지 못했습니다.", 503)
-			return
-		}
-		code := ytRandom()
-		y.pairing = &ytPair{ytHash(code), target, time.Now().Add(2 * time.Minute)}
-		writeJSON(w, 200, map[string]string{"url": target + "/#youtube-link=" + code})
-		return
-	}
-	if owner && action == "unpair" {
-		y.pairing = nil
-		a.LANHash = ""
+	if owner && !lan && (action == "share" || action == "unpair") {
 		a.LANOrigin = ""
+		if action == "share" {
+			a.LANOrigin = ytLANOrigin(r)
+			if a.LANOrigin == "" {
+				http.Error(w, "내부망 주소를 확인하세요.", 503)
+				return
+			}
+		}
 		if ytWrite(path, a) != nil {
-			http.Error(w, "변경 저장 실패", 500)
+			http.Error(w, "공유 설정 저장 실패", 500)
 			return
 		}
 		writeJSON(w, 200, true)
@@ -205,7 +196,7 @@ func (s *Server) youtubeAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "status" {
-		writeJSON(w, 200, map[string]any{"connected": owner, "other": !owner && a.Channel != "", "channel": a.Channel, "name": a.Name, "paired": a.LANHash != "", "target": ytLANOrigin(r)})
+		writeJSON(w, 200, map[string]any{"connected": owner, "other": !owner && a.Channel != "", "channel": a.Channel, "name": a.Name, "paired": a.LANOrigin != "", "target": ytLANOrigin(r)})
 		return
 	}
 	if action == "connect" {
@@ -229,12 +220,12 @@ func (s *Server) youtubeAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !owner {
-		http.Error(w, "설정에서 YouTube 계정을 연결한 브라우저를 사용하세요.", 403)
+		http.Error(w, "YouTube 채널의 내부망 공유 설정을 확인하세요.", 403)
 		return
 	}
 	if action == "disconnect" {
 		y.login = nil
-		y.pairing = nil
+
 		if y.busy {
 			http.Error(w, "전송을 먼저 중지하세요", 409)
 			return

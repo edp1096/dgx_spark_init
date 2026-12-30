@@ -19,3 +19,12 @@ export function modelRuntimeState(runtime, health = {}) {
 export function runtimeOperationLabel(operation) {
   return ({start: '기동 중', restart: '재기동 중', stop: '중지 중', workload: '작업 중', prepare: '준비 중'})[operation?.action] || '처리 중';
 }
+
+// While Compose builds the image, the API port and container do not exist yet.
+export function componentForDisplay(component, operation) {
+  if (operation?.state !== 'running' || !['start', 'restart'].includes(operation.action)
+      || !component.id || operation.component_id !== component.id
+      || !['unresponsive', 'offline'].includes(component.health)
+      || component.status === 'running') return component;
+  return { ...component, health: 'starting', health_error: '', phase: operation.phase || component.phase };
+}

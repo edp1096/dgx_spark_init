@@ -111,7 +111,7 @@ Chat Completions는 `"reasoning_effort":"low"`, Responses는 `"reasoning":{"effo
 초깃값은 꺼짐입니다. 런타임 기본값을 선택하면 생략된 요청에 추론 필드를 추가하지 않습니다.
 대화창 설정과 독립적이며, 일반 호환 모델(generic)과 `/v1/completions`는 변환하지 않습니다.
 
-| 요청 | Gemma 4 추론 토큰 상한 | Qwen 3.8 | DeepSeek V4 · Mistral 5 · GLM 5.3 |
+| 요청 | Gemma 4 추론 토큰 상한 | Qwen 3.8 | DeepSeek V4 · GLM 5.3 |
 | --- | ---: | --- | --- |
 | none, off | 꺼짐 | 꺼짐 | 꺼짐 |
 | minimal | 64 | low | low |

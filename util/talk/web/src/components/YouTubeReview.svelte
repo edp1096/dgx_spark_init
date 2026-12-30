@@ -72,11 +72,11 @@
 <dialog bind:this={dialog} onclose={stop} aria-label="YouTube 업로드 검토">
   <header><strong>YouTube 업로드 검토</strong><button type="button" onclick={()=>dialog.close()}>닫기</button></header>
   {#if item}
-    {#if !youtubeSecure && !account.connected && !loading}
-      <p>PC 터미널에서 실행한 뒤 <a href="http://localhost:8585/#youtube" target="_blank" rel="noreferrer">로컬 Talk</a>에서 ‘내부망 Talk 연결’을 누르세요.</p>
+    {#if !youtubeSecure && !account.connected && !account.other && !loading}
+      <p>PC 터미널에서 실행한 뒤 <a href="http://localhost:8585/#youtube" target="_blank" rel="noreferrer">로컬 Talk</a>에서 채널 연결과 내부망 공유 설정을 확인하세요.</p>
       <code>{youtubeTunnel}</code>
     {:else if !account.connected}
-      <p>{loading?'연결 확인 중':'설정 → 시스템 → 시작·연결 → YouTube 업로드에서 ‘내부망 Talk 연결’을 누르세요.'}</p>
+      <p>{loading?'연결 확인 중':'설정 → 시스템 → 시작·연결 → YouTube 업로드에서 채널 연결과 내부망 공유 설정을 확인하세요.'}</p>
     {:else}
       <p>{account.name} · {item.name}</p>
       <!-- svelte-ignore a11y_media_has_caption -->

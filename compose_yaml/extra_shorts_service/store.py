@@ -150,7 +150,7 @@ def action(job_id: str, operation: str, *, series_review=False) -> dict:
             connection.execute("UPDATE jobs SET canceled=1,status=CASE WHEN status='queued' THEN 'canceled' ELSE status END,stage='중지 요청',updated=? WHERE id=?", (time.time(), job_id))
         elif operation == "retry" and current["status"] in ("failed", "canceled"):
             if series_review:
-                project = {**current["project"], "series_review":True}
+                project = {**current["project"], "series_review":True, "duration_seconds":0}
                 connection.execute("UPDATE jobs SET request=? WHERE id=?", (json.dumps(project, ensure_ascii=False), job_id))
             connection.execute("UPDATE jobs SET canceled=0,status='queued',progress=0,stage='이어서 대기 중',error='',updated=? WHERE id=?", (time.time(), job_id))
         elif operation == "render" and current["status"] == "preview_ready":

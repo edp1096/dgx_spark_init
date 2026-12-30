@@ -24,7 +24,7 @@ func apiObject(fields apiFields, key string) (apiFields, error) {
 // Map the common levels before the chat adapter applies its legacy aliases.
 func apiLevel(family, level string) string {
 	switch family {
-	case "deepseek-v4", "mistral5", "glm5.3":
+	case "deepseek-v4", "glm5.3":
 		switch level {
 		case "minimal", "low":
 			return "low"
@@ -62,7 +62,7 @@ func applyAPIReasoning(path string, cfg config.ModelConfig, fields apiFields) er
 	}
 	family := cfg.ModelType
 	switch family {
-	case "gemma4", "gemma4-vllm", "qwen3.5", "qwen3.8", "qwen3.8-vllm", "qwen3.8-tensorfold", "qwen3.8-gguf", "qwen38fn_exl3", "deepseek-v4", "glm5.3", "mistral5":
+	case "gemma4", "gemma4-vllm", "qwen3.5", "qwen3.8", "qwen3.8-vllm", "qwen3.8-tensorfold", "qwen3.8-gguf", "qwen38fn_exl3", "deepseek-v4", "glm5.3":
 	default:
 		return nil
 	}

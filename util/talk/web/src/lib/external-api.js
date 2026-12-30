@@ -9,7 +9,7 @@ export const apiExamples = [
   { name:'음악 루핑',path:'music/loops',file:'music.wav',field:'audio',body:{crossfade_ms:80},out:'loop.wav',help:'ACE Music의 48kHz 스테레오 PCM24 WAV를 준비하세요. start_seconds와 end_seconds를 생략하면 연결점을 탐색합니다.' },
   { name:'효과음 생성',path:'sfx/generations',body:{model:'stable-audio-3-medium',prompt:'A wooden door creaks open, then slams shut',duration_seconds:2.5,seed:42},out:'sfx.wav',help:'Stable Audio 3 Medium으로 44.1kHz 스테레오 PCM16 WAV를 생성합니다. prompt에 효과음을 영어로 설명하세요(1~1000자). duration_seconds는 0.1~120초(기본 3초), seed는 0~2147483647 사이의 정수(기본 42)입니다. model은 생략할 수 있습니다.' },
   { name:'영상 생성',path:'videos',body:{prompt:'Slow camera move through a sunlit forest',resolution:'480p'},out:'video.mp4',help:'MiniMax H3 텍스트 영상입니다. 480p 또는 720p를 지원하며 결과는 약 5.17초입니다.' },
-  { name:'쇼츠 제작',path:'shorts/generations',body:{title:'도시의 새벽',brief:'이른 아침 도시가 깨어나는 과정을 담은 쇼츠',duration_seconds:60,bgm:true,narration_enabled:true},out:'shorts.mp4',help:'15~120초 세로 영상입니다. 내레이션과 배경음악을 각각 끌 수 있습니다. 기획·검수에는 연결 모델이 필요합니다.' },
+  { name:'쇼츠 제작',path:'shorts/generations',body:{title:'도시의 새벽',brief:'이른 아침 도시가 깨어나는 과정을 담은 쇼츠',bgm:true,narration_enabled:true},out:'shorts.mp4',help:'기본은 30~55초 자동입니다. duration_seconds로 15~120초를 직접 지정할 수 있습니다. 내레이션과 배경음악을 각각 끌 수 있습니다. 기획·검수에는 연결 모델이 필요합니다.' },
   { name:'장문 번역',path:'documents/translations',body:{text:'The sun is rising over the mountains.',target_language:'한국어'},out:'translation.txt',help:'번역할 UTF-8 텍스트와 대상 언어를 입력하세요. 긴 글은 구간별로 처리합니다.' },
   { name:'한글 문서 번역',path:'documents/translations',file:'original.hwpx',field:'file',body:{filename:'original.hwpx',target_language:'한국어'},out:'translation.hwpx',help:'HWP 또는 HWPX 원본을 Base64로 전송합니다. 파일명과 확장자를 맞춰 주세요. 보호 문서 및 복잡한 필드는 제한될 수 있습니다.' }
 ];

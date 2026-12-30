@@ -320,26 +320,6 @@
       "model": "Unlimited-OCR-2 Q8"
     },
     {
-      "id": "nemochonk",
-      "name": "Mistral 5 Nano",
-      "host": "local",
-      "controller": "compose",
-      "role": "llm",
-      "auto_address": true,
-      "endpoint": "http://127.0.0.1:30161",
-      "health_url": "http://127.0.0.1:30161/health",
-      "port": 30161,
-      "bind_address": "0.0.0.0",
-      "container": "sparktalk-nemochonk",
-      "model": "nemochonk-nano",
-      "memory_gib": 100,
-      "startup_memory_gib": 100,
-      "workspace_memory_gib": 4,
-      "startup_timeout_seconds": 1800,
-      "progress_kind": "service",
-      "compose_asset": "compose.nemochonk.yaml"
-    },
-    {
       "id": "gemma4-26b-a4b",
       "name": "Gemma 4 26B A4B",
       "role": "llm",
@@ -583,36 +563,6 @@
         "extra-fish",
         "extra-music-ace"
       ]
-    },
-    {
-      "id": "nemochonk",
-      "name": "Mistral 5 Nano",
-      "description": "1× DGX Spark · NemoChonk 95B-A7B · vLLM E32 · MTP1 · 1M · 비전",
-      "model_type": "mistral5",
-      "model_id": "nemochonk-nano",
-      "context_tokens": 1048576,
-      "components": [
-        "nemochonk",
-        "nemotron-asr",
-        "qwen3-tts",
-        "extra-media",
-        "extra-ssh",
-        "extra-collector",
-        "extra-documents",
-        "extra-embedding"
-      ],
-      "bindings": {
-        "nemotron-asr": {
-          "start_after_llm": true,
-          "keep_resident": false
-        },
-        "qwen3-tts": {
-          "start_after_llm": true,
-          "keep_resident": false
-        }
-      },
-      "workload_swap": true,
-      "start_support": true
     },
     {
       "id": "gemma4-26b-a4b",

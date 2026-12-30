@@ -33,13 +33,10 @@ func (s *Server) runShortsJob(ctx context.Context, raw json.RawMessage, progress
 	if err := decodeExternalJSON(raw, &in); err != nil {
 		return nil, "", err
 	}
-	if in.Duration == 0 {
-		in.Duration = 60
-	}
 	if in.Title == "" {
 		in.Title = "SparkTalk Shorts"
 	}
-	if in.Duration < 15 || in.Duration > 120 || strings.TrimSpace(in.Brief) == "" || customVoiceID.MatchString(in.Voice) {
+	if (in.Duration != 0 && in.Duration < 15) || in.Duration > 120 || strings.TrimSpace(in.Brief) == "" || customVoiceID.MatchString(in.Voice) {
 		return nil, "", errors.New("제작 요청과 길이 또는 기본 음성을 확인하세요")
 	}
 	cfg, _ := s.snapshot()

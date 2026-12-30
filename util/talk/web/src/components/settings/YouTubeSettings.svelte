@@ -3,11 +3,6 @@
   import {youtube,youtubeLocal,youtubeRedirect,youtubeSecure,youtubeTunnel} from '../../api/youtube.js';
   let info={}, id='', secret='', notice='', busy=false, timer;
   async function refresh(){
-    if(!youtubeSecure && location.hash.startsWith('#youtube-link=')){
-      const Code=location.hash.slice('#youtube-link='.length);
-      history.replaceState(null,'','/#youtube');
-      try{await youtube('claim',{Code})}catch(e){notice=e.message;return}
-    }
     try {
       info=await youtube('status');
       if(info.connected){ clearInterval(timer);notice=''; }
@@ -49,7 +44,7 @@
     return ()=>{clearInterval(timer);resetBridge();window.removeEventListener('message',receive)};
   });
   async function pair(){
-    try{const result=await youtube('pair');location.assign(result.url)}
+    try{await youtube('share');await refresh()}
     catch(e){notice=e.message}
   }
   async function unpair(){
@@ -96,22 +91,22 @@
     <strong>{info.name}</strong> · 연결됨
     {#if youtubeSecure}
     {#if youtubeLocal && info.target}
-      <p>SSH 없이 사용할 주소 · {info.target}</p>
-      <button type="button" onclick={pair}>{info.paired?'이 브라우저로 다시 연결':'내부망 Talk 연결'}</button>
-      {#if info.paired}<button type="button" onclick={unpair}>내부망 연결 해제</button>{/if}
+      <p>내부망 공유 주소 · {info.target}</p>
+      {#if info.paired}<button type="button" onclick={unpair}>내부망 공유 끄기</button>
+      {:else}<button type="button" onclick={pair}>내부망 공유 켜기</button>{/if}
     {/if}
     <button type="button" onclick={disconnect}>연결 해제</button>
     <button type="button" onclick={()=>{info={other:true};notice=''}}>재인증</button>
     {:else}
-      <p>이제 SSH 창을 닫아도 됩니다. 이 브라우저에서 업로드할 수 있습니다.</p>
+      <p>이 주소로 접속한 내부망 기기는 같은 채널에 업로드하고 예약할 수 있습니다.</p>
     {/if}
     <p>영상 아래의 YouTube 업로드를 눌러 검토하세요.</p>
   {:else}
-    {#if !youtubeSecure}
+    {#if !youtubeSecure && !info.other}
       <p>처음 연결할 때만 SSH가 필요합니다.</p>
       <p>① PC 터미널에서 실행하고 창을 열어 두세요.</p>
       <code>{youtubeTunnel}</code>
-      <p>② 아래 두 값 입력 → 로컬 창에서 채널 연결 → 내부망 Talk 연결</p>
+      <p>② 아래 두 값 입력 → 로컬 창에서 채널 연결 → 내부망 Talk 새로고침</p>
     {/if}
     {#if youtubeSecure || !info.other}
     <label>클라이언트 ID<input bind:value={id} autocomplete="off" /></label>
@@ -119,7 +114,7 @@
     <button type="button" disabled={busy||!id.trim()||!secret.trim()} onclick={connect}>{youtubeSecure?'채널 연결':'로컬 인증 창 열기'}</button>
     {/if}
     {#if info.other}
-      {#if youtubeSecure}<p>기존 클라이언트 정보로 같은 채널에 다시 연결하세요.</p>{:else}<p>이미 인증했다면 <a href="http://localhost:8585/#youtube" target="_blank" rel="noreferrer">로컬 Talk</a>에서 ‘내부망 Talk 연결’만 누르세요.</p>{/if}
+      {#if youtubeSecure}<p>기존 클라이언트 정보로 같은 채널에 다시 연결하세요.</p>{:else}<p>채널은 연결되어 있습니다. 관리 PC에서 내부망 공유 주소와 설정을 확인하세요.</p>{/if}
     {:else}
     <ol>
       <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">프로젝트 만들기</a> → SparkTalk 생성·선택</li>

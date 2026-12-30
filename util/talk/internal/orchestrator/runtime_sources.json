@@ -664,34 +664,6 @@
     "target": "document-digitizer/vendor/llama-LICENSE.txt"
   },
   {
-    "source": "compose_yaml/nemochonk_nano_e32/Dockerfile",
-    "target": "nemochonk/Dockerfile"
-  },
-  {
-    "source": "compose_yaml/nemochonk_nano_e32/LICENSE",
-    "target": "nemochonk/LICENSE"
-  },
-  {
-    "source": "compose_yaml/nemochonk_nano_e32/NOTICE",
-    "target": "nemochonk/NOTICE"
-  },
-  {
-    "source": "compose_yaml/nemochonk_nano_e32/all_patches.diff",
-    "target": "nemochonk/all_patches.diff"
-  },
-  {
-    "source": "compose_yaml/nemochonk_nano_e32/compose.yaml",
-    "target": "compose.nemochonk.yaml"
-  },
-  {
-    "source": "compose_yaml/nemochonk_nano_e32/constraints.txt",
-    "target": "nemochonk/constraints.txt"
-  },
-  {
-    "source": "compose_yaml/nemochonk_nano_e32/direct.diff",
-    "target": "nemochonk/direct.diff"
-  },
-  {
     "source": "compose_yaml/gemma26_sglang/Dockerfile",
     "target": "gemma4-26b-a4b/Dockerfile"
   },

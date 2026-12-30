@@ -66,8 +66,8 @@
     "description": "대본·음성·애니메이션 세로 영상",
     "port": 8725,
     "internal_port": 8725,
-    "image": "ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.32",
-    "version": "0.4.32",
+    "image": "ghcr.io/edp1096/dgx_spark_init/extra-shorts:0.4.34",
+    "version": "0.4.34",
     "build_asset": "extra-shorts",
     "dockerfile": "Dockerfile"
   },

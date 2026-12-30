@@ -9,6 +9,7 @@
    const v=++version;loading=true;error='';posts=[];slots=[];confirmed=false;
    try {
     account=await youtube('status');
+    if(account.other&&!account.connected)throw Error("관리 PC에서 내부망 공유 주소와 설정을 확인하세요.");
     if(!account.connected)throw Error('설정 → 시스템 → 시작·연결에서 YouTube 채널을 연결하세요.');
     const next=await youtube('calendar',input());
     if(v===version){posts=next.posts;slots=next.slots}

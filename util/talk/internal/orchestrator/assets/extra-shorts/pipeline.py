@@ -81,7 +81,7 @@ SOHEE_KO_RATE = 5.7
 def preflight_script(project, plan, folder, bridge, stage):
     """Adjust generated text before the first take. Leave locked speech intact."""
     scenes, voice = plan["scenes"], plan["voice"]
-    if (not project.duration_seconds or project.voice_only or project.plan or project.scenes
+    if (project.voice_only or project.plan or project.scenes
             or project.source_job_id or plan.get("verbatim_narration") or project.narrators
             or (folder/"speech.json").exists() or (folder/"script-budget.json").exists()):
         return plan
@@ -91,13 +91,17 @@ def preflight_script(project, plan, folder, bridge, stage):
             or len(re.findall("[가-힣]", text)) < len(text)*.4):
         return plan
     fit = audio_mix.narration_fit(scenes, [{"duration":0} for _ in scenes],
-                                  project.duration_seconds, voice)
+                                  project.duration_seconds or 45, voice)
     budget = round(fit["desired_narration_seconds"] * SOHEE_KO_RATE * voice["speed"])
     if budget < 1:
         return plan
     total = sum(map(len,lines))
     # Keep plausible variations for measured tempo fitting.
-    if .8*budget <= total <= 1.2*budget:
+    if not project.duration_seconds:
+        estimate = total/(SOHEE_KO_RATE*voice["speed"]) + fit["explicit_silent_seconds"] + .4*sum(bool(x.strip()) for x in lines)
+        if 30 <= estimate <= 55:
+            return plan
+    elif .8*budget <= total <= 1.2*budget:
         return plan
     targets = quote_script.commentary_targets(project, scenes, budget)
     if not sum(targets) or sum(targets)>budget:
@@ -154,7 +158,7 @@ def narration_character_target(project, parent_plan):
     rate = len(sample.get('preview_text', '')) / duration if duration else 6
     if preset == "sohee" and re.search("[가-힣]", project.brief):
         rate = SOHEE_KO_RATE
-    return min(1800, round((project.duration_seconds or 60) * .94 * rate))
+    return min(1800, round((project.duration_seconds or 45) * .94 * rate))
 
 
 def plan_project(project, folder, parent_plan, catalog, bridge):
@@ -181,10 +185,10 @@ def plan_project(project, folder, parent_plan, catalog, bridge):
             script_settings = {"target_narration_characters": narration_character_target(project, parent_plan),
                                "voice_catalog": voice_catalog.public_catalog(project.session_id), "selected_voice": project.voice_preset}
         else:
-            script_settings = {"target_caption_characters": (project.duration_seconds or 60) * 4}
+            script_settings = {"target_caption_characters": (project.duration_seconds or 45) * 4}
         for attempt in range(3):
             raw = call_author(bridge, project, "plan", {
-                "brief": project.brief, "title": project.title, "duration_seconds": project.duration_seconds or 60,
+                "brief": project.brief, "title": project.title, "duration_seconds": project.duration_seconds or 45,
                 **script_settings,
                 "locked_quotes":quote_script.script_quotes(project),
                 "bgm_requested": project.bgm, "narrators":project.narrators, "design_mode":project.design_mode, "source_plan": parent_plan, "reusable_scenes": catalog,
@@ -235,7 +239,7 @@ def expand_quote_commentary(project,plan,folder,bridge,target):
             "locked_quotes":quote_script.script_quotes(project),"feedback":feedback,
             "target_characters_per_scene":targets,"verbatim_narration":False,
             "measured":{"status":"too_short","basis":"estimated from voice preview before synthesis"},
-            "desired_narration_seconds":project.duration_seconds*.94,
+            "desired_narration_seconds":(project.duration_seconds or 45)*.94,
             "rewrite_length_multiplier":sum(targets)/max(1,sum(len(s["narration"]) for s in scenes))})
         save(folder/f"quote-expansion-{attempt}.json",raw)
         try:
@@ -319,7 +323,7 @@ def fit_pace(project, plan, folder, speech, fit, attempts):
     """Test alternate tempos in isolation. Never overwrite a take with a rejected mix."""
     scenes, voice = plan["scenes"], plan["voice"]
     spoken = [i for i, scene in enumerate(scenes) if scene["narration"].strip()]
-    if not project.duration_seconds or not all((folder/f"voice-{i}-raw.wav").is_file() and
+    if not all((folder/f"voice-{i}-raw.wav").is_file() and
                                                speech["items"][i].get("raw_duration") for i in spoken):
         return False
     for candidate in audio_mix.pace_options(fit, voice, len(spoken)):
@@ -506,8 +510,9 @@ def make_speech(project, plan, folder, parent_root, parent_plan, bridge, stage, 
             except ValueError as error:
                 rewrite_feedback=rewrite_guidance(str(error),proposed_chars)
                 if text_attempt==2:
-                    raise ValueError(f"목표 {project.duration_seconds}초에 맞는 대본을 얻지 못했습니다. "
-                                     f"현재 음성 {fit['narration_seconds']:.1f}초, 수정안 3건 검증 실패.") from error
+                    goal = project.duration_seconds or "30~55"
+                    raise ValueError(f"목표 {goal}초에 맞는 대본을 얻지 못했습니다. "
+                                     f"현재 음성 {fit['narration_seconds']:.1f}초, 수정안 3건 검증 실패. 마지막 사유 · {str(error)[:240]}") from error
         save(folder/f"storyboard-before-fit-{attempt}.json",plan)
         attempt += 1
         for scene,text in zip(scenes,narrations):
@@ -947,6 +952,9 @@ def checked_narration(project, plan, folder, parent_root, parent_plan, bridge, s
 
 def produce(job_id, bridge, render_frames):
     started=time.monotonic();job=store.get(job_id);project=store.Project.model_validate(job["project"])
+    if project.series_review:
+        # Applies to persisted 60-second jobs on retry as well as new requests.
+        project=project.model_copy(update={"duration_seconds":0})
     folder=store.ROOT/job_id;folder.mkdir(exist_ok=True)
     (folder/"error.txt").unlink(missing_ok=True)
     high_water = 0
@@ -1047,6 +1055,8 @@ def produce(job_id, bridge, render_frames):
     video=next(stream for stream in probe["streams"] if stream["codec_type"]=="video")
     audio = [stream for stream in probe["streams"] if stream["codec_type"] == "audio"]
     expect_audio = project.narration_enabled or plan["music"]["kind"] != "none"
+    if not project.duration_seconds and not 30 <= float(probe["format"]["duration"]) <= 55:
+        raise ValueError("완성 영상 길이가 기본 범위 30~55초를 벗어났습니다.")
     if ((video["width"], video["height"]) != (1080, 1920) or abs(float(video["duration"]) - duration) > .05
             or len(audio) != int(expect_audio) or any(abs(float(stream.get("duration", 0)) - duration) > .08 for stream in audio)
             or (plan["music"]["kind"] == "generated" and any(

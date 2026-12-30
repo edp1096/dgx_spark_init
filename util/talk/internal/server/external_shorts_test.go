@@ -20,7 +20,7 @@ func TestExternalShorts(t *testing.T) {
 			w.Write([]byte(`{"status":"ok"}`))
 		case "/v1/projects":
 			var a shortsRequest
-			if json.NewDecoder(r.Body).Decode(&a) != nil || !strings.HasPrefix(a.SessionID, "api-") || a.DurationSeconds != 60 || !a.BGM || a.NarrationEnabled == nil || *a.NarrationEnabled {
+			if json.NewDecoder(r.Body).Decode(&a) != nil || !strings.HasPrefix(a.SessionID, "api-") || a.DurationSeconds != 0 || !a.BGM || a.NarrationEnabled == nil || *a.NarrationEnabled {
 				t.Error("bad project")
 			}
 			if _, ok := s.external.callbacks.Load(a.SessionID); !ok {

@@ -1,15 +1,15 @@
 # 도구 선별 비교
 
-실제 대화 DB와 분리된 빈 세션으로 요청 본문을 만든다. 저장 위치에는 시스템 지시문과 설정이 들어간다. 개인 전용 임시 디렉터리를 사용하고 저장소에 넣지 않는다. 아래 예시는 util/talk에서 로컬 미스트랄이 실행 중일 때 사용한다.
+실제 대화 DB와 분리된 빈 세션으로 요청 본문을 만든다. 저장 위치에는 시스템 지시문과 설정이 들어간다. 개인 전용 임시 디렉터리를 사용하고 저장소에 넣지 않는다. 아래 예시는 util/talk에서 로컬 Qwen EXL3이 실행 중일 때 사용한다.
 
 ```bash
 umask 077
 capture=$(mktemp -d)
 cp dist/sparktalk.yaml "$capture/settings.yaml"
-SPARKTALK_ROUTE_CAPTURE="$capture" SPARKTALK_ROUTE_BUNDLE=nemochonk \
+SPARKTALK_ROUTE_CAPTURE="$capture" SPARKTALK_ROUTE_BUNDLE=qwen38fn_exl3 \
   go test ./internal/server -count=1 -run '^TestSelectionCapture$'
-python3 experiments/tool-selection/replay.py "$capture" --port 30161 --repeat 5 > "$capture/alternating.jsonl"
-python3 experiments/tool-selection/replay.py "$capture" --port 30161 --blocked --repeat 3 > "$capture/blocked.jsonl"
+python3 experiments/tool-selection/replay.py "$capture" --port 18002 --repeat 5 > "$capture/alternating.jsonl"
+python3 experiments/tool-selection/replay.py "$capture" --port 18002 --blocked --repeat 3 > "$capture/blocked.jsonl"
 python3 experiments/tool-selection/summary.py < "$capture/alternating.jsonl"
 python3 experiments/tool-selection/summary.py < "$capture/blocked.jsonl"
 ```

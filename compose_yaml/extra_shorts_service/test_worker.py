@@ -137,7 +137,7 @@ class DurableTests(unittest.TestCase):
         self.assertTrue((folder / "speech.json").exists())
 
     def test_cancel_survives_restart_and_retry_is_explicit(self):
-        project = store.create(store.Project(session_id="session", title="시험", brief="작업 중지"))
+        project = store.create(store.Project(session_id="session", title="시험", brief="작업 중지", duration_seconds=60))
         store.claim(); store.action(project["id"], "cancel"); store.initialize()
         self.assertEqual(store.get(project["id"])["status"], "canceled")
         self.assertIsNone(store.claim())
@@ -145,6 +145,7 @@ class DurableTests(unittest.TestCase):
         retried = store.action(project["id"], "retry", series_review=True)
         self.assertEqual(retried["progress"], 0)
         self.assertTrue(retried["project"]["series_review"])
+        self.assertEqual(retried["project"]["duration_seconds"],0)
         self.assertEqual(store.claim(), project["id"])
 
 

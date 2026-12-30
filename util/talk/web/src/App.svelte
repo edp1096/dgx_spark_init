@@ -281,7 +281,7 @@
       const cfg = await getConfig();
       normalizePublicSettings(cfg);
       settings = cfg;
-      if (location.hash === '#youtube' || location.hash === '#youtube-transfer' || location.hash.startsWith('#youtube-link=')) {
+      if (location.hash === '#youtube' || location.hash === '#youtube-transfer') {
         settingsInitialTab = 'system';
         settingsOpen = true;
         await tick();

@@ -50,26 +50,40 @@ def retime_voice(item, folder, index, voice, *, output=None):
     return _render_voice(original, raw, (output or folder)/f"voice-{index}.wav", voice)
 
 
-def _scene_frames(scenes, items):
+def _scene_frames(scenes, items, auto=False):
     return [math.ceil((item["duration"] + .24) * 24) if scene["narration"].strip()
-            else round((scene.get("duration_seconds") or 1.5) * 24)
+            else min(36 if auto else math.inf, round((scene.get("duration_seconds") or 1.5) * 24))
             for scene, item in zip(scenes, items, strict=True)]
 
 
 def narration_fit(scenes, items, target, voice):
     speech = sum(item["duration"] for item in items)
-    silent = sum(scene.get("duration_seconds") or 1.5 for scene in scenes if not scene["narration"].strip())
+    frames = _scene_frames(scenes, items, auto=not target)
+    silent = sum(n for n,scene in zip(frames,scenes) if not scene["narration"].strip())/24
     spoken_scenes = sum(bool(scene["narration"].strip()) for scene in scenes)
-    intended = target or speech + silent + spoken_scenes*.5
+    intended = target
+    if not target:
+        # Auto duration follows measured speech, reserving only short scene edges.
+        # Clamp on the same 24 fps clock used to render the final video.
+        minimum = sum(frames)
+        preferred = round((speech + silent + spoken_scenes*.4)*24)
+        coverage_limit = math.floor((silent+speech/voice["min_coverage"])*24)
+        gap_limit_frames = math.floor((speech+silent+spoken_scenes*voice["max_gap_seconds"])*24)
+        intended = max(30*24, min(55*24, max(minimum, min(preferred,coverage_limit,gap_limit_frames))))/24
     coverage = speech/max(.01, intended)
+    # Explicitly silent scenes count towards runtime, not missing narration.
+    # Fixed-duration requests keep their existing whole-video coverage contract.
+    coverage_base = intended if target else intended-silent
+    minimum_speech = max(coverage_base*voice["min_coverage"], intended-silent-spoken_scenes*voice["max_gap_seconds"])
     budget = max(1, intended-silent-spoken_scenes*.55)
-    if speech + silent + spoken_scenes*.24 > intended or sum(_scene_frames(scenes, items)) > round(intended*24):
+    if speech + silent + spoken_scenes*.24 > intended or sum(frames) > round(intended*24):
         status = "too_long"
-    elif coverage < voice["min_coverage"] or intended-speech-silent > spoken_scenes*voice["max_gap_seconds"]:
+    elif speech+1e-8 < minimum_speech:
         status = "too_short"
+        budget = max(budget, minimum_speech)
     else:
         status = "fit"
-    return {"status": status, "narration_seconds": speech, "duration_seconds": intended,
+    return {"status": status, "minimum_speech": minimum_speech, "narration_seconds": speech, "duration_seconds": intended,
             "narration_coverage": coverage, "desired_narration_seconds": budget,
             "rewrite_length_multiplier": budget/max(.01, speech), "explicit_silent_seconds": silent}
 
@@ -79,7 +93,7 @@ def timeline(scenes, items, target, voice):
     if fit["status"] != "fit":
         raise ValueError(f"내레이션 길이 검증 실패: {fit['status']} (음성 {fit['narration_seconds']:.1f}초 / 영상 {fit['duration_seconds']:.1f}초)")
     target_frames = round(fit["duration_seconds"]*24)
-    frames = _scene_frames(scenes, items)
+    frames = _scene_frames(scenes, items, auto=not target)
     voiced = [index for index, scene in enumerate(scenes) if scene["narration"].strip()]
     extra, remainder = divmod(target_frames-sum(frames), len(voiced))
     if extra < 0:
@@ -145,7 +159,7 @@ def pace_options(fit, voice, spoken_count):
     """Try the usual speech budget, then a tighter frame-safe spacing if needed."""
     total = fit["duration_seconds"]
     available = total - fit["explicit_silent_seconds"]
-    minimum = max(total * voice["min_coverage"], available - spoken_count * voice["max_gap_seconds"])
+    minimum = fit.get("minimum_speech", max(total * voice["min_coverage"], available - spoken_count * voice["max_gap_seconds"]))
     maximum = available - spoken_count * (.24 + 1/24)
     if maximum <= 0:
         return

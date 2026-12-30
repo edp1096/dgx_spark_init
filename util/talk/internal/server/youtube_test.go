@@ -141,7 +141,7 @@ func TestYouTubeIntentAndSchedule(t *testing.T) {
 	}
 }
 
-func TestYouTubeLANPairing(t *testing.T) {
+func TestYouTubeLANSharing(t *testing.T) {
 	s := &Server{}
 	dir := t.TempDir()
 	s.cfg.Runtime.DataDir = dir
@@ -155,6 +155,7 @@ func TestYouTubeLANPairing(t *testing.T) {
 	call := func(origin, op, body string, c *http.Cookie, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest("POST", origin+ytBase+op, strings.NewReader(body))
+		r.RemoteAddr = "192.168.100.81:35891"
 		r.Header.Set("Origin", origin)
 		r.Header.Set("X-Talk-YouTube", "1")
 		if c != nil {
@@ -171,24 +172,24 @@ func TestYouTubeLANPairing(t *testing.T) {
 	call(lan, "connect", "{}", nil, 403)
 	call(lan, "pair", "{}", nil, 403)
 	call(local, "pair", "{}", nil, 403)
-	if ytLANOrigin(httptest.NewRequest("POST", local, nil)) != "" {
-		w := call(local, "pair", "{}", auth, 200)
-		if !strings.Contains(w.Body.String(), "#youtube-link=") {
-			t.Fatal("missing link")
+	if err := ytWrite(path, map[string]string{"Channel": "demo", "BrowserHash": ytHash("local"), "LANOrigin": lan, "LANHash": "legacy"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*http.Cookie{nil, {Name: "talk_yt_lan", Value: "old"}} {
+		if !strings.Contains(call(lan, "status", "{}", c, 200).Body.String(), `"connected":true`) {
+			t.Fatal("LAN sharing failed")
+		}
+		call(lan, "progress", `{"ID":"vid","Session":"test"}`, c, 200)
+		for _, op := range []string{"disconnect", "unpair", "share", "connect", "claim"} {
+			call(lan, op, "{}", c, 403)
 		}
 	}
-	s.youtube.pairing = &ytPair{ytHash("ok"), lan, time.Now().Add(time.Minute)}
-	call(lan, "claim", `{"Code":"other"}`, nil, 403)
-	claim := call(lan, "claim", `{"Code":"ok"}`, nil, 200)
-	c := claim.Result().Cookies()[0]
-	call(lan, "claim", `{"Code":"ok"}`, nil, 403)
-	s = &Server{}
-	s.cfg.Runtime.DataDir = dir
-	if !strings.Contains(call(lan, "status", "{}", c, 200).Body.String(), `"connected":true`) {
-		t.Fatal("lost pairing")
+	call("http://192.168.100.60:8585", "progress", "{}", nil, 403)
+	r := httptest.NewRequest("POST", lan+ytBase+"status", nil)
+	r.RemoteAddr = "203.0.113.10:12345"
+	if ytSharedLAN(r, lan, ytAccount{Channel: "demo", LANOrigin: lan}) {
+		t.Fatal("external peer accepted")
 	}
-	call(lan, "progress", `{"ID":"vid","Session":"test"}`, c, 200)
-	call(lan, "disconnect", "{}", c, 403)
 	call(local, "unpair", "{}", auth, 200)
-	call(lan, "progress", "{}", c, 403)
+	call(lan, "progress", "{}", nil, 403)
 }

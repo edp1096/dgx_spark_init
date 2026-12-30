@@ -219,7 +219,7 @@ func ValidateCatalog(catalog Catalog) (Catalog, error) {
 			qualified := false
 			for _, id := range bundle.Components {
 				x := bundle.Bindings[id].Apply(catalog.byComponent[id])
-				if x.ServiceRole() == "llm" && (x.Controller == "ds41-cluster" || x.ComposeAsset == "compose.nemochonk.yaml" || x.ComposeAsset == "compose.gemma4-26b-a4b.yaml" || x.ComposeAsset == "compose.flash-next.yaml" || x.ComposeAsset == "compose.qwen-fp4-local.yaml" || x.ComposeAsset == "compose.qwen38fn_exl3.yaml" || x.ComposeAsset == "compose.qwen38fn_exl3_q4.yaml") {
+				if x.ServiceRole() == "llm" && (x.Controller == "ds41-cluster" || x.ComposeAsset == "compose.gemma4-26b-a4b.yaml" || x.ComposeAsset == "compose.flash-next.yaml" || x.ComposeAsset == "compose.qwen-fp4-local.yaml" || x.ComposeAsset == "compose.qwen38fn_exl3.yaml" || x.ComposeAsset == "compose.qwen38fn_exl3_q4.yaml") {
 					qualified = true
 				}
 			}

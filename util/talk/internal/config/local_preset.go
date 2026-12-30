@@ -53,19 +53,3 @@ func (c *Config) addLocalPreset(id string) {
 	b.Components = members
 	cat.Bundles = append(cat.Bundles, b)
 }
-
-// Move only the original auto-addressed worker deployment.
-func (c *Config) localizeNemoChonk() {
-	cat := c.Runtime.Catalog
-	if cat == nil {
-		return
-	}
-	for i := range cat.Components {
-		x := &cat.Components[i]
-		if x.ID == "nemochonk" && x.ComposeAsset == "compose.nemochonk.yaml" && x.Controller == "compose" && x.Host == "worker" && x.AutoAddress && x.Port == 30161 {
-			x.Host = "local"
-			x.Endpoint = "http://127.0.0.1:30161"
-			x.HealthURL = x.Endpoint + "/health"
-		}
-	}
-}

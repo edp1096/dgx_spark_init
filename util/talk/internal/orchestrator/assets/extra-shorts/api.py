@@ -341,7 +341,7 @@ def project_tool(request: ProjectRequest):
                     "plan_schema": Plan.model_json_schema(), "artwork_schema": Artwork.model_json_schema()}
         if request.action == "draft":
             return store.create(store.Project(session_id=request.session_id, title=request.title, brief=request.brief,
-                                             duration_seconds=request.duration_seconds or 60, preview_only=True, bgm=request.bgm is not False,
+                                             duration_seconds=request.duration_seconds or 0, preview_only=True, bgm=request.bgm is not False,
                                              narration_enabled=request.narration_enabled is not False,
                                              narrators=request.narrators or [], verified_quotes=request.verified_quotes or [],
                                              template_id=request.template_id, design_mode=request.design_mode, asset_ids=request.asset_ids, plan=request.plan))
